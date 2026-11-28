@@ -67,7 +67,7 @@ struct VerifyCommand: BaseCommand {
         )
         Log("🔄 Verifying \(artifact.lastPathComponent) (sha256:\(sha256))")
         let source = bundle.map { " (bundle: \($0))" } ?? ""
-        Log("   Checking the \(verifier.predicateType) attestation from \(verifier.repo) with sigstore-swift\(source)...")
+        Log("   Checking the \(verifier.predicateType) attestation from \(verifier.repo) \(source)...")
 
         do {
             // Without gh, `verify` never writes to the work directory.

@@ -1,5 +1,5 @@
 {
-  "originHash" : "5b6da05b92380da98f847dedc0f920a99f231d99e098293118f5cb1c513fc8a2",
+  "originHash" : "f6bac6a48568396048375eb18012486313b6c9fc2b9b373826b07c3ec2c3cc9c",
   "pins" : [
     {
       "identity" : "aexml",
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/appibara-ltd/sigstore-swift.git",
       "state" : {
-        "revision" : "922063b717c366a27032bf8b482f8cc4a3d9d97a",
-        "version" : "0.2.0"
+        "revision" : "060de421b70b487ac58e90dc7dffa7f150c5d506",
+        "version" : "0.3.1"
       }
     },
     {
