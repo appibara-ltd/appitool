@@ -223,6 +223,21 @@ struct NotifyTaskCoverageTests {
         #expect(attachment["color"] as? String == "#2EB67D")
         let titles = (attachment["fields"] as? [[String: Any]])?.compactMap { $0["title"] as? String }
         #expect(titles == ["Platform", "Version", "Alpha", "Zeta"])
+        #expect(body["text"] as? String == "*T*\nM")
+        #expect(attachment["text"] == nil)
+    }
+
+    @Test("Slack text escapes control characters unless raw text is requested")
+    func slackEscaping() async throws {
+        let router = StubRouter().on("POST", "hooks.slack.test", .ok(), .ok())
+        try await DefaultNetworkStub.with(router) { _ in
+            try await NotifyTask().run(.init(provider: .slack, status: .failure, title: "A & B", message: "x <@U1> y", slackUrl: slack))
+            try await NotifyTask().run(.init(provider: .slack, status: .failure, title: "T", message: "<@U1> <!here>", slackUrl: slack, slackRawText: true))
+        }
+        #expect(router.log.requests[0].json()["text"] as? String == "*A &amp; B*\nx &lt;@U1&gt; y")
+        #expect(router.log.requests[1].json()["text"] as? String == "*T*\n<@U1> <!here>")
+        let attachment = try #require((router.log.requests[0].json()["attachments"] as? [[String: Any]])?.first)
+        #expect(attachment["fields"] == nil)
     }
 
     @Test("Missing URLs and tokens are rejected before any request")

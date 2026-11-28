@@ -251,8 +251,7 @@ struct FlowRunnerCoverageTests {
         }
         #expect(router.log.count == 2)
         let slackBody = router.log.requests.first { $0.url.host == "hooks.slack.test" }?.json()
-        let attachment = (slackBody?["attachments"] as? [[String: Any]])?.first
-        #expect(attachment?["text"] as? String == "boom")
+        #expect((slackBody?["text"] as? String)?.hasSuffix("\nboom") == true)
     }
 
     @Test("Runner-built context runs handlers and dry-run failures skip notifications")

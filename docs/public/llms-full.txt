@@ -1,7 +1,7 @@
 # appitool — Complete CLI Documentation
 
 > Unified CLI utility for Apple App Store Connect and Google Play operations.
-> Version: 0.11.5
+> Version: 0.11.7
 > Generated automatically from VitePress Markdown documentation.
 
 ---
@@ -253,7 +253,9 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
 
 | Variable | Description | Notes |
 |:---|:---|:---|
-| `SLACK_URL` | Slack incoming webhook URL | Used by `flow` for success/failure attachments |
+| `SLACK_URL` | Slack incoming webhook URL | Used by `slack` and `flow` for success/failure attachments |
+| `SLACK_BOT_TOKEN` | Slack bot token (`xoxb-…`, `chat:write` scope) for `chat.postMessage` | Used by `slack`; takes precedence over `SLACK_URL` unless `--url` is passed |
+| `SLACK_CHANNEL` | Default channel ID or name for bot token delivery | Used by `slack` with a bot token |
 | `KOKONO_URL` | KokoNo webhook URL (`https://kokono.me/notify?token=<token>`) | Used by `kokono` and `flow` |
 | `KOKONO_E2E_PUBLIC_KEY` | Base64 X25519 recipient public key for KokoNo E2E encryption | Optional |
 
@@ -571,8 +573,9 @@ Store commands follow `appitool <store> <resource> <action>`: a plural resource 
 | [`clean`](https://appitool.appibara.com/commands/clean) | — | Cleans cached build outputs, Xcode DerivedData, and (with `--assets`) downloaded store assets under `~/.appitool`. |
 | [`notes`](https://appitool.appibara.com/commands/notes) | — | Generates categorized Markdown release notes from Git conventional commits. |
 | [`kokono`](https://appitool.appibara.com/commands/kokono) | — | Sends push notifications to KokoNo webhooks (plain or E2E encrypted). |
+| [`slack`](https://appitool.appibara.com/commands/slack) | — | Sends Slack messages via an incoming webhook or a bot token (`chat.postMessage`: any channel, thread replies). |
 | [`self-update`](https://appitool.appibara.com/commands/self-update) | — | Checks GitHub Releases and updates the `appitool` binary with SHA256 and build provenance verification (sigstore-swift, cross-checked with `gh` when installed). |
-| [`verify`](https://appitool.appibara.com/commands/verify) | — | Verifies a file's GitHub artifact attestation (sigstore-swift, cross-checked with `gh` when installed); defaults to appitool release archives, other repositories and workflows via `--repo` / `--signer-workflow`. |
+| [`verify`](https://appitool.appibara.com/commands/verify) | — | Verifies any file's GitHub artifact attestation with sigstore-swift; `--repo` / `--signer-workflow` / `--predicate-type` default to appitool's release attestations. |
 | [`status`](https://appitool.appibara.com/commands/status) | — | Displays the tool name, purpose, and active version. |
 
 ---
@@ -2703,6 +2706,80 @@ appitool kokono --title "CI Alert" -m "Build #128 succeeded." --e2e "<base64_x25
 
 ---
 
+<!-- source: commands/slack.md -->
+
+# `appitool slack`
+
+Sends a message to Slack using either an incoming webhook or a bot token. The bold title and message go in the top-level `text`; a colored attachment (green for `success` / red for `failure`) carries the status bar and footer.
+
+## Formatting & Mentions
+
+`--title` and `--message` are sent unescaped as Slack [mrkdwn](https://docs.slack.dev/messaging/formatting-message-text), so Slack's syntax is parsed and the text is used for mobile notifications:
+
+| Syntax | Result |
+|:---|:---|
+| `*bold*`, `_italic_`, `~strike~`, `` `code` ``, `> quote` | Text styling |
+| `<https://example.com\|label>` | Link with label |
+| `<@U0123456789>` | User mention (notifies only members of the channel) |
+| `<#C0123456789>` | Channel link |
+| `<!here>`, `<!channel>`, `<!everyone>` | Special mentions |
+| `<!subteam^S0123456789>` | User group mention |
+| `<!date^1700000000^{date_short}\|fallback>` | Localized date |
+
+Mentions use IDs, not display names. Write a literal `&`, `<`, or `>` as `&amp;`, `&lt;`, `&gt;`. In `flow` notifications, title and message are escaped and shown literally instead.
+
+## Delivery Modes
+
+| Mode | Credentials | Channel | Threads |
+|:---|:---|:---|:---|
+| Incoming webhook | `--url` / `SLACK_URL` | Fixed by the webhook | No |
+| Bot token (`chat.postMessage`) | `--token` / `SLACK_BOT_TOKEN` (`xoxb-…`, `chat:write` scope) | `--channel` / `SLACK_CHANNEL` (ID or name) | `--thread-ts` |
+
+## Destination Resolution
+
+1. `--url` and `--token` together is an error.
+2. `--token` → bot token mode.
+3. `--url` → webhook mode (never falls back to `SLACK_BOT_TOKEN`).
+4. Otherwise `SLACK_BOT_TOKEN` (bot token mode) takes precedence over `SLACK_URL` (webhook mode).
+
+In bot token mode a channel is required. `--channel` and `--thread-ts` are rejected in webhook mode. The bot must be a member of the channel (or have the `chat:write.public` scope for public channels). On success, the posted message's `ts` is printed so you can reply to it with `--thread-ts`.
+
+## Synopsis
+
+```bash
+appitool slack -m <message> [options]
+```
+
+## Options
+
+| Option | Default / `.env` Fallback | Description |
+|:---|:---|:---|
+| `--title <title>` | `appitool` | Bold first line of the message (mrkdwn, sent as-is). |
+| `-m, --message <message>` | **Required** | Message text (Slack mrkdwn, sent as-is). |
+| `--status <status>` | `success` | Attachment color: `success` (green) or `failure` (red). |
+| `--url <url>` | `SLACK_URL` | Slack incoming webhook URL. |
+| `--token <token>` | `SLACK_BOT_TOKEN` (when `--url` is omitted) | Slack bot token (`xoxb-…`). |
+| `--channel <channel>` | `SLACK_CHANNEL` | Channel ID or name (bot token only). |
+| `--thread-ts <ts>` | — | Parent message `ts` to reply in a thread (bot token only). |
+
+## Examples
+
+```bash
+# Webhook, using SLACK_URL from .env
+appitool slack -m "Release v1.2.0 deployed to TestFlight."
+
+# Mention a user and the channel's active members
+appitool slack -m "<!here> *v1.2.0* is live. Thanks <@U0123456789>!"
+
+# Bot token to a specific channel
+appitool slack --token "xoxb-…" --channel C0123456789 --title "CI" -m "Build #128 failed." --status failure
+
+# Reply in a thread (ts printed by a previous bot token send)
+appitool slack --channel C0123456789 --thread-ts 1700000000.000100 -m "Retry succeeded."
+```
+
+---
+
 <!-- source: commands/self-update.md -->
 
 # `appitool self-update`
@@ -2763,19 +2840,20 @@ appitool self-update --skip-attestation
 
 # `appitool verify`
 
-Verifies a file's GitHub artifact attestation with [sigstore-swift](https://github.com/appibara-ltd/sigstore-swift), cross-checked with the GitHub CLI `gh` when it is installed. By default the file must be an `appitool` release archive (e.g. `appitool-darwin-arm64.tar.gz`), checked exactly as [`self-update`](https://appitool.appibara.com/commands/self-update) checks it before installing. Use `--repo`, `--signer-workflow`, and `--predicate-type` to verify files attested by another GitHub repository, workflow, or predicate type.
+Verifies any file's GitHub artifact attestation with [sigstore-swift](https://github.com/appibara-ltd/sigstore-swift). `--repo`, `--signer-workflow`, and `--predicate-type` set which repository, signing workflow, and predicate type the attestation must come from. Their defaults match `appitool`'s own release attestations, so with no options the command checks an `appitool` release archive (e.g. `appitool-darwin-arm64.tar.gz`) the same way [`self-update`](https://appitool.appibara.com/commands/self-update) does before installing.
+
+Unlike `self-update`, `verify` does not cross-check with the GitHub CLI. To cross-check, run `gh attestation verify` yourself (see [Examples](#examples)).
 
 ## How It Works
 
 1. Computes the file's SHA256 digest.
 2. Fetches the attestation bundles for that digest from the repository's public attestations API (`/repos/<repo>/attestations/sha256:<digest>`; no `gh auth login` required for public repositories), or reads them from `--bundle`.
-3. **sigstore-swift:** at least one bundle must verify against Sigstore's trusted root, fetched over TUF (public-good, or GitHub's instance with the TUF root embedded in appitool). TUF metadata is cached in `~/.sigstore/root` for one day. The bundle must:
+3. At least one bundle must verify against Sigstore's trusted root, fetched over TUF (public-good, or GitHub's instance with the TUF root embedded in appitool). TUF metadata is cached in `~/.sigstore/root` for one day. The bundle must:
    - be an in-toto statement for the file's digest with the `--predicate-type` predicate (default SLSA provenance v1, `https://slsa.dev/provenance/v1`);
    - be signed in GitHub Actions (issuer `https://token.actions.githubusercontent.com`) by the `--signer-workflow` workflow (certificate SAN `https://github.com/<signer-workflow>@…`; default `<repo>/.github/workflows/release.yml`);
    - come from `--repo` (certificate source repository `https://github.com/<repo>` and owner `https://github.com/<owner>`).
-4. **`gh` cross-check (when installed, unless `--skip-gh`):** runs `gh attestation verify <file> --bundle … --repo <repo> --signer-workflow <signer-workflow> --predicate-type <predicate-type>`. If `gh` rejects what sigstore-swift accepted, the command fails.
 
-The command exits with a non-zero status when the file has no attestation, no attestation verifies, a TUF repository is unreachable, or `gh` disagrees.
+The command exits with a non-zero status when the file has no attestation, no attestation verifies, or a TUF repository is unreachable.
 
 > [!NOTE]
 > Only files the signing workflow attested verify. appitool's release workflow attests the `appitool-*.tar.gz` archives only, so `checksums.txt`, `install.sh`, and the extracted binary do not.
@@ -2798,7 +2876,6 @@ appitool verify -f <file> [options]
 | `--repo <owner/name>` | `appibara-ltd/appitool` | Repository the file must have been built from; attestations are fetched from it. |
 | `--signer-workflow <workflow>` | `<repo>/.github/workflows/release.yml` | Workflow that must have signed the attestation, as `owner/repo/.github/workflows/<file>.yml` (a `github.com/` or `https://github.com/` prefix and an `@ref` suffix are accepted and ignored). |
 | `--predicate-type <uri>` | `https://slsa.dev/provenance/v1` | In-toto predicate type the attestation must have. |
-| `--skip-gh` | `false` | Skip the `gh attestation verify` cross-check. |
 
 ## Examples
 
@@ -2812,8 +2889,8 @@ appitool verify -f appitool-linux-x86_64.tar.gz --bundle sha256:<digest>.jsonl
 # Verify another project's artifact, signed by its build workflow
 appitool verify -f tool.zip --repo octo-org/octo-tool --signer-workflow octo-org/octo-tool/.github/workflows/build.yml
 
-# sigstore-swift only, without the gh cross-check
-appitool verify -f appitool-darwin-arm64.tar.gz --skip-gh
+# Cross-check an appitool release archive with the GitHub CLI
+gh attestation verify appitool-darwin-arm64.tar.gz --repo appibara-ltd/appitool --signer-workflow appibara-ltd/appitool/.github/workflows/release.yml
 ```
 
 ---
@@ -2835,5 +2912,5 @@ appitool status
 ```text
 Tool: appitool
 Purpose: A unified CLI utility for Apple App Store Connect and Google Play operations.
-Version: 0.11.5
+Version: 0.11.7
 ```

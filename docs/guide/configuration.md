@@ -114,7 +114,9 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
 
 | Variable | Description | Notes |
 |:---|:---|:---|
-| `SLACK_URL` | Slack incoming webhook URL | Used by `flow` for success/failure attachments |
+| `SLACK_URL` | Slack incoming webhook URL | Used by `slack` and `flow` for success/failure attachments |
+| `SLACK_BOT_TOKEN` | Slack bot token (`xoxb-…`, `chat:write` scope) for `chat.postMessage` | Used by `slack`; takes precedence over `SLACK_URL` unless `--url` is passed |
+| `SLACK_CHANNEL` | Default channel ID or name for bot token delivery | Used by `slack` with a bot token |
 | `KOKONO_URL` | KokoNo webhook URL (`https://kokono.me/notify?token=<token>`) | Used by `kokono` and `flow` |
 | `KOKONO_E2E_PUBLIC_KEY` | Base64 X25519 recipient public key for KokoNo E2E encryption | Optional |
 

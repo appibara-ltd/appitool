@@ -382,6 +382,71 @@ struct KokonoCommandCoverageTests {
     }
 }
 
+// MARK: - slack
+
+@Suite("Slack Command Coverage", .serialized)
+struct SlackCommandCoverageTests {
+    private func run(_ router: StubRouter, _ args: [String]) async throws {
+        let cmd: SlackCommand = try CmdStub.parse(["slack"] + args)
+        try await DefaultNetworkStub.with(router) { _ in try await cmd.execute() }
+    }
+
+    @Test("Webhook delivery posts the attachment payload to the explicit URL")
+    func webhook() async throws {
+        let router = StubRouter().on("POST", "hooks.slack.test", .ok())
+        try await run(router, ["-m", "Hello", "--title", "T", "--status", "failure", "--url", "https://hooks.slack.test/services/T/B/X"])
+        let request = try #require(router.log.requests.first)
+        let attachment = try #require((request.json()["attachments"] as? [[String: Any]])?.first)
+        #expect(request.json()["text"] as? String == "*T*\nHello")
+        #expect(attachment["color"] as? String == "#E01E5A")
+        #expect(attachment["footer"] as? String == "appitool")
+        #expect(request.json()["channel"] == nil)
+    }
+
+    @Test("Bot token delivery calls chat.postMessage with channel, thread and bearer auth")
+    func bot() async throws {
+        let router = StubRouter().on("POST", "slack.com/api/chat.postMessage", .ok(#"{"ok":true,"channel":"C123","ts":"1700000000.000100"}"#))
+        try await run(router, ["-m", "<@U123> <!here> Reply", "--token", "xoxb-test", "--channel", "C123", "--thread-ts", "1700000000.000001"])
+        let request = try #require(router.log.requests.first)
+        #expect(request.headers["Authorization"] == "Bearer xoxb-test")
+        #expect(request.json()["channel"] as? String == "C123")
+        #expect(request.json()["thread_ts"] as? String == "1700000000.000001")
+        #expect(request.json()["text"] as? String == "*appitool*\n<@U123> <!here> Reply")
+        #expect(request.json()["attachments"] != nil)
+    }
+
+    @Test("Slack API errors and invalid option combinations throw CommandError")
+    func failures() async throws {
+        let failing = StubRouter().on("POST", "slack.com/api/chat.postMessage", .ok(#"{"ok":false,"error":"channel_not_found"}"#), .status(429, "slow down"))
+        await #expect(throws: CommandError.self) {
+            try await run(failing, ["-m", "x", "--token", "xoxb-test", "--channel", "C404"])
+        }
+        await #expect(throws: CommandError.self) {
+            try await run(failing, ["-m", "x", "--token", "xoxb-test", "--channel", "C404"])
+        }
+
+        let none = StubRouter()
+        await #expect(throws: CommandError.self) {
+            try await run(none, ["-m", "x", "--url", "https://hooks.slack.test/x", "--token", "xoxb-test"])
+        }
+        await #expect(throws: CommandError.self) {
+            try await run(none, ["-m", "x", "--url", "https://hooks.slack.test/x", "--channel", "C123"])
+        }
+        await #expect(throws: CommandError.self) {
+            try await run(none, ["-m", "x", "--url", "https://hooks.slack.test/x", "--thread-ts", "1.2"])
+        }
+        #expect(none.log.count == 0)
+    }
+
+    @Test("Explicit --url never falls back to a bot token")
+    func resolution() throws {
+        let cmd: SlackCommand = try CmdStub.parse(["slack", "-m", "x", "--url", "https://hooks.slack.test/x"])
+        #expect(try cmd.resolveDestination() == .webhook(url: "https://hooks.slack.test/x"))
+        let bot: SlackCommand = try CmdStub.parse(["slack", "-m", "x", "--token", "xoxb-t", "--channel", "#releases"])
+        #expect(try bot.resolveDestination() == .bot(token: "xoxb-t", channel: "#releases"))
+    }
+}
+
 // MARK: - self-update (release metadata & checksum paths only; never reaches binary replacement)
 
 @Suite("SelfUpdate Command Coverage", .serialized)

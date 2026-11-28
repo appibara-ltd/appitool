@@ -5,7 +5,7 @@ import FoundationNetworking
 #endif
 import Rainbow
 
-/// A task that dispatches notifications to configured webhook channels (Slack, KokoNo).
+/// A task that dispatches notifications to Slack (incoming webhook or bot token) and KokoNo.
 struct NotifyTask: Task {
     enum Provider: String, Sendable, CaseIterable {
         case slack
@@ -45,6 +45,17 @@ struct NotifyTask: Task {
         let message: String
         let metadata: [String: String]
         let slackUrl: String?
+        /// Slack bot token (`xoxb-…`). When set, Slack messages go through `chat.postMessage` instead of `slackUrl`.
+        let slackToken: String?
+        /// Channel ID or name for `chat.postMessage` (required with `slackToken`).
+        let slackChannel: String?
+        /// Parent message `ts` to reply in a thread (bot token only).
+        let slackThreadTs: String?
+        /// Footer shown on the Slack attachment.
+        let footer: String
+        /// Sends title/message to Slack unescaped so mrkdwn control syntax (mentions, links, dates) is parsed.
+        /// When `false`, `&`, `<`, `>` are escaped and shown literally.
+        let slackRawText: Bool
         let kokonoUrl: String?
         let kokonoPublicKey: String?
         let urlSession: URLSession
@@ -56,6 +67,11 @@ struct NotifyTask: Task {
             message: String,
             metadata: [String: String] = [:],
             slackUrl: String? = nil,
+            slackToken: String? = nil,
+            slackChannel: String? = nil,
+            slackThreadTs: String? = nil,
+            footer: String = "appitool flow",
+            slackRawText: Bool = false,
             kokonoUrl: String? = nil,
             kokonoPublicKey: String? = nil,
             urlSession: URLSession = HTTPDefaults.urlSession
@@ -66,6 +82,11 @@ struct NotifyTask: Task {
             self.message = message
             self.metadata = metadata
             self.slackUrl = slackUrl
+            self.slackToken = slackToken
+            self.slackChannel = slackChannel
+            self.slackThreadTs = slackThreadTs
+            self.footer = footer
+            self.slackRawText = slackRawText
             self.kokonoUrl = kokonoUrl
             self.kokonoPublicKey = kokonoPublicKey
             self.urlSession = urlSession
@@ -76,6 +97,8 @@ struct NotifyTask: Task {
         case missingWebhookUrl(String)
         case invalidWebhookUrl(String)
         case invalidPublicKey(String)
+        case missingSlackChannel
+        case slackAPIError(String)
         case requestFailed(statusCode: Int, response: String)
 
         var errorDescription: String? {
@@ -86,6 +109,10 @@ struct NotifyTask: Task {
                 return "Invalid URL: \(url)"
             case .invalidPublicKey(let reason):
                 return "Invalid KokoNo public key: \(reason)"
+            case .missingSlackChannel:
+                return "Missing Slack channel for bot token delivery."
+            case .slackAPIError(let error):
+                return "Slack API error: \(error)"
             case .requestFailed(let code, let response):
                 return "Notification request failed with HTTP \(code): \(response)"
             }
@@ -97,7 +124,11 @@ struct NotifyTask: Task {
     func run(_ input: Input) async throws {
         switch input.provider {
         case .slack:
-            try await sendSlackNotification(input)
+            if let token = input.slackToken, !token.isEmpty {
+                try await postSlackMessage(input)
+            } else {
+                try await sendSlackNotification(input)
+            }
         case .kokono:
             try await sendKokoNoNotification(input)
         }
@@ -158,6 +189,61 @@ struct NotifyTask: Task {
             throw NotifyError.invalidWebhookUrl(urlString)
         }
 
+        let jsonData = try JSONSerialization.data(withJSONObject: slackPayload(input), options: [])
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.httpBody = jsonData
+
+        let (data, response) = try await input.urlSession.data(for: request)
+        if let httpResponse = response as? HTTPURLResponse, !(200...299).contains(httpResponse.statusCode) {
+            let respStr = String(data: data, encoding: .utf8) ?? ""
+            throw NotifyError.requestFailed(statusCode: httpResponse.statusCode, response: respStr)
+        }
+    }
+
+    /// Posts a message with a bot token via Slack's `chat.postMessage` Web API.
+    /// - Returns: The posted message's `ts`, usable as `slackThreadTs` for thread replies.
+    @discardableResult
+    func postSlackMessage(_ input: Input) async throws -> String {
+        guard let token = input.slackToken, !token.isEmpty else {
+            throw NotifyError.missingWebhookUrl("Slack bot token")
+        }
+        guard let channel = input.slackChannel, !channel.isEmpty else {
+            throw NotifyError.missingSlackChannel
+        }
+
+        var payload = slackPayload(input)
+        payload["channel"] = channel
+        if let threadTs = input.slackThreadTs, !threadTs.isEmpty {
+            payload["thread_ts"] = threadTs
+        }
+
+        var request = URLRequest(url: URL(string: "https://slack.com/api/chat.postMessage")!)
+        request.httpMethod = "POST"
+        request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.httpBody = try JSONSerialization.data(withJSONObject: payload, options: [])
+
+        let (data, response) = try await input.urlSession.data(for: request)
+        if let httpResponse = response as? HTTPURLResponse, !(200...299).contains(httpResponse.statusCode) {
+            let respStr = String(data: data, encoding: .utf8) ?? ""
+            throw NotifyError.requestFailed(statusCode: httpResponse.statusCode, response: respStr)
+        }
+
+        // The Web API answers HTTP 200 with `"ok": false` and an `error` code on failure.
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw NotifyError.slackAPIError("Invalid response: \(String(data: data, encoding: .utf8) ?? "")")
+        }
+        guard json["ok"] as? Bool == true else {
+            throw NotifyError.slackAPIError((json["error"] as? String) ?? "unknown_error")
+        }
+        return (json["ts"] as? String) ?? ""
+    }
+
+    /// Builds the attachment payload shared by webhook and bot token delivery.
+    private func slackPayload(_ input: Input) -> [String: Any] {
         // Format metadata fields
         let preferredOrder = ["Platform", "Distribution", "Version", "Build Number", "Bundle ID", "Package Name", "Failing Stage", "Elapsed Time", "Total Duration"]
         let sortedMetadata = input.metadata.sorted { first, second in
@@ -177,32 +263,35 @@ struct NotifyTask: Task {
             ] as [String: Any]
         }
 
-        let payload: [String: Any] = [
-            "attachments": [
-                [
-                    "fallback": "\(input.title)\n\(input.message)",
-                    "color": input.status.colorHex,
-                    "title": input.title,
-                    "text": input.message,
-                    "fields": fields,
-                    "footer": "appitool flow",
-                    "ts": Int(Date().timeIntervalSince1970)
-                ] as [String: Any]
-            ]
+        // Title and message go in the top-level `text`: Slack formats it as mrkdwn by default,
+        // parses mentions (`<@U…>`, `<!here>`, `<!subteam^…>`), and uses it for mobile notifications.
+        // The attachment only carries the status color, metadata fields, and footer.
+        let title = input.slackRawText ? input.title : Self.slackEscaped(input.title)
+        let message = input.slackRawText ? input.message : Self.slackEscaped(input.message)
+        let text = message.isEmpty ? "*\(title)*" : "*\(title)*\n\(message)"
+
+        var attachment: [String: Any] = [
+            "fallback": "\(title)\n\(message)",
+            "color": input.status.colorHex,
+            "footer": input.footer,
+            "ts": Int(Date().timeIntervalSince1970)
         ]
-
-        let jsonData = try JSONSerialization.data(withJSONObject: payload, options: [])
-
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
-        request.httpBody = jsonData
-
-        let (data, response) = try await input.urlSession.data(for: request)
-        if let httpResponse = response as? HTTPURLResponse, !(200...299).contains(httpResponse.statusCode) {
-            let respStr = String(data: data, encoding: .utf8) ?? ""
-            throw NotifyError.requestFailed(statusCode: httpResponse.statusCode, response: respStr)
+        if !fields.isEmpty {
+            attachment["fields"] = fields
         }
+
+        return [
+            "text": text,
+            "attachments": [attachment]
+        ]
+    }
+
+    /// Escapes Slack's control characters so arbitrary text (e.g. build errors) is shown literally.
+    static func slackEscaped(_ text: String) -> String {
+        text
+            .replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
     }
 
     // MARK: - KokoNo Provider

@@ -62,6 +62,7 @@ const sections = [
       'clean.md',
       'notes.md',
       'kokono.md',
+      'slack.md',
       'self-update.md',
       'verify.md',
       'status.md',
