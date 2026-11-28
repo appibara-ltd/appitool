@@ -5,6 +5,78 @@ import FoundationNetworking
 import GooglePlayStoreAPI
 import OpenAPIRuntime
 
+/// Official Google Play Console image specification for a `GooglePlayImageType`.
+package struct GooglePlayImageSpec: Sendable, Equatable {
+    package enum Kind: String, Sendable, CaseIterable {
+        case graphic
+        case screenshot
+    }
+
+    package enum Requirement: Sendable, Equatable {
+        case required
+        case conditional(String)
+        case optional
+
+        package var description: String {
+            switch self {
+            case .required:
+                return "yes"
+            case .conditional(let condition):
+                return "if \(condition)"
+            case .optional:
+                return "no (optional)"
+            }
+        }
+    }
+
+    package let kind: Kind
+    package let displayName: String
+    package let requirement: Requirement
+    package let minWidth: Int
+    package let maxWidth: Int
+    package let minHeight: Int
+    package let maxHeight: Int
+    package let aspectRatio: String
+    package let fileExtensions: [String]
+    package let maxFileSize: Int?
+    package let alphaAllowed: Bool
+    package let minCount: Int
+    package let maxCount: Int
+    package let note: String?
+
+    package init(
+        kind: Kind,
+        displayName: String,
+        requirement: Requirement,
+        minWidth: Int,
+        maxWidth: Int,
+        minHeight: Int,
+        maxHeight: Int,
+        aspectRatio: String,
+        fileExtensions: [String],
+        maxFileSize: Int?,
+        alphaAllowed: Bool,
+        minCount: Int,
+        maxCount: Int,
+        note: String? = nil
+    ) {
+        self.kind = kind
+        self.displayName = displayName
+        self.requirement = requirement
+        self.minWidth = minWidth
+        self.maxWidth = maxWidth
+        self.minHeight = minHeight
+        self.maxHeight = maxHeight
+        self.aspectRatio = aspectRatio
+        self.fileExtensions = fileExtensions
+        self.maxFileSize = maxFileSize
+        self.alphaAllowed = alphaAllowed
+        self.minCount = minCount
+        self.maxCount = maxCount
+        self.note = note
+    }
+}
+
 /// Supported store visual / image types in Google Play Developer API v3 (`edits.images`).
 package enum GooglePlayImageType: String, Sendable, CaseIterable {
     case phoneScreenshots
@@ -62,6 +134,147 @@ package enum GooglePlayImageType: String, Sendable, CaseIterable {
         case .icon: return "High-res app icon (512x512 PNG/JPEG)"
         case .featureGraphic: return "Feature graphic banner (1024x500 PNG/JPEG)"
         case .tvBanner: return "Android TV banner (1280x720 PNG/JPEG)"
+        }
+    }
+
+    package var spec: GooglePlayImageSpec {
+        switch self {
+        case .icon:
+            return GooglePlayImageSpec(
+                kind: .graphic,
+                displayName: "App icon",
+                requirement: .required,
+                minWidth: 512,
+                maxWidth: 512,
+                minHeight: 512,
+                maxHeight: 512,
+                aspectRatio: "1:1",
+                fileExtensions: ["png"],
+                maxFileSize: 1_048_576,
+                alphaAllowed: true,
+                minCount: 1,
+                maxCount: 1,
+                note: "32-bit PNG; Google Play applies shape masking automatically"
+            )
+        case .featureGraphic:
+            return GooglePlayImageSpec(
+                kind: .graphic,
+                displayName: "Feature graphic",
+                requirement: .required,
+                minWidth: 1024,
+                maxWidth: 1024,
+                minHeight: 500,
+                maxHeight: 500,
+                aspectRatio: "1024:500",
+                fileExtensions: ["png", "jpg", "jpeg"],
+                maxFileSize: nil,
+                alphaAllowed: false,
+                minCount: 1,
+                maxCount: 1,
+                note: "24-bit PNG or JPEG; also used as promo video cover"
+            )
+        case .tvBanner:
+            return GooglePlayImageSpec(
+                kind: .graphic,
+                displayName: "Android TV banner",
+                requirement: .conditional("app distributes on Android TV"),
+                minWidth: 1280,
+                maxWidth: 1280,
+                minHeight: 720,
+                maxHeight: 720,
+                aspectRatio: "16:9",
+                fileExtensions: ["png", "jpg", "jpeg"],
+                maxFileSize: nil,
+                alphaAllowed: false,
+                minCount: 1,
+                maxCount: 1,
+                note: "24-bit PNG or JPEG"
+            )
+        case .phoneScreenshots:
+            return GooglePlayImageSpec(
+                kind: .screenshot,
+                displayName: "Phone screenshots",
+                requirement: .required,
+                minWidth: 320,
+                maxWidth: 3840,
+                minHeight: 320,
+                maxHeight: 3840,
+                aspectRatio: "16:9 or 9:16 (max side <= 2x min side)",
+                fileExtensions: ["png", "jpg", "jpeg"],
+                maxFileSize: 8 * 1_048_576,
+                alphaAllowed: false,
+                minCount: 2,
+                maxCount: 8,
+                note: "At least 1080 px on the shorter side recommended for promotion"
+            )
+        case .sevenInchScreenshots:
+            return GooglePlayImageSpec(
+                kind: .screenshot,
+                displayName: "7-inch tablet screenshots",
+                requirement: .conditional("app targets 7-inch tablets / large screens"),
+                minWidth: 320,
+                maxWidth: 3840,
+                minHeight: 320,
+                maxHeight: 3840,
+                aspectRatio: "16:9 or 9:16 (max side <= 2x min side)",
+                fileExtensions: ["png", "jpg", "jpeg"],
+                maxFileSize: 8 * 1_048_576,
+                alphaAllowed: false,
+                minCount: 1,
+                maxCount: 8,
+                note: "1080–7680 px (4+ screenshots) recommended for large-screen promotion"
+            )
+        case .tenInchScreenshots:
+            return GooglePlayImageSpec(
+                kind: .screenshot,
+                displayName: "10-inch tablet screenshots",
+                requirement: .conditional("app targets 10-inch tablets / large screens"),
+                minWidth: 320,
+                maxWidth: 3840,
+                minHeight: 320,
+                maxHeight: 3840,
+                aspectRatio: "16:9 or 9:16 (max side <= 2x min side)",
+                fileExtensions: ["png", "jpg", "jpeg"],
+                maxFileSize: 8 * 1_048_576,
+                alphaAllowed: false,
+                minCount: 1,
+                maxCount: 8,
+                note: "1080–7680 px (4+ screenshots) recommended for large-screen promotion"
+            )
+        case .tvScreenshots:
+            return GooglePlayImageSpec(
+                kind: .screenshot,
+                displayName: "Android TV screenshots",
+                requirement: .conditional("app distributes on Android TV"),
+                minWidth: 320,
+                maxWidth: 3840,
+                minHeight: 320,
+                maxHeight: 3840,
+                aspectRatio: "16:9",
+                fileExtensions: ["png", "jpg", "jpeg"],
+                maxFileSize: 8 * 1_048_576,
+                alphaAllowed: false,
+                minCount: 1,
+                maxCount: 8,
+                note: "Landscape TV UI only (no device frames)"
+            )
+        case .wearScreenshots:
+            return GooglePlayImageSpec(
+                kind: .screenshot,
+                displayName: "Wear OS screenshots",
+                requirement: .conditional("app distributes on Wear OS"),
+                minWidth: 384,
+                maxWidth: 3840,
+                minHeight: 384,
+                maxHeight: 3840,
+                aspectRatio: "1:1",
+                fileExtensions: ["png", "jpg", "jpeg"],
+                maxFileSize: 8 * 1_048_576,
+                alphaAllowed: false,
+                minCount: 1,
+                maxCount: 8,
+                note: "App interface only (no watch frames, marketing text, or transparent backgrounds)"
+            )
         }
     }
 

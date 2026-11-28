@@ -4,6 +4,24 @@ import AppStoreConnectAPI
 import AppleServices
 import Rainbow
 
+/// Submission requirement status for an App Store Connect asset slot.
+enum AppleAssetRequirement: Equatable, Sendable {
+    case conditional(String)
+    case optional(String? = nil)
+
+    var description: String {
+        switch self {
+        case .conditional(let condition):
+            return "if \(condition)"
+        case .optional(let detail):
+            if let detail, !detail.isEmpty {
+                return "no (optional; \(detail))"
+            }
+            return "no (optional)"
+        }
+    }
+}
+
 /// Header and search results ("creative assets" in App Store Connect) placement types handled by `apple assets`.
 enum CreativeAssetType: String, CaseIterable, Sendable, Equatable {
     case header
@@ -21,6 +39,10 @@ enum CreativeAssetType: String, CaseIterable, Sendable, Equatable {
         case .header: return "Product page header"
         case .search: return "Search results"
         }
+    }
+
+    var requirement: AppleAssetRequirement {
+        .optional()
     }
 
     init?(placementType: Components.Schemas.AppAssetLibraryPlacementType?) {
@@ -127,6 +149,38 @@ struct AppleScreenshotSlot: Equatable, Hashable, Sendable {
     /// Manifest identity (`remoteSetId`) of this slot on one localization of one version.
     func slotKey(versionId: String, locale: String) -> String {
         "\(versionId)/\(locale)/\(placementGroup)"
+    }
+
+    /// Official App Store Connect submission requirement status for this display slot.
+    var requirement: AppleAssetRequirement {
+        switch placementGroup {
+        case "IPHONE_DYNAMIC_ISLAND_MEDIUM_PROFILE":
+            return .conditional("app runs on iPhone")
+        case "IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE":
+            return .optional("large iPhone display")
+        case "IPHONE_FACE_ID_LARGE_PROFILE":
+            return .optional("6.5\" iPhone display")
+        case "IPAD_13_PROFILE":
+            return .conditional("app runs on iPad")
+        case "MAC_PROFILE":
+            return .conditional("app runs on macOS")
+        case "TV_PROFILE":
+            return .conditional("app runs on Apple TV")
+        case "VISION_PRO_PROFILE":
+            return .conditional("app runs on visionOS")
+        case "WATCH_ULTRA_PROFILE",
+             "WATCH_SERIES_10_PROFILE",
+             "WATCH_SERIES_7_PROFILE",
+             "WATCH_SERIES_4_PROFILE",
+             "WATCH_SERIES_3_PROFILE":
+            return .conditional("app runs on Apple Watch (one watch size required)")
+        case "IMESSAGE_IPHONE_DYNAMIC_ISLAND_MEDIUM_PROFILE":
+            return .conditional("app includes an iMessage app for iPhone")
+        case "IMESSAGE_IPAD_13_PROFILE":
+            return .conditional("app includes an iMessage app for iPad")
+        default:
+            return .optional()
+        }
     }
 }
 

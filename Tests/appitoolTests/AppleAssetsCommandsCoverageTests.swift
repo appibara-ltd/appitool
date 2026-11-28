@@ -109,6 +109,53 @@ struct AppleAssetsCommandsCoverageTests {
         await #expect(throws: ValidationError.self) {
             try await CmdStub.apple(StubRouter(), ["apple", "assets", "specs", "-t", "bogus-slot"], as: AppleAssetsSpecsCommand.self)
         }
+
+        #expect(CreativeAssetType.header.requirement == .optional())
+        #expect(CreativeAssetType.search.requirement == .optional())
+        #expect(try AppleScreenshotSlot.parse("iphone-61").requirement == .conditional("app runs on iPhone"))
+        #expect(try AppleScreenshotSlot.parse("iphone-67").requirement == .optional("large iPhone display"))
+        #expect(try AppleScreenshotSlot.parse("ipad-pro-129").requirement == .conditional("app runs on iPad"))
+        #expect(try AppleScreenshotSlot.parse("mac").requirement == .conditional("app runs on macOS"))
+        #expect(try AppleScreenshotSlot.parse("apple-tv").requirement == .conditional("app runs on Apple TV"))
+        #expect(try AppleScreenshotSlot.parse("vision-pro").requirement == .conditional("app runs on visionOS"))
+        #expect(try AppleScreenshotSlot.parse("watch-10").requirement == .conditional("app runs on Apple Watch (one watch size required)"))
+        #expect(try AppleScreenshotSlot.parse("imessage-iphone-61").requirement == .conditional("app includes an iMessage app for iPhone"))
+        #expect(try AppleScreenshotSlot.parse("imessage-ipad-pro-129").requirement == .conditional("app includes an iMessage app for iPad"))
+        #expect(try AppleScreenshotSlot.parse("iphone-55").requirement == .optional())
+
+        let fullSummary = AppleAssetsSpecsCommand.summary(AssetLibraryImageSpec(
+            aspectRatio: "9:19.5",
+            minWidth: 1290,
+            maxWidth: 1290,
+            minHeight: 2796,
+            maxHeight: 2796,
+            fileExtensions: ["png", "jpg"],
+            maxFileSize: 1000,
+            alphaAllowed: false
+        ))
+        #expect(fullSummary.contains("1290 x 2796"))
+        #expect(fullSummary.contains("png/jpg"))
+        #expect(fullSummary.contains("max "))
+        #expect(fullSummary.contains("no alpha"))
+
+        let alphaSummary = AppleAssetsSpecsCommand.summary(AssetLibraryImageSpec(
+            minWidth: 100,
+            maxWidth: 200,
+            minHeight: 300,
+            maxHeight: 400,
+            alphaAllowed: true
+        ))
+        #expect(alphaSummary.contains("alpha allowed"))
+        #expect(!alphaSummary.contains("max "))
+
+        let minimalSummary = AppleAssetsSpecsCommand.summary(AssetLibraryImageSpec(
+            minWidth: 100,
+            maxWidth: 100,
+            minHeight: 200,
+            maxHeight: 200
+        ))
+        #expect(!minimalSummary.contains("alpha"))
+        #expect(!minimalSummary.contains("max "))
     }
 
     @Test("assets list: grouped view, asset library view, locale filter, empty results")

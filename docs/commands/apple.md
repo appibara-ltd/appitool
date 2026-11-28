@@ -605,8 +605,8 @@ appitool apple assets types
 
 Shows Apple's current image specs live from `appAssetLibraryRefData` (needs only Apple credentials):
 
-- **header / search:** size or size range, aspect ratio, formats, maximum file size, alpha, universal assets.
-- **screenshot:** one entry per device slot with its `-t` key, display class (e.g. `IPHONE_DYNAMIC_ISLAND_LARGE_DISPLAY`), platform, screen dimensions, placement group, maximum count per version, and the accepted sizes and formats.
+- **header / search:** requirement status (optional), size or size range, aspect ratio, formats, maximum file size, alpha, universal assets.
+- **screenshot:** one entry per device slot with its `-t` key, display class (e.g. `IPHONE_DYNAMIC_ISLAND_LARGE_DISPLAY`), platform, placement group, requirement status (from Apple's submission guidelines), screen dimensions, maximum count per version, and the accepted sizes, formats, maximum file size, and alpha rules.
 
 | Option | Description |
 |:---|:---|

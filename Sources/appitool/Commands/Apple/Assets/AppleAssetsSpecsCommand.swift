@@ -53,6 +53,8 @@ struct AppleAssetsSpecsCommand: BaseCommand {
             case .header, .search:
                 let specs = reference.specs.filter { !Set($0.placementTypes).isDisjoint(with: kind.placementTypes) }
                 Log("\n📐 \(kind == .header ? "Product page header" : "Search results") (-t \(kind.rawValue))".bold)
+                let creativeType: CreativeAssetType = kind == .header ? .header : .search
+                Log("  Required: ".dim + creativeType.requirement.description)
                 if specs.isEmpty {
                     Log("  (no specs returned)".dim)
                 }
@@ -74,11 +76,13 @@ struct AppleAssetsSpecsCommand: BaseCommand {
                     let maxCount = reference.limits
                         .first { $0.placementType == mapping.placementType && $0.groupIds.contains(mapping.groupId) && $0.feature == "APP_STORE_VERSIONS" }?
                         .maxCount
-                    let slotKey = AppleScreenshotSlot.forPlacement(type: mapping.placementType, group: mapping.groupId)?.key
+                    let slot = AppleScreenshotSlot.forPlacement(type: mapping.placementType, group: mapping.groupId)
+                    let slotKey = slot?.key
                     Log("\n  • \(slotKey.map { "-t \($0)" } ?? "(not supported by appitool)") ".cyan.bold
                         + "\(group?.displayClass ?? "-") [\(group?.platform ?? "-")]".dim
                         + (mapping.placementType == .IMESSAGE_APP_SCREENSHOT ? " iMessage".dim : ""))
                     Log("    Placement group: ".dim + mapping.groupId)
+                    Log("    Required:        ".dim + (slot?.requirement.description ?? "unknown (not returned by App Store Connect API)"))
                     if let dims = group?.screenDimensions, !dims.isEmpty {
                         Log("    Screen:          ".dim + dims.joined(separator: ", "))
                     }
@@ -87,7 +91,7 @@ struct AppleAssetsSpecsCommand: BaseCommand {
                     }
                     for specId in mapping.specIds {
                         if let spec = specsById[specId] {
-                            Log("    Accepts:         ".dim + summary(spec))
+                            Log("    Accepts:         ".dim + Self.summary(spec))
                         } else {
                             Log("    Accepts:         ".dim + specId)
                         }
@@ -98,7 +102,7 @@ struct AppleAssetsSpecsCommand: BaseCommand {
         Log("")
     }
 
-    private func size(_ spec: AssetLibraryImageSpec) -> String {
+    static func size(_ spec: AssetLibraryImageSpec) -> String {
         func value(_ v: Int?) -> String { v.map(String.init) ?? "?" }
         if spec.minWidth == spec.maxWidth && spec.minHeight == spec.maxHeight {
             return "\(value(spec.minWidth)) x \(value(spec.minHeight))"
@@ -106,16 +110,22 @@ struct AppleAssetsSpecsCommand: BaseCommand {
         return "\(value(spec.minWidth)) x \(value(spec.minHeight)) to \(value(spec.maxWidth)) x \(value(spec.maxHeight))"
     }
 
-    private func summary(_ spec: AssetLibraryImageSpec) -> String {
+    static func summary(_ spec: AssetLibraryImageSpec) -> String {
         var parts = [size(spec)]
         if let ratio = spec.aspectRatio { parts.append(ratio) }
         if !spec.fileExtensions.isEmpty { parts.append(spec.fileExtensions.joined(separator: "/")) }
+        if let maxFileSize = spec.maxFileSize {
+            parts.append("max \(ByteCountFormatter.string(fromByteCount: Int64(maxFileSize), countStyle: .file))")
+        }
+        if let alpha = spec.alphaAllowed {
+            parts.append(alpha ? "alpha allowed" : "no alpha")
+        }
         return parts.joined(separator: ", ")
     }
 
     private func logSpec(_ spec: AssetLibraryImageSpec, indent: String) {
         Log("\(indent)• \(spec.shortName ?? spec.specId ?? "spec")".cyan + (spec.universalAsset == true ? " (universal)".dim : ""))
-        Log("\(indent)  Size:     ".dim + size(spec) + (spec.aspectRatio.map { " (\($0))" } ?? ""))
+        Log("\(indent)  Size:     ".dim + Self.size(spec) + (spec.aspectRatio.map { " (\($0))" } ?? ""))
         Log("\(indent)  Formats:  ".dim + (spec.fileExtensions.isEmpty ? "-" : spec.fileExtensions.joined(separator: ", ")))
         if let maxFileSize = spec.maxFileSize {
             Log("\(indent)  Max size: ".dim + ByteCountFormatter.string(fromByteCount: Int64(maxFileSize), countStyle: .file))

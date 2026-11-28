@@ -11,6 +11,7 @@ struct GoogleAssetsCommand: AsyncParsableCommand {
             GoogleAssetsDownloadCommand.self,
             GoogleAssetsDeleteCommand.self,
             GoogleAssetsTypesCommand.self,
+            GoogleAssetsSpecsCommand.self,
         ]
     )
 }

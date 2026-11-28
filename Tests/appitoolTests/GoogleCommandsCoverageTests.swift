@@ -193,6 +193,51 @@ struct GoogleAssetsCommandsCoverageTests {
         try await CmdStub.google(empty, ["google", "assets", "list", "-t", "icon"] + pkg, as: GoogleAssetsListCommand.self)
     }
 
+    @Test("assets specs: all kinds, kind filters, image type filters, sync limit parity, and invalid type")
+    func specs() async throws {
+        for args in [
+            ["google", "assets", "specs"],
+            ["google", "assets", "specs", "-t", "screenshot"],
+            ["google", "assets", "specs", "-t", "screenshots"],
+            ["google", "assets", "specs", "-t", "graphic"],
+            ["google", "assets", "specs", "-t", "graphics"],
+            ["google", "assets", "specs", "-t", "phone"],
+            ["google", "assets", "specs", "-t", "feature-graphic"],
+            ["google", "assets", "specs", "-t", "icon"],
+            ["google", "assets", "specs", "-t", "tvBanner"],
+        ] {
+            let cmd: GoogleAssetsSpecsCommand = try CmdStub.parse(args)
+            try await cmd.execute()
+        }
+
+        let invalid: GoogleAssetsSpecsCommand = try CmdStub.parse(["google", "assets", "specs", "-t", "bogus-type"])
+        await #expect(throws: ValidationError.self) {
+            try await invalid.execute()
+        }
+
+        for imageType in GooglePlayImageType.allCases {
+            let spec = imageType.spec
+            let syncLimits = GooglePlayImageSyncPlanner.limits(for: imageType.cliKey)
+            #expect(spec.minCount == syncLimits.min, "\(imageType.cliKey) minCount mismatch")
+            #expect(spec.maxCount == syncLimits.max, "\(imageType.cliKey) maxCount mismatch")
+            #expect(spec.minWidth > 0 && spec.minWidth <= spec.maxWidth, "\(imageType.cliKey) width range invalid")
+            #expect(spec.minHeight > 0 && spec.minHeight <= spec.maxHeight, "\(imageType.cliKey) height range invalid")
+            #expect(!spec.fileExtensions.isEmpty, "\(imageType.cliKey) fileExtensions empty")
+        }
+
+        for imageType: GooglePlayImageType in [.icon, .featureGraphic, .phoneScreenshots] {
+            #expect(imageType.spec.requirement == .required)
+            #expect(imageType.spec.requirement.description == "yes")
+        }
+        for imageType: GooglePlayImageType in [.sevenInchScreenshots, .tenInchScreenshots, .tvBanner, .tvScreenshots, .wearScreenshots] {
+            if case .conditional = imageType.spec.requirement {
+                #expect(imageType.spec.requirement.description.hasPrefix("if "))
+            } else {
+                Issue.record("Expected conditional requirement for \(imageType.cliKey)")
+            }
+        }
+    }
+
     @Test("assets download: dry run, files with manifest, skipped images, empty")
     func download() async throws {
         let dir = try TestFiles.makeTempDir()

@@ -40,6 +40,34 @@ package struct AssetLibraryImageSpec: Sendable, Equatable {
     package let alphaAllowed: Bool?
     package let universalAsset: Bool?
     package let placementTypes: [Components.Schemas.AppAssetLibraryPlacementType]
+
+    package init(
+        specId: String? = nil,
+        shortName: String? = nil,
+        aspectRatio: String? = nil,
+        minWidth: Int? = nil,
+        maxWidth: Int? = nil,
+        minHeight: Int? = nil,
+        maxHeight: Int? = nil,
+        fileExtensions: [String] = [],
+        maxFileSize: Int? = nil,
+        alphaAllowed: Bool? = nil,
+        universalAsset: Bool? = nil,
+        placementTypes: [Components.Schemas.AppAssetLibraryPlacementType] = []
+    ) {
+        self.specId = specId
+        self.shortName = shortName
+        self.aspectRatio = aspectRatio
+        self.minWidth = minWidth
+        self.maxWidth = maxWidth
+        self.minHeight = minHeight
+        self.maxHeight = maxHeight
+        self.fileExtensions = fileExtensions
+        self.maxFileSize = maxFileSize
+        self.alphaAllowed = alphaAllowed
+        self.universalAsset = universalAsset
+        self.placementTypes = placementTypes
+    }
 }
 
 /// Placement rules from `appAssetLibraryRefData`: which specs each placement group accepts, and limits.

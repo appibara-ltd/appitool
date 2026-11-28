@@ -2,7 +2,7 @@
 
 Direct management of Google Play Console store visuals and resources via the Google Play Developer API v3.
 
-All `google assets` subcommands (except `types`) accept [`GooglePlayAppOptions`](/commands/overview#googleplayappoptions) (`-g, --google-key`, `--package-name`), falling back to `GOOGLE_KEY`, `GOOGLE_PACKAGE_NAME` in `.env`, or auto-detection from the local Android project.
+All `google assets` subcommands (except `types` and `specs`) accept [`GooglePlayAppOptions`](/commands/overview#googleplayappoptions) (`-g, --google-key`, `--package-name`), falling back to `GOOGLE_KEY`, `GOOGLE_PACKAGE_NAME` in `.env`, or auto-detection from the local Android project.
 
 The default local folder is `~/.appitool/assets/<package-name>/google/`. When [`STORE_ASSETS_PATH`](/guide/configuration#store-assets-apple-assets-google-assets) is set, it is `<STORE_ASSETS_PATH>/google/` instead (default paths below then refer to that folder).
 
@@ -26,6 +26,7 @@ appitool google <resource> <action> [options]
 | | `assets download` | Downloads store screenshots and graphics locally to `~/.appitool/assets/<package>/google/` (or `-o`). |
 | | `assets delete` | Deletes an individual image by ID or all images of a given type for a locale. |
 | | `assets types` | Lists all supported Google Play `imageType` keys, aliases, and descriptions. |
+| | `assets specs` | Shows Google Play Console image specs (dimensions, aspect ratio, formats, file size, alpha, and count limits). |
 | **Store Listing Text (`metadata`)** | `metadata list` | Shows title, short/full description, and video per language. |
 | | `metadata download` | Writes listing text to `<locale>/metadata/<field>.txt` files. |
 | | `metadata upload` | Sends changed fields in one edit and commits it. |
@@ -185,6 +186,20 @@ Prints all supported Google Play `imageType` keys, aliases, API names, and descr
 
 ```bash
 appitool google assets types
+```
+
+### `appitool google assets specs`
+
+Shows Google Play Console image specs for store graphics and screenshots (requirement status, dimensions, aspect ratio, formats, maximum file size, alpha rules, and per-locale count limits; no credentials required).
+
+| Option | Description |
+|:---|:---|
+| `-t, --type <kind>` | `screenshot`, `graphic`, or one image type (e.g. `phone`, `tablet7`, `icon`, `feature-graphic`). Omit to show all. |
+
+```bash
+appitool google assets specs
+appitool google assets specs -t phone
+appitool google assets specs -t graphic
 ```
 
 ---
