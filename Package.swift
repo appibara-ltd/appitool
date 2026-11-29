@@ -35,7 +35,7 @@ let package = Package(
         .package(url: "https://github.com/tuist/XcodeProj.git", from: "8.25.0"),
         .package(url: "https://github.com/swiftlang/swift-subprocess.git", from: "1.0.0"),
         .package(url: "https://github.com/apple/swift-system.git", from: "1.8.1"),
-        .package(url: "https://github.com/appibara-ltd/sigstore-swift.git", .upToNextMinor(from: "0.3.1")),
+        .package(url: "https://github.com/appibara-ltd/sigstore-swift.git", .upToNextMinor(from: "0.4.0")),
     ],
     targets: [
         // Apple App Store Connect API (library target with generator plugin)
