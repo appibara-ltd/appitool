@@ -35,6 +35,9 @@ struct FlowAndroidCommand: BaseCommand {
     @Flag(name: .long, inversion: .prefixedNo, help: "Suppress xcodebuild standard output and logs.")
     var silent: Bool = true
 
+    @Flag(name: .long, help: FlowCommand.attestHelp)
+    var attest: Bool = false
+
     func validate() throws {
         if distribution == .appstore, format == .apk {
             throw ValidationError("Google Play requires an Android App Bundle for appstore distribution. Use --format aab (the default) or -d adhoc/development for APK builds.")
@@ -42,6 +45,7 @@ struct FlowAndroidCommand: BaseCommand {
     }
 
     func execute() async throws {
+        let attestation = try FlowCommand.resolveAttestation(attest)
         let notifications = notificationOptions.resolve()
         let resolvedNotes = releaseNotesOptions.resolve()
         // Project detection is left to the preset (flavor-aware), so only option → .env here.
@@ -84,6 +88,7 @@ struct FlowAndroidCommand: BaseCommand {
             changelog: resolvedNotes.releaseNotes,
             releaseNotesFrom: resolvedNotes.notesFrom,
             releaseNotesLocale: resolvedNotes.notesLocale,
+            attestation: attestation,
             silent: silent
         )
 

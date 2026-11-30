@@ -90,7 +90,8 @@ extension FlowPreset {
     func build(context: inout FlowContext) async throws {}
     func release(context: inout FlowContext) async throws {}
 
-    /// Default post-build handler verifies that the expected platform artifact exists and is non-empty.
+    /// Default post-build handler verifies that the expected platform artifact exists and is non-empty,
+    /// then, with `--attest`, signs its build provenance (`AttestationPresetHelpers`).
     func postbuild(context: inout FlowContext) async throws {
         let ext: String
         switch context.platform {
@@ -105,6 +106,9 @@ extension FlowPreset {
 
         if context.isDryRun {
             Log("🟡 Dry-run enabled: skipping .\(ext) artifact verification.".yellow)
+            if let attestation = context.attestation {
+                Log("🟡 Dry-run enabled: would sign the .\(ext) build provenance as \(attestation.builderId).".yellow)
+            }
             return
         }
 
@@ -122,6 +126,8 @@ extension FlowPreset {
 
         let formattedSize = ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
         Log("   ✓ Verified \(ext.uppercased()) artifact: \(artifactUrl.lastPathComponent) (\(formattedSize))".dim)
+
+        try await AttestationPresetHelpers.attest(context: &context, artifact: artifactUrl)
     }
 
     /// Default pre-release handler generates store-compatible release notes from git commits

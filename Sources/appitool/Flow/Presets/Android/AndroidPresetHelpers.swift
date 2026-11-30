@@ -204,6 +204,8 @@ enum AndroidPresetHelpers {
         let label = "\(buildType.lowercased()) \(format.rawValue.uppercased())"
         let taskName = GradleTask.resolveTaskName(format: format, buildType: buildType, flavor: context.androidFlavor)
         Log("🔨 Running Gradle \(taskName) to produce \(label)...".dim)
+        context.metadata["gradle_task"] = taskName
+        context.metadata["gradle_build_type"] = buildType.lowercased()
 
         if context.isDryRun {
             Log("🟡 Dry-run enabled: skipping Gradle build.".yellow)

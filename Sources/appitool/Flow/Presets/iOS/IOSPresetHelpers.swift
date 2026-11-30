@@ -273,6 +273,7 @@ enum IOSPresetHelpers {
         label: String
     ) async throws {
         Log("🔨 Compiling iOS archive with \(label) export configuration...".dim)
+        context.metadata["export_method"] = exportMethod.rawValue
 
         if context.isDryRun {
             Log("🟡 Dry-run enabled: skipping xcodebuild archive/export.".yellow)

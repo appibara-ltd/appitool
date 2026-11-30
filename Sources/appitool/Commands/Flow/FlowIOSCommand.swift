@@ -39,7 +39,11 @@ struct FlowIOSCommand: BaseCommand {
     @Flag(name: .long, inversion: .prefixedNo, help: "Wait for App Store Connect build processing to apply TestFlight release notes.")
     var waitProcessing: Bool = true
 
+    @Flag(name: .long, help: FlowCommand.attestHelp)
+    var attest: Bool = false
+
     func execute() async throws {
+        let attestation = try FlowCommand.resolveAttestation(attest)
         let notifications = notificationOptions.resolve()
         let resolvedNotes = releaseNotesOptions.resolve()
         // Project detection is left to the preset (scheme-aware), so only option → .env here.
@@ -90,6 +94,7 @@ struct FlowIOSCommand: BaseCommand {
             changelog: resolvedNotes.releaseNotes,
             releaseNotesFrom: resolvedNotes.notesFrom,
             releaseNotesLocale: resolvedNotes.notesLocale,
+            attestation: attestation,
             silent: silent,
             waitForProcessing: waitProcessing,
         )

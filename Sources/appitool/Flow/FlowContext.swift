@@ -139,6 +139,9 @@ struct FlowContext: Sendable {
     // Preconfigured flow preset
     var preset: (any FlowPreset)?
 
+    // Attestation (`--attest`): the GitHub Actions run that signs the build provenance, or nil
+    var attestation: GitHubActionsAttestationEnvironment?
+
     // Build configuration
     var silent: Bool = false
     var waitForProcessing: Bool = true
@@ -177,6 +180,7 @@ struct FlowContext: Sendable {
         changelog: String? = nil,
         releaseNotesFrom: String? = nil,
         releaseNotesLocale: String = "en-US",
+        attestation: GitHubActionsAttestationEnvironment? = nil,
         silent: Bool = false,
         waitForProcessing: Bool = true,
         fileRestorer: TemporaryFileRestorer = TemporaryFileRestorer(),
@@ -214,6 +218,7 @@ struct FlowContext: Sendable {
         self.changelog = changelog
         self.releaseNotesFrom = releaseNotesFrom
         self.releaseNotesLocale = releaseNotesLocale
+        self.attestation = attestation
         self.silent = silent
         self.waitForProcessing = waitForProcessing
         self.fileRestorer = fileRestorer

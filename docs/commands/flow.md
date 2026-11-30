@@ -33,6 +33,7 @@ Executes the automated release flow for iOS.
 | `--firebase-app-id <id>` | `FIREBASE_IOS_APP_ID` | Firebase App ID for iOS (used for Ad-Hoc / Firebase distribution). |
 | `--silent` / `--no-silent` | `true` (`--silent`) | Suppress (`--silent`) or stream (`--no-silent`) `xcodebuild` and Match stdout logs. |
 | `--wait-processing` / `--no-wait-processing` | `true` (`--wait-processing`) | Wait for App Store Connect build processing to apply TestFlight release notes (use `--no-wait-processing` to return immediately after upload even when release notes were generated). |
+| `--attest` | `false` | Sign SLSA build provenance for the `.ipa` with Sigstore and write `<ipa>.sigstore.json` (see [Build provenance](#build-provenance-attest)). GitHub Actions only. |
 
 Plus shared option groups:
 - [`AppleCredentialsOptions`](/commands/overview#applecredentialsoptions) (`--apple-key-id`, `--apple-issuer-id`, `--apple-key`)
@@ -75,6 +76,7 @@ Executes the automated release flow for Android.
 | `--flavor <name>` | `ANDROID_FLAVOR` | Gradle product flavor (e.g., `production`, `staging`). Builds `bundle<Flavor>Release` / `assemble<Flavor>Release`, resolves flavor-specific `applicationId` (when `--package-name` is omitted), `versionName`, and `versionCode`, and names the artifact `<Target>_<flavor>_release`. |
 | `--firebase-app-id <id>` | `FIREBASE_ANDROID_APP_ID` | Firebase App ID for Android (used for Ad-Hoc / Firebase distribution). |
 | `--silent` / `--no-silent` | `true` (`--silent`) | Suppress (`--silent`) or show (`--no-silent`) Gradle and Match output. |
+| `--attest` | `false` | Sign SLSA build provenance for the `.aab`/`.apk` with Sigstore and write `<artifact>.sigstore.json` (see [Build provenance](#build-provenance-attest)). GitHub Actions only. |
 
 Plus shared option groups:
 - [`GoogleCredentialsOptions`](/commands/overview#googlecredentialsoptions) (`-g, --google-key`)
@@ -97,3 +99,30 @@ appitool flow android -d appstore --flavor production
 # Dry-run Android Ad-Hoc flow
 appitool flow android -d adhoc --dry-run
 ```
+
+---
+
+## Build provenance (`--attest`)
+
+With `--attest`, the `postbuild` stage signs an [SLSA provenance](https://slsa.dev/spec/v1.0/provenance) statement for the verified artifact with [Sigstore](https://www.sigstore.dev) (via [sigstore-swift](https://github.com/appibara-ltd/sigstore-swift)) and writes the bundle next to it as `<artifact>.sigstore.json`. The statement follows the [appitool iOS build type](/buildtypes/ios/v1) or [Android build type](/buildtypes/android/v1): the artifact's sha256 (plus the `.dSYM.zip` on iOS), the flow's parameters, the source repository and commit, the appitool version, and the workflow run.
+
+- **Where it runs:** GitHub Actions only. The job needs `permissions: id-token: write`; appitool requests the job's OIDC token (audience `sigstore`) and fails before the flow starts if it cannot.
+- **How it signs:** an ephemeral key, a short-lived certificate from public-good Fulcio for the workflow's identity, an entry in public-good Rekor, and an RFC 3161 timestamp, using the services in Sigstore's public signing config. The bundle is verified against Sigstore's trusted root before it is written.
+- **Privacy:** the Rekor log is public and permanent. It records the certificate, which names the repository, workflow, ref and commit, and the artifact digests. This happens for private repositories too: do not use `--attest` where the repository name must stay private.
+- **Dry run:** `--dry-run` only logs what would be signed.
+
+```yaml
+permissions:
+  contents: write   # appitool pushes the release tag
+  id-token: write   # --attest: OIDC token for Sigstore
+steps:
+  - run: appitool flow ios -d adhoc --attest
+```
+
+Check the result with [`appitool verify`](/commands/verify):
+
+```bash
+appitool verify -f MyApp.ipa --bundle MyApp.ipa.sigstore.json --repo acme/myapp \
+  --signer-workflow acme/myapp/.github/workflows/release.yml -b com.acme.myapp -d adhoc
+```
+
