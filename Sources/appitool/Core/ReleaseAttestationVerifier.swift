@@ -77,6 +77,8 @@ struct ReleaseAttestationVerifier: Sendable {
     let signerWorkflow: String
     /// The in-toto predicate type the attestation's statement must have.
     let predicateType: String
+    /// What the SLSA provenance must say (build type, external parameters), or `nil` to skip.
+    let provenance: ProvenanceExpectations?
     /// Absolute path to `gh`, or `nil` when it is not installed.
     let ghPath: String?
     let token: String?
@@ -87,6 +89,7 @@ struct ReleaseAttestationVerifier: Sendable {
         repo: String = Self.defaultRepo,
         signerWorkflow: String? = nil,
         predicateType: String = Self.slsaProvenanceV1,
+        provenance: ProvenanceExpectations? = nil,
         ghPath: String?,
         token: String? = nil,
         urlSession: URLSession = HTTPDefaults.urlSession,
@@ -95,6 +98,7 @@ struct ReleaseAttestationVerifier: Sendable {
         self.repo = repo
         self.signerWorkflow = signerWorkflow ?? Self.defaultSignerWorkflow(repo: repo)
         self.predicateType = predicateType
+        self.provenance = provenance
         self.ghPath = ghPath
         self.token = token
         self.urlSession = urlSession
@@ -224,10 +228,19 @@ struct ReleaseAttestationVerifier: Sendable {
             for bundle in parsed {
                 do {
                     let result = try await verifier.verify(bundle, policy: policy)
-                    if result.statement?.predicateType == predicateType {
+                    guard result.statement?.predicateType == predicateType else {
+                        reasons.append("\(instance.rawValue): predicate type \(result.statement?.predicateType ?? "none") is not \(predicateType)")
+                        continue
+                    }
+                    guard let provenance else {
                         return
                     }
-                    reasons.append("\(instance.rawValue): predicate type \(result.statement?.predicateType ?? "none") is not \(predicateType)")
+                    // Checked only on a statement whose signature verified.
+                    let predicateJSON = try? result.statement?.predicate?.jsonUTF8Data()
+                    guard let reason = provenance.mismatch(predicateJSON: predicateJSON) else {
+                        return
+                    }
+                    reasons.append("\(instance.rawValue): \(reason)")
                 } catch {
                     reasons.append("\(instance.rawValue): \(error)")
                 }

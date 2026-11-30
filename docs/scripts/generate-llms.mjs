@@ -68,6 +68,16 @@ const sections = [
       'status.md',
     ],
   },
+  {
+    title: 'Attestation Build Type: iOS',
+    dir: 'buildtypes/ios',
+    order: ['v1.md'],
+  },
+  {
+    title: 'Attestation Build Type: Android',
+    dir: 'buildtypes/android',
+    order: ['v1.md'],
+  },
 ];
 
 function stripFrontmatter(raw) {

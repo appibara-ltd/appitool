@@ -136,7 +136,7 @@ Run `appitool --help` or `appitool <command> --help` to inspect live options. Fu
 | `notes` | — | Generates categorized Markdown release notes from Git conventional commits. |
 | `kokono` | — | Sends push notifications to KokoNo webhooks (plain or E2E encrypted). |
 | `self-update` | — | Checks GitHub Releases and updates the binary with SHA256 and build provenance verification. |
-| `verify` | — | Verifies any file's GitHub artifact attestation with sigstore-swift; `--repo` / `--signer-workflow` / `--predicate-type` default to appitool's release attestations. |
+| `verify` | — | Verifies any file's GitHub artifact attestation with sigstore-swift; `--repo` / `--signer-workflow` / `--predicate-type` default to appitool's release attestations, and `--build-type` / `-b` / `--package-name` / `-d` check what the SLSA provenance says was built. |
 | `status` | — | Displays the tool name, purpose, and active version. |
 
 Distribution values for `-d, --distribution` (`flow`, `build`, `check`): `appstore`, `adhoc`, `development`.

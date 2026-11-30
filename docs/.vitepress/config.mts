@@ -103,6 +103,13 @@ export default defineConfigWithTheme<AppitoolThemeConfig>({
         ],
       },
       {
+        text: 'Attestation Build Types',
+        items: [
+          { text: 'iOS v1', link: '/buildtypes/ios/v1' },
+          { text: 'Android v1', link: '/buildtypes/android/v1' },
+        ],
+      },
+      {
         text: 'AI Context',
         items: [
           { text: 'llms.txt', link: `${base}llms.txt`, target: '_blank' },

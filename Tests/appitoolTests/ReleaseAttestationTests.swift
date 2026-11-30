@@ -236,6 +236,37 @@ struct ReleaseAttestationVerifierTests {
         }
     }
 
+    /// The fixture is GitHub's own SLSA provenance for appitool v0.11.0: build type
+    /// https://actions.github.io/buildtypes/workflow/v1, external parameter `workflow` (an object).
+    @Test("Provenance expectations the fixture meets verify")
+    func provenanceMet() async throws {
+        let verifier = ReleaseAttestationVerifier(
+            provenance: ProvenanceExpectations(buildType: "https://actions.github.io/buildtypes/workflow/v1", externalParameters: [:]),
+            ghPath: nil, loadTrustedRoot: AttestationFixtures.loader
+        )
+        let outcome = try await verifier.verify(artifact: artifact, sha256: AttestationFixtures.digest,
+                                                workDirectory: FileManager.default.temporaryDirectory,
+                                                bundles: [try AttestationFixtures.data("provenance.sigstore")])
+        #expect(outcome == .verified(gh: .unavailable))
+    }
+
+    @Test("Provenance expectations the fixture does not meet reject it", arguments: [
+        ("appitool build type", ProvenanceExpectations(buildType: ProvenanceExpectations.appitoolIOSBuildType, externalParameters: [:])),
+        ("missing parameter", ProvenanceExpectations(buildType: "https://actions.github.io/buildtypes/workflow/v1", externalParameters: ["bundleId": "com.acme.app"])),
+        ("object parameter", ProvenanceExpectations(buildType: "https://actions.github.io/buildtypes/workflow/v1", externalParameters: ["workflow": "release.yml"])),
+    ])
+    func provenanceRejects(_ name: String, _ expectations: ProvenanceExpectations) async throws {
+        let verifier = ReleaseAttestationVerifier(provenance: expectations, ghPath: nil, loadTrustedRoot: AttestationFixtures.loader)
+        do {
+            _ = try await verifier.verify(artifact: artifact, sha256: AttestationFixtures.digest,
+                                          workDirectory: FileManager.default.temporaryDirectory,
+                                          bundles: [try AttestationFixtures.data("provenance.sigstore")])
+            Issue.record("\(name): expected sigstoreRejected")
+        } catch ReleaseAttestationVerifier.VerificationError.sigstoreRejected(let reasons) {
+            #expect(reasons.contains { $0.contains("build type") || $0.contains("external parameter") }, "\(name): \(reasons)")
+        }
+    }
+
     @Test("Repositories and signer workflows are validated and normalized")
     func validatesPolicyInputs() {
         for valid in ["appibara-ltd/appitool", "o/r", "my.org/my_repo-2"] {
@@ -420,6 +451,26 @@ struct VerifyCommandTests {
         #expect(request.url.absoluteString.hasPrefix("https://api.github.com/repos/octo-org/octo-repo/attestations/sha256:"))
     }
 
+    @Test("Parses the provenance options")
+    func parsesProvenanceOptions() throws {
+        let ios: VerifyCommand = try CmdStub.parse(["verify", "-f", "a.ipa", "-b", "com.acme.app", "-d", "appstore"])
+        #expect(try ios.provenanceExpectations() == ProvenanceExpectations(
+            buildType: ProvenanceExpectations.appitoolIOSBuildType, externalParameters: ["bundleId": "com.acme.app", "distribution": "appstore"]))
+        let android: VerifyCommand = try CmdStub.parse(["verify", "-f", "a.aab", "--package-name", "com.acme.app", "--distribution", "adhoc"])
+        #expect(try android.provenanceExpectations()?.buildType == ProvenanceExpectations.appitoolAndroidBuildType)
+        let plain: VerifyCommand = try CmdStub.parse(["verify", "-f", "a.tar.gz"])
+        #expect(try plain.provenanceExpectations() == nil)
+    }
+
+    @Test("Rejects conflicting provenance options")
+    func rejectsBadProvenanceOptions() {
+        for args in [["-b", "com.a", "--package-name", "com.a"], ["-d", "appstore"], ["--build-type", "nope"],
+                     ["-b", "com.a", "--build-type", ProvenanceExpectations.appitoolAndroidBuildType],
+                     ["-b", "com.a", "--predicate-type", "https://in-toto.io/attestation/release/v0.2"], ["-d", "beta", "-b", "com.a"]] {
+            #expect(throws: (any Error).self, "\(args)") { try CmdStub.parse(["verify", "-f", "a.ipa"] + args, as: VerifyCommand.self) }
+        }
+    }
+
     @Test("A missing file fails before any network access")
     func missingFile() async throws {
         let router = StubRouter()
@@ -461,6 +512,95 @@ struct VerifyCommandTests {
         try Data().write(to: empty)
         for bundle in [empty.path, "/nonexistent/bundle.jsonl"] {
             await #expect(throws: CommandError.self) { try await run(StubRouter(), ["-f", archive.path, "--bundle", bundle]) }
+        }
+    }
+}
+
+@Suite("Provenance Expectations")
+struct ProvenanceExpectationsTests {
+    private static let ios = ProvenanceExpectations.appitoolIOSBuildType
+    private static let android = ProvenanceExpectations.appitoolAndroidBuildType
+
+    /// A predicate shaped like the appitool iOS build type spec's example.
+    private func predicate(buildType: String = ios, external: [String: Any]? = nil) throws -> Data {
+        let parameters = external ?? [
+            "command": "flow ios", "distribution": "appstore", "bundleId": "com.acme.myapp",
+            "scheme": "MyApp", "configuration": "Release",
+            "source": ["repository": "https://github.com/acme/myapp", "ref": "refs/tags/v1.2.0"],
+        ]
+        return try JSONSerialization.data(withJSONObject: [
+            "buildDefinition": ["buildType": buildType, "externalParameters": parameters],
+            "runDetails": ["builder": ["id": "https://github.com/acme/myapp/.github/workflows/release.yml@refs/tags/v1.2.0"]],
+        ])
+    }
+
+    @Test("A predicate matching the build type and parameters passes")
+    func matches() throws {
+        let expected = ProvenanceExpectations(buildType: Self.ios, externalParameters: ["bundleId": "com.acme.myapp", "distribution": "appstore"])
+        #expect(expected.mismatch(predicateJSON: try predicate()) == nil)
+        #expect(ProvenanceExpectations(buildType: Self.ios, externalParameters: [:]).mismatch(predicateJSON: try predicate()) == nil)
+    }
+
+    @Test("Wrong, missing, or non-string values fail")
+    func mismatches() throws {
+        let cases: [(ProvenanceExpectations, Data)] = [
+            (ProvenanceExpectations(buildType: Self.android, externalParameters: [:]), try predicate()),
+            (ProvenanceExpectations(buildType: Self.ios, externalParameters: ["bundleId": "com.acme.other"]), try predicate()),
+            (ProvenanceExpectations(buildType: Self.ios, externalParameters: ["distribution": "adhoc"]), try predicate()),
+            (ProvenanceExpectations(buildType: Self.ios, externalParameters: ["bundleId": "com.acme.myapp"]),
+             try predicate(external: ["command": "flow ios"])),
+            (ProvenanceExpectations(buildType: Self.ios, externalParameters: ["source": "https://github.com/acme/myapp"]), try predicate()),
+        ]
+        for (expected, json) in cases {
+            #expect(expected.mismatch(predicateJSON: json) != nil, "\(expected)")
+        }
+    }
+
+    @Test("Unknown external parameters fail for appitool build types only")
+    func unknownParameters() throws {
+        let extra: [String: Any] = ["command": "flow ios", "bundleId": "com.acme.myapp", "signingKey": "x"]
+        let expected = ProvenanceExpectations(buildType: Self.ios, externalParameters: ["bundleId": "com.acme.myapp"])
+        #expect(expected.mismatch(predicateJSON: try predicate(external: extra))?.contains("signingKey") == true)
+
+        let other = "https://example.com/buildtypes/v1"
+        #expect(ProvenanceExpectations(buildType: other, externalParameters: [:]).mismatch(predicateJSON: try predicate(buildType: other, external: extra)) == nil)
+    }
+
+    @Test("A missing or malformed predicate fails")
+    func malformed() throws {
+        let expected = ProvenanceExpectations(buildType: Self.ios, externalParameters: [:])
+        for json in [nil, Data(), Data("[]".utf8), Data(#"{"runDetails":{}}"#.utf8),
+                     Data(#"{"buildDefinition":{"buildType":"\#(Self.ios)","externalParameters":[]}}"#.utf8)] as [Data?] {
+            #expect(expected.mismatch(predicateJSON: json) != nil, "\(String(decoding: json ?? Data(), as: UTF8.self))")
+        }
+    }
+
+    @Test("Options resolve to expectations; --bundle-id and --package-name imply the build type")
+    func resolves() throws {
+        #expect(try ProvenanceExpectations.resolve(buildType: nil, bundleId: nil, packageName: nil, distribution: nil) == nil)
+        #expect(try ProvenanceExpectations.resolve(buildType: nil, bundleId: "com.a", packageName: nil, distribution: "adhoc")
+                == ProvenanceExpectations(buildType: Self.ios, externalParameters: ["bundleId": "com.a", "distribution": "adhoc"]))
+        #expect(try ProvenanceExpectations.resolve(buildType: Self.android, bundleId: nil, packageName: "com.a", distribution: nil)
+                == ProvenanceExpectations(buildType: Self.android, externalParameters: ["packageName": "com.a"]))
+        #expect(try ProvenanceExpectations.resolve(buildType: "https://example.com/bt/v1", bundleId: nil, packageName: nil, distribution: nil)
+                == ProvenanceExpectations(buildType: "https://example.com/bt/v1", externalParameters: [:]))
+    }
+
+    @Test("Conflicting or incomplete options are rejected")
+    func rejectsBadOptions() {
+        let bad: [(String?, String?, String?, String?)] = [
+            (nil, "com.a", "com.a", nil),                 // iOS and Android
+            (Self.android, "com.a", nil, nil),            // bundle ID with the Android build type
+            (Self.ios, nil, "com.a", nil),                // package name with the iOS build type
+            (nil, nil, nil, "appstore"),                  // distribution without a build type
+            ("https://example.com/bt/v1", nil, nil, "appstore"),  // distribution with another build type
+            ("not a uri", nil, nil, nil),
+            ("", nil, nil, nil),
+        ]
+        for (buildType, bundleId, packageName, distribution) in bad {
+            #expect(throws: ProvenanceExpectations.ResolutionError.self, "\(String(describing: buildType)) \(String(describing: bundleId)) \(String(describing: packageName))") {
+                try ProvenanceExpectations.resolve(buildType: buildType, bundleId: bundleId, packageName: packageName, distribution: distribution)
+            }
         }
     }
 }

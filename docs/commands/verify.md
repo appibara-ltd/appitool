@@ -12,6 +12,7 @@ Unlike `self-update`, `verify` does not cross-check with the GitHub CLI. To cros
    - be an in-toto statement for the file's digest with the `--predicate-type` predicate (default SLSA provenance v1, `https://slsa.dev/provenance/v1`);
    - be signed in GitHub Actions (issuer `https://token.actions.githubusercontent.com`) by the `--signer-workflow` workflow (certificate SAN `https://github.com/<signer-workflow>@…`; default `<repo>/.github/workflows/release.yml`);
    - come from `--repo` (certificate source repository `https://github.com/<repo>` and owner `https://github.com/<owner>`).
+4. With `--build-type`, `--bundle-id`, `--package-name`, or `--distribution`, the verified SLSA provenance must also say what was built (see [Checking what was built](#checking-what-was-built)).
 
 The command exits with a non-zero status when the file has no attestation, no attestation verifies, or a TUF repository is unreachable.
 
@@ -36,6 +37,20 @@ appitool verify -f <file> [options]
 | `--repo <owner/name>` | `appibara-ltd/appitool` | Repository the file must have been built from; attestations are fetched from it. |
 | `--signer-workflow <workflow>` | `<repo>/.github/workflows/release.yml` | Workflow that must have signed the attestation, as `owner/repo/.github/workflows/<file>.yml` (a `github.com/` or `https://github.com/` prefix and an `@ref` suffix are accepted and ignored). |
 | `--predicate-type <uri>` | `https://slsa.dev/provenance/v1` | In-toto predicate type the attestation must have. |
+| `--build-type <uri>` | — | Build type (`buildDefinition.buildType`) the SLSA provenance must have. Implied by `--bundle-id` and `--package-name`. |
+| `-b, --bundle-id <id>` | — | Bundle ID the provenance must name; implies the appitool iOS build type. |
+| `--package-name <name>` | — | Package name the provenance must name; implies the appitool Android build type. |
+| `-d, --distribution <method>` | — | Distribution the provenance must name: `adhoc`, `development`, or `appstore`. Needs an appitool build type. |
+
+## Checking what was built
+
+The provenance options check the contents of the SLSA provenance, after its signature and signer have verified:
+
+- `buildDefinition.buildType` must equal `--build-type`. `-b, --bundle-id` implies the appitool iOS build type (`https://appitool.appibara.com/buildtypes/ios/v1`) and `--package-name` the Android one (`https://appitool.appibara.com/buildtypes/android/v1`).
+- `buildDefinition.externalParameters` must name the given `bundleId` / `packageName` and `distribution`, as strings.
+- For appitool's build types, external parameters their spec does not define are rejected.
+
+`--bundle-id` and `--package-name` cannot be combined, a `--build-type` must match the one they imply, `--distribution` needs an appitool build type, and these options require the SLSA provenance predicate type. The build types are specified in [appitool iOS build type, v1](/buildtypes/ios/v1) and [appitool Android build type, v1](/buildtypes/android/v1).
 
 ## Examples
 
@@ -48,6 +63,13 @@ appitool verify -f appitool-linux-x86_64.tar.gz --bundle sha256:<digest>.jsonl
 
 # Verify another project's artifact, signed by its build workflow
 appitool verify -f tool.zip --repo octo-org/octo-tool --signer-workflow octo-org/octo-tool/.github/workflows/build.yml
+
+# Verify that an IPA was built by appitool for com.acme.myapp, for the App Store, by acme/myapp's CI
+appitool verify -f MyApp.ipa --bundle MyApp.ipa.sigstore.json --repo acme/myapp \
+  --signer-workflow acme/myapp/.github/workflows/release.yml -b com.acme.myapp -d appstore
+
+# Check any other build type
+appitool verify -f tool.zip --repo octo-org/octo-tool --build-type https://actions.github.io/buildtypes/workflow/v1
 
 # Cross-check an appitool release archive with the GitHub CLI
 gh attestation verify appitool-darwin-arm64.tar.gz --repo appibara-ltd/appitool --signer-workflow appibara-ltd/appitool/.github/workflows/release.yml

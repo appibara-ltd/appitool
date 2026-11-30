@@ -6,6 +6,8 @@ import Rainbow
 /// Verifies a file's GitHub artifact attestation with sigstore-swift, using the checks `self-update`
 /// runs before installing (`ReleaseAttestationVerifier`) but without its `gh` cross-check. `--repo`,
 /// `--signer-workflow`, and `--predicate-type` default to appitool's release attestations.
+/// `--build-type`, `--bundle-id`, `--package-name`, and `--distribution` also check what the SLSA
+/// provenance says (`ProvenanceExpectations`), e.g. that an IPA was built by appitool.
 struct VerifyCommand: BaseCommand {
     static let configuration = CommandConfiguration(
         commandName: "verify",
@@ -27,6 +29,18 @@ struct VerifyCommand: BaseCommand {
     @Option(name: .long, help: "In-toto predicate type the attestation must have.")
     var predicateType: String = ReleaseAttestationVerifier.slsaProvenanceV1
 
+    @Option(name: .long, help: "Build type the SLSA provenance must have (e.g. \(ProvenanceExpectations.appitoolIOSBuildType)). Implied by --bundle-id and --package-name.")
+    var buildType: String?
+
+    @Option(name: [.short, .long], help: "Bundle ID the provenance must name (appitool iOS build type).")
+    var bundleId: String?
+
+    @Option(name: .long, help: "Package name the provenance must name (appitool Android build type).")
+    var packageName: String?
+
+    @Option(name: [.short, .long], help: "Distribution the provenance must name: adhoc, development, or appstore (appitool build types).")
+    var distribution: BuildCommand.Distribution?
+
     func validate() throws {
         guard ReleaseAttestationVerifier.isValidRepo(repo) else {
             throw ValidationError("--repo must be an owner/name repository, got '\(repo)'.")
@@ -36,6 +50,20 @@ struct VerifyCommand: BaseCommand {
         }
         guard !predicateType.trimmingCharacters(in: .whitespaces).isEmpty else {
             throw ValidationError("--predicate-type must not be empty.")
+        }
+        if try provenanceExpectations() != nil, predicateType != ReleaseAttestationVerifier.slsaProvenanceV1 {
+            throw ValidationError("--build-type, --bundle-id, --package-name, and --distribution check SLSA provenance; --predicate-type must be \(ReleaseAttestationVerifier.slsaProvenanceV1).")
+        }
+    }
+
+    /// The provenance checks the options ask for, or `nil` when none is set.
+    func provenanceExpectations() throws -> ProvenanceExpectations? {
+        do {
+            return try ProvenanceExpectations.resolve(
+                buildType: buildType, bundleId: bundleId, packageName: packageName, distribution: distribution?.rawValue
+            )
+        } catch {
+            throw ValidationError(error.localizedDescription)
         }
     }
 
@@ -62,12 +90,17 @@ struct VerifyCommand: BaseCommand {
             repo: repo,
             signerWorkflow: signerWorkflow.flatMap(ReleaseAttestationVerifier.normalizeSignerWorkflow),
             predicateType: predicateType,
+            provenance: try provenanceExpectations(),
             ghPath: nil,
             token: githubToken
         )
         Log("🔄 Verifying \(artifact.lastPathComponent) (sha256:\(sha256))")
         let source = bundle.map { " (bundle: \($0))" } ?? ""
         Log("   Checking the \(verifier.predicateType) attestation from \(verifier.repo) \(source)...")
+        if let provenance = verifier.provenance {
+            let parameters = provenance.externalParameters.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
+            Log("   Expecting build type \(provenance.buildType)\(parameters.isEmpty ? "" : " with \(parameters.joined(separator: ", "))")")
+        }
 
         do {
             // Without gh, `verify` never writes to the work directory.
@@ -75,7 +108,8 @@ struct VerifyCommand: BaseCommand {
         } catch {
             throw CommandError(error.localizedDescription)
         }
-        Log("🟢 Attestation verified (signed by \(verifier.signerWorkflow)).".green)
+        let built = verifier.provenance.map { ", built as \($0.buildType)" } ?? ""
+        Log("🟢 Attestation verified (signed by \(verifier.signerWorkflow)\(built)).".green)
     }
 
     private var githubToken: String? {
