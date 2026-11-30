@@ -237,7 +237,7 @@ Writes each non-empty field to `<locale>/metadata/<field>.txt` and the app-level
 
 ### `appitool google metadata upload`
 
-Opens a single edit, reads the listings and app details from it, compares them with the local files (surrounding whitespace ignored), and patches only the fields that differ (all languages and the app details) into that same edit, which is committed once. Because the values compared are the ones the patches apply to, changes made elsewhere in the meantime are not missed. Missing and empty files are ignored. Length limits are checked before anything is patched; when there are no changes, with `--dry-run`, or on any error, the edit is discarded without being committed. Local languages without a Play listing are skipped with a warning.
+Opens a single edit, reads the listings and app details from it, compares them with the local files (surrounding whitespace ignored), and patches only the fields that differ (all languages and the app details) into that same edit, which is committed once. Because the values compared are the ones the patches apply to, changes made elsewhere in the meantime are not missed. Missing and empty files are ignored. Length limits and the format of changed values are checked before anything is patched: `contact_email` must be an email address, `contact_website` and `video` must be `http(s)` URLs, and `default_language` must be a BCP-47 code such as `en-US` (unchanged values are not checked, and `contact_phone` is free text). Any error aborts the run; when there are no changes, with `--dry-run`, or on any error, the edit is discarded without being committed. Local languages without a Play listing are skipped with a warning.
 
 | Option / Flag / Argument | Default | Description |
 |:---|:---|:---|

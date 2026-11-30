@@ -6,6 +6,44 @@ import GoogleServices
 
 @Suite("Store Metadata Tests")
 struct StoreMetadataTests {
+    @Test("google metadata upload checks the format of changed email, URLs, and default language")
+    func googleValueErrors() {
+        typealias Upload = GoogleMetadataUploadCommand
+        func change(_ locale: String, _ field: StoreMetadataField, _ value: String) -> StoreMetadataChange {
+            StoreMetadataChange(locale: locale, field: field, remote: "", local: value)
+        }
+        let app = StoreMetadataFiles.appLevelLabel
+
+        let valid = [
+            change(app, GoogleStoreField.contactEmail.field, "support@example.com"),
+            change(app, GoogleStoreField.contactWebsite.field, "https://example.com/help"),
+            change(app, GoogleStoreField.defaultLanguage.field, "en-US"),
+            change(app, GoogleStoreField.defaultLanguage.field, "es-419"),
+            change(app, GoogleStoreField.contactPhone.field, "not checked"),
+            change("en-US", GoogleMetadataField.video.field, "https://www.youtube.com/watch?v=abc"),
+            change("en-US", GoogleMetadataField.title.field, "anything"),
+        ]
+        #expect(Upload.valueErrors(valid).isEmpty)
+
+        let invalid = [
+            change(app, GoogleStoreField.contactEmail.field, "support.example.com"),
+            change(app, GoogleStoreField.contactWebsite.field, "example.com"),
+            change(app, GoogleStoreField.defaultLanguage.field, "english"),
+            change("en-US", GoogleMetadataField.video.field, "ftp://example.com/v"),
+        ]
+        let errors = Upload.valueErrors(invalid)
+        #expect(errors.count == 4)
+        #expect(errors[0].contains("[app] contact_email.txt"))
+        #expect(errors[3].contains("[en-US] video.txt"))
+
+        #expect(!Upload.isEmailAddress("a b@c.d"))
+        #expect(!Upload.isEmailAddress("a@b"))
+        #expect(Upload.isLanguageTag("fil"))
+        #expect(Upload.isLanguageTag("zh-Hant-TW"))
+        #expect(!Upload.isLanguageTag("en_US"))
+        #expect(!Upload.isWebURL("https://"))
+    }
+
     private func tempDir() throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("appitool-metadata-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

@@ -409,6 +409,18 @@ struct GoogleAssetsCommandsCoverageTests {
         #expect(!CmdStub.has(tooLong, "PATCH", "/listings/"))
         #expect(!CmdStub.has(tooLong, "POST", ":commit"))
         #expect(editDiscarded(tooLong))
+
+        // An invalid changed value aborts before anything is patched.
+        try "New title".write(to: dir.appendingPathComponent("en-US/metadata/title.txt"), atomically: true, encoding: .utf8)
+        try "not-an-email".write(to: dir.appendingPathComponent("metadata/contact_email.txt"), atomically: true, encoding: .utf8)
+        let badEmail = router()
+        await #expect(throws: CommandError.self) {
+            try await CmdStub.google(badEmail, ["google", "metadata", "upload", "-f", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
+        }
+        #expect(!CmdStub.has(badEmail, "PATCH", "/details"))
+        #expect(!CmdStub.has(badEmail, "PATCH", "/listings/"))
+        #expect(!CmdStub.has(badEmail, "POST", ":commit"))
+        #expect(editDiscarded(badEmail))
         let listing = GoogleMetadataUploadCommand.listingChanges(language: "en-US", changes: [])
         #expect(listing.title == nil)
     }
