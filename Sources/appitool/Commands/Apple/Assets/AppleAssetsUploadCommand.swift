@@ -34,7 +34,7 @@ struct AppleAssetsUploadCommand: BaseCommand {
     @Flag(name: .long, help: "Validate files and preview upload without contacting App Store Connect.")
     var dryRun: Bool = false
 
-    @Argument(help: "Optional image file(s), directory, or <locale>/<type>/ tree (defaults to $STORE_ASSETS_PATH/apple/, or ~/.appitool/assets/<project>/apple/ when unset).")
+    @Option(name: [.customShort("f"), .customLong("file")], help: "Image file, directory, or <locale>/<type>/ tree. Repeatable (defaults to $STORE_ASSETS_PATH/apple/, or ~/.appitool/assets/<project>/apple/ when unset).")
     var paths: [String] = []
 
     typealias DisplayType = AppleScreenshotSlot
@@ -88,7 +88,7 @@ struct AppleAssetsUploadCommand: BaseCommand {
                     }
                     guard let projectLabel = candidate.bundleId ?? candidate.appId else {
                         throw ValidationError(
-                            "Missing App Store Connect App ID or bundle identifier to locate ~/.appitool/assets/<project>/apple/. Provide -b, --bundle-id, --app-id, set APPLE_BUNDLE_ID or STORE_ASSETS_PATH in .env, run inside an Xcode project, or pass explicit path(s)."
+                            "Missing App Store Connect App ID or bundle identifier to locate ~/.appitool/assets/<project>/apple/. Provide -b, --bundle-id, --app-id, set APPLE_BUNDLE_ID or STORE_ASSETS_PATH in .env, run inside an Xcode project, or pass paths with -f, --file."
                         )
                     }
                     return AppitoolPaths.assetsDirectory(project: projectLabel, store: "apple")

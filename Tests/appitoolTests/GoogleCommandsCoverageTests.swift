@@ -283,20 +283,20 @@ struct GoogleAssetsCommandsCoverageTests {
         let dir = try TestFiles.makeTempDir()
         defer { try? FileManager.default.removeItem(at: dir) }
         let phoneDir = try PlayStub.tree(dir, files: ["1.png": "one", "2.png": "two"])
-        try await CmdStub.google(StubRouter(), ["google", "assets", "upload", "--dry-run", dir.path] + pkg, as: GoogleAssetsUploadCommand.self)
+        try await CmdStub.google(StubRouter(), ["google", "assets", "upload", "--dry-run", "-f", dir.path] + pkg, as: GoogleAssetsUploadCommand.self)
 
         let r = PlayStub.edits()
             .on("DELETE", where: { $0.path.hasSuffix("/phoneScreenshots") }, [.ok(#"{"deleted":[{"id":"old"}]}"#)])
             .on("POST", "/upload/androidpublisher", .ok(#"{"image":{"id":"n1","sha256":"a1"}}"#), .ok(#"{"image":{"id":"n2","sha256":"a2"}}"#))
-        try await CmdStub.google(r, ["google", "assets", "upload", "--replace", "--changes-not-sent-for-review", dir.path] + pkg, as: GoogleAssetsUploadCommand.self)
+        try await CmdStub.google(r, ["google", "assets", "upload", "--replace", "--changes-not-sent-for-review", "-f", dir.path] + pkg, as: GoogleAssetsUploadCommand.self)
         #expect(CmdStub.count(r, "POST", "/upload/androidpublisher") == 2)
         #expect(FileManager.default.fileExists(atPath: phoneDir.appendingPathComponent(ScreenshotManifest.fileName).path))
 
-        try await CmdStub.google(r, ["google", "assets", "upload", "--validate-only", "--locale", "en-US", phoneDir.appendingPathComponent("1.png").path] + pkg, as: GoogleAssetsUploadCommand.self)
+        try await CmdStub.google(r, ["google", "assets", "upload", "--validate-only", "--locale", "en-US", "-f", phoneDir.appendingPathComponent("1.png").path] + pkg, as: GoogleAssetsUploadCommand.self)
         #expect(CmdStub.has(r, "POST", ":validate"))
 
         await #expect(throws: CommandError.self) {
-            try await CmdStub.google(StubRouter(), ["google", "assets", "upload", "--sync", "--locale", "en-US", phoneDir.appendingPathComponent("1.png").path] + pkg, as: GoogleAssetsUploadCommand.self)
+            try await CmdStub.google(StubRouter(), ["google", "assets", "upload", "--sync", "--locale", "en-US", "-f", phoneDir.appendingPathComponent("1.png").path] + pkg, as: GoogleAssetsUploadCommand.self)
         }
     }
 
@@ -312,12 +312,12 @@ struct GoogleAssetsCommandsCoverageTests {
         }
         // Dry run (bootstrap on empty slot).
         let dry = router([.ok("{}")])
-        try await CmdStub.google(dry, ["google", "assets", "upload", "--sync", "--dry-run", dir.path] + pkg, as: GoogleAssetsUploadCommand.self)
+        try await CmdStub.google(dry, ["google", "assets", "upload", "--sync", "--dry-run", "-f", dir.path] + pkg, as: GoogleAssetsUploadCommand.self)
         #expect(CmdStub.count(dry, "POST", "/upload/androidpublisher") == 0)
 
         // Bootstrap commit.
         let boot = router([.ok("{}")])
-        try await CmdStub.google(boot, ["google", "assets", "upload", "--sync", dir.path] + pkg, as: GoogleAssetsUploadCommand.self)
+        try await CmdStub.google(boot, ["google", "assets", "upload", "--sync", "-f", dir.path] + pkg, as: GoogleAssetsUploadCommand.self)
         #expect(CmdStub.count(boot, "POST", "/upload/androidpublisher") == 2)
         #expect(CmdStub.has(boot, "POST", ":commit"))
         let manifest = try #require(try ScreenshotManifest.load(from: phoneDir))
@@ -326,13 +326,13 @@ struct GoogleAssetsCommandsCoverageTests {
         // No changes: remote matches the manifest.
         let remote = #"{"images":[{"id":"n1","sha256":"a1"},{"id":"n2","sha256":"a2"}]}"#
         let same = router([.ok(remote)])
-        try await CmdStub.google(same, ["google", "assets", "upload", "--sync", dir.path] + pkg, as: GoogleAssetsUploadCommand.self)
+        try await CmdStub.google(same, ["google", "assets", "upload", "--sync", "-f", dir.path] + pkg, as: GoogleAssetsUploadCommand.self)
         #expect(CmdStub.count(same, "POST", "/upload/androidpublisher") == 0)
 
         // Edited file → validate-only edit (manifest not rewritten).
         try Data("changed".utf8).write(to: phoneDir.appendingPathComponent("2.png"))
         let edited = router([.ok(remote)])
-        try await CmdStub.google(edited, ["google", "assets", "upload", "--sync", "--validate-only", "--changes-not-sent-for-review", dir.path] + pkg, as: GoogleAssetsUploadCommand.self)
+        try await CmdStub.google(edited, ["google", "assets", "upload", "--sync", "--validate-only", "--changes-not-sent-for-review", "-f", dir.path] + pkg, as: GoogleAssetsUploadCommand.self)
         #expect(CmdStub.has(edited, "POST", ":validate"))
         #expect(CmdStub.count(edited, "POST", "/upload/androidpublisher") >= 1)
 
@@ -340,7 +340,7 @@ struct GoogleAssetsCommandsCoverageTests {
         try FileManager.default.removeItem(at: phoneDir.appendingPathComponent("2.png"))
         try FileManager.default.removeItem(at: phoneDir.appendingPathComponent(ScreenshotManifest.fileName))
         await #expect(throws: CommandError.self) {
-            try await CmdStub.google(router([.ok("{}")]), ["google", "assets", "upload", "--sync", dir.path] + pkg, as: GoogleAssetsUploadCommand.self)
+            try await CmdStub.google(router([.ok("{}")]), ["google", "assets", "upload", "--sync", "-f", dir.path] + pkg, as: GoogleAssetsUploadCommand.self)
         }
     }
 
@@ -360,13 +360,13 @@ struct GoogleAssetsCommandsCoverageTests {
         try await CmdStub.google(r, ["google", "metadata", "download", "-o", dir.path, "--dry-run"] + pkg, as: GoogleMetadataDownloadCommand.self)
         try await CmdStub.google(r, ["google", "metadata", "download", "-o", dir.path, "--locale", "xx"] + pkg, as: GoogleMetadataDownloadCommand.self)
         await #expect(throws: CommandError.self) {
-            try await CmdStub.google(router(), ["google", "metadata", "upload", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
+            try await CmdStub.google(router(), ["google", "metadata", "upload", "-f", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
         }
         try await CmdStub.google(r, ["google", "metadata", "download", "-o", dir.path] + pkg, as: GoogleMetadataDownloadCommand.self)
         #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("en-US/metadata/title.txt").path))
 
         let unchanged = router()
-        try await CmdStub.google(unchanged, ["google", "metadata", "upload", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
+        try await CmdStub.google(unchanged, ["google", "metadata", "upload", "-f", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
         #expect(!CmdStub.has(unchanged, "POST", ":commit"))
 
         try "New title".write(to: dir.appendingPathComponent("en-US/metadata/title.txt"), atomically: true, encoding: .utf8)
@@ -375,19 +375,19 @@ struct GoogleAssetsCommandsCoverageTests {
         try FileManager.default.createDirectory(at: unknown, withIntermediateDirectories: true)
         try "Titel".write(to: unknown.appendingPathComponent("title.txt"), atomically: true, encoding: .utf8)
         let dry = router()
-        try await CmdStub.google(dry, ["google", "metadata", "upload", "--dry-run", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
+        try await CmdStub.google(dry, ["google", "metadata", "upload", "--dry-run", "-f", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
         #expect(!CmdStub.has(dry, "POST", ":commit"))
         let real = router()
-        try await CmdStub.google(real, ["google", "metadata", "upload", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
+        try await CmdStub.google(real, ["google", "metadata", "upload", "-f", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
         #expect(CmdStub.has(real, "PATCH", "/listings/en-US"))
         #expect(CmdStub.has(real, "POST", ":commit"))
         let validate = router()
-        try await CmdStub.google(validate, ["google", "metadata", "upload", "--validate-only", "--changes-not-sent-for-review", "--locale", "en-US", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
+        try await CmdStub.google(validate, ["google", "metadata", "upload", "--validate-only", "--changes-not-sent-for-review", "--locale", "en-US", "-f", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
         #expect(CmdStub.has(validate, "POST", ":validate"))
 
         try String(repeating: "x", count: 100).write(to: dir.appendingPathComponent("en-US/metadata/title.txt"), atomically: true, encoding: .utf8)
         await #expect(throws: CommandError.self) {
-            try await CmdStub.google(router(), ["google", "metadata", "upload", "--locale", "en-US", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
+            try await CmdStub.google(router(), ["google", "metadata", "upload", "--locale", "en-US", "-f", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
         }
         let listing = GoogleMetadataUploadCommand.listingChanges(language: "en-US", changes: [])
         #expect(listing.title == nil)

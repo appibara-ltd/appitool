@@ -697,7 +697,7 @@ struct StoreScreenshotsTests {
                 "--validate-only",
                 "--changes-not-sent-for-review",
                 "--dry-run",
-                "./banner.png",
+                "-f", "./banner.png",
             ]) as? GoogleAssetsUploadCommand
         )
         #expect(gUpload.locale == "tr-TR")
@@ -748,7 +748,7 @@ struct StoreScreenshotsTests {
                 "--replace",
                 "--no-wait-processing",
                 "--dry-run",
-                "./shots/",
+                "-f", "./shots/",
             ]) as? AppleAssetsUploadCommand
         )
         #expect(aUpload.app.appId == "673000111")
@@ -1174,7 +1174,7 @@ struct StoreScreenshotsTests {
         }
     }
 
-    @Test("Upload commands accept zero positional paths and optional locale/type filters")
+    @Test("Upload commands accept zero -f paths and optional locale/type filters")
     func uploadCommandsSymmetricalCLIParsing() throws {
         let appleZero = try #require(
             try appitool.parseAsRoot(["apple", "assets","upload"]) as? AppleAssetsUploadCommand
@@ -1203,7 +1203,7 @@ struct StoreScreenshotsTests {
         #expect(googleZero.replace == false)
 
         let googleFiltered = try #require(
-            try appitool.parseAsRoot(["google", "assets","upload", "-t", "tablet7", "--replace", "--validate-only", "./shots"]) as? GoogleAssetsUploadCommand
+            try appitool.parseAsRoot(["google", "assets","upload", "-t", "tablet7", "--replace", "--validate-only", "-f", "./shots"]) as? GoogleAssetsUploadCommand
         )
         #expect(googleFiltered.locale == nil)
         #expect(googleFiltered.type == "tablet7")

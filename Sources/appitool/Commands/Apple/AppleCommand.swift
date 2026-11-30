@@ -17,6 +17,7 @@ struct AppleCommand: AsyncParsableCommand {
             AppleInvitationsCommand.self,
             AppleAssetsCommand.self,
             AppleMetadataCommand.self,
+            AppleCategoriesCommand.self,
         ]
     )
 }

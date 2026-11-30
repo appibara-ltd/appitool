@@ -18,7 +18,7 @@ struct AppleMetadataUploadCommand: BaseCommand {
     @Flag(name: .long, help: "Show the per-field changes without sending them.")
     var dryRun: Bool = false
 
-    @Argument(help: "Metadata root containing <locale>/metadata/ folders (defaults to $STORE_ASSETS_PATH/apple/, or ~/.appitool/assets/<project>/apple/ when unset).")
+    @Option(name: [.customShort("f"), .customLong("file")], help: "Metadata root directory containing <locale>/metadata/ folders (defaults to $STORE_ASSETS_PATH/apple/, or ~/.appitool/assets/<project>/apple/ when unset).")
     var path: String?
 
     func execute() async throws {

@@ -2,6 +2,17 @@ import Foundation
 import AppStoreConnectAPI
 import OpenAPIRuntime
 
+/// A top-level App Store category and its subcategory IDs.
+package struct AppCategorySummary: Sendable, Equatable {
+    package let id: String
+    package let subcategoryIds: [String]
+
+    package init(id: String, subcategoryIds: [String]) {
+        self.id = id
+        self.subcategoryIds = subcategoryIds
+    }
+}
+
 /// App Review contact and demo-account details of an App Store version.
 package struct ReviewDetailValues: Sendable, Equatable {
     package var contactFirstName: String?
@@ -113,6 +124,34 @@ extension AppStoreService {
 
     /// Valid App Store category IDs (categories and subcategories) for a platform.
     package func fetchCategoryIds(platform: Components.Schemas.Platform) async throws -> Set<String> {
+        guard let body = try await fetchCategoryCollection(platform: platform) else { return [] }
+        var ids = Set(body.data.map(\.id))
+        for item in body.included ?? [] {
+            ids.insert(item.id)
+        }
+        return ids
+    }
+
+    /// App Store categories for a platform, each with its subcategory IDs, sorted by ID.
+    package func fetchCategories(platform: Components.Schemas.Platform) async throws -> [AppCategorySummary] {
+        guard let body = try await fetchCategoryCollection(platform: platform) else { return [] }
+        var subcategories: [String: Set<String>] = [:]
+        var childIds = Set<String>()
+        for item in body.data + (body.included ?? []) {
+            let ids = item.relationships?.subcategories?.data?.map(\.id) ?? []
+            subcategories[item.id, default: []].formUnion(ids)
+            childIds.formUnion(ids)
+            if item.relationships?.parent?.data != nil {
+                childIds.insert(item.id)
+            }
+        }
+        return Set(body.data.map(\.id))
+            .subtracting(childIds)
+            .sorted()
+            .map { AppCategorySummary(id: $0, subcategoryIds: (subcategories[$0] ?? []).sorted()) }
+    }
+
+    private func fetchCategoryCollection(platform: Components.Schemas.Platform) async throws -> Components.Schemas.AppCategoriesResponse? {
         typealias Query = Operations.appCategories_getCollection.Input.Query
         let platforms = Query.filter_lbrack_platforms_rbrack_PayloadPayload(rawValue: platform.rawValue).map { [$0] }
         let response = try await execute {
@@ -123,12 +162,8 @@ extension AppStoreService {
                 limit_lbrack_subcategories_rbrack_: 50
             ))
         }
-        guard case .ok(let ok) = response, case .json(let body) = ok.body else { return [] }
-        var ids = Set(body.data.map(\.id))
-        for item in body.included ?? [] {
-            ids.insert(item.id)
-        }
-        return ids
+        guard case .ok(let ok) = response, case .json(let body) = ok.body else { return nil }
+        return body
     }
 
     // MARK: - App-Level Attributes

@@ -39,7 +39,7 @@ enum ScreenshotFileResolver: Sendable {
             let root = try defaultDirectory().standardizedFileURL
             var isDir: ObjCBool = false
             guard fm.fileExists(atPath: root.path, isDirectory: &isDir), isDir.boolValue else {
-                throw CommandError("Screenshot directory not found: \(root.path). Run '\(downloadHintCommand)' first or pass explicit image path(s).")
+                throw CommandError("Screenshot directory not found: \(root.path). Run '\(downloadHintCommand)' first or pass image paths with -f, --file.")
             }
             let batches = try scanStructuredTree(
                 at: root,
@@ -189,7 +189,7 @@ enum ScreenshotFileResolver: Sendable {
             if let rawTypeFilter { filters.append("type '\(rawTypeFilter)'") }
             let filterText = filters.isEmpty ? "" : " matching \(filters.joined(separator: " and "))"
             throw CommandError(
-                "No PNG or JPEG screenshots found under '\(root.path)'\(filterText) (\(storeDisplayName)). Expected <locale>/<type>/*.{png,jpg,jpeg} folders or pass explicit file path(s)."
+                "No PNG or JPEG screenshots found under '\(root.path)'\(filterText) (\(storeDisplayName)). Expected <locale>/<type>/*.{png,jpg,jpeg} folders or pass image paths with -f, --file."
             )
         }
 

@@ -85,7 +85,7 @@ Uploads PNG/JPEG screenshots and graphics to Google Play Console inside a single
 | `--validate-only` | `false` | Validate the edit session (`edits.validate`) without committing changes. |
 | `--changes-not-sent-for-review` | `false` | Commit changes without automatically sending them for Google Play review. |
 | `--dry-run` | `false` | Validate local image files and preview target slots without contacting Google Play. With `--sync`, reads Google Play in a discarded edit and prints the sync plan. |
-| `<paths...>` | `~/.appitool/assets/<package-name>/google/` | Optional PNG/JPEG file(s), flat directory, or `<locale>/<type>/` directory tree. |
+| `-f, --file <path>` | `$STORE_ASSETS_PATH/google/` or `~/.appitool/assets/<package-name>/google/` | PNG/JPEG file, flat directory, or `<locale>/<type>/` directory tree. Repeatable. |
 
 ```bash
 # Bulk-upload all locales and image types from ~/.appitool/assets/<package-name>/google/
@@ -100,14 +100,14 @@ appitool google assets upload \
   --locale en-US \
   -t phone \
   --replace \
-  ./screenshots/android/en-US/phone/
+  -f ./screenshots/android/en-US/phone/
 
 # Upload a feature graphic banner
 appitool google assets upload \
   --package-name com.example.app \
   --locale en-US \
   -t feature-graphic \
-  ./assets/feature-graphic.png
+  -f ./assets/feature-graphic.png
 
 # Preview, then apply, only the local changes since the last download/sync
 appitool google assets upload --sync --dry-run
@@ -206,7 +206,7 @@ appitool google assets specs -t graphic
 
 ## Metadata (`appitool google metadata`)
 
-Manages Google Play store listing text as one plain-text file per field: `<root>/<locale>/metadata/<field>.txt`, where `<root>` is `$STORE_ASSETS_PATH/google/` or `~/.appitool/assets/<package-name>/google/` (the same folder as `google assets`; image commands ignore `metadata/` folders). Store listings have no versions, so there is one current set of files per language. Release notes ("What's new") belong to track releases on Google Play and are not part of listing metadata.
+Manages Google Play store listing text as one plain-text file per field: `<root>/<locale>/metadata/<field>.txt`, where `<root>` is `$STORE_ASSETS_PATH/google/` or `~/.appitool/assets/<package-name>/google/` (the same folder as `google assets`; image commands ignore `metadata/` folders). Store listings have no versions, so there is one current set of files per language. Release notes ("What's new") belong to track releases on Google Play and are not part of listing metadata. The app category is not exposed by the Google Play Developer API (`edits.details` and `edits.listings` have no category field), so it is set in Play Console only.
 
 | File | Field | Limit |
 |:---|:---|:---|
@@ -245,7 +245,7 @@ Compares local files with the current listings and app details (surrounding whit
 | `--validate-only` | `false` | Validate the edit (`edits.validate`) without committing. |
 | `--changes-not-sent-for-review` | `false` | Commit without automatically sending the changes for review. |
 | `--dry-run` | `false` | Print the per-field changes without opening an edit with changes. |
-| `<path>` | `$STORE_ASSETS_PATH/google/` or `~/.appitool/assets/<package-name>/google/` | Metadata root containing `<locale>/metadata/` folders. |
+| `-f, --file <dir>` | `$STORE_ASSETS_PATH/google/` or `~/.appitool/assets/<package-name>/google/` | Metadata root containing `<locale>/metadata/` folders. |
 
 ```bash
 appitool google metadata download

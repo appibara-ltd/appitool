@@ -265,9 +265,9 @@ struct AppleAssetsCommandsCoverageTests {
         let base = ["apple", "assets", "upload"] + app + CmdStub.appleCreds()
         #expect(throws: (any Error).self) { _ = try CmdStub.parse(base + ["--sync", "--replace"], as: AppleAssetsUploadCommand.self) }
         #expect(throws: (any Error).self) { _ = try CmdStub.parse(base + ["--all-locales", "--sync"], as: AppleAssetsUploadCommand.self) }
-        #expect(throws: (any Error).self) { _ = try CmdStub.parse(base + ["--all-locales", "--locale", "en-US", "-t", "header", "x.png"], as: AppleAssetsUploadCommand.self) }
-        #expect(throws: (any Error).self) { _ = try CmdStub.parse(base + ["--all-locales", "-t", "iphone-67", "x.png"], as: AppleAssetsUploadCommand.self) }
-        _ = try CmdStub.parse(base + ["--all-locales", "-t", "header", "x.png"], as: AppleAssetsUploadCommand.self)
+        #expect(throws: (any Error).self) { _ = try CmdStub.parse(base + ["--all-locales", "--locale", "en-US", "-t", "header", "-f", "x.png"], as: AppleAssetsUploadCommand.self) }
+        #expect(throws: (any Error).self) { _ = try CmdStub.parse(base + ["--all-locales", "-t", "iphone-67", "-f", "x.png"], as: AppleAssetsUploadCommand.self) }
+        _ = try CmdStub.parse(base + ["--all-locales", "-t", "header", "-f", "x.png"], as: AppleAssetsUploadCommand.self)
     }
 
     @Test("assets upload: dry run, explicit files, replace, slot limits, and creative slots")
@@ -278,13 +278,13 @@ struct AppleAssetsCommandsCoverageTests {
         _ = try AssetStub.tree(dir, type: "header", files: ["h.png": "hhhh"])
 
         // Dry run of the tree.
-        try await CmdStub.apple(StubRouter(), ["apple", "assets", "upload", "--dry-run", "--app-version", "1.0", dir.path] + app, as: AppleAssetsUploadCommand.self)
+        try await CmdStub.apple(StubRouter(), ["apple", "assets", "upload", "--dry-run", "--app-version", "1.0", "-f", dir.path] + app, as: AppleAssetsUploadCommand.self)
 
         // Tree upload with --replace (writes manifests) and a header slot.
         let router = AssetStub.uploads(AssetStub.base())
         _ = AssetStub.creative(router, [.ok(ASCStub.list([AssetStub.placement("old-h", type: "PRODUCT_PAGE_HEADER_ASSET", group: nil, imageId: "old")]))])
         _ = AssetStub.screenshots(router, [.ok(ASCStub.list([AssetStub.placement("old1")]))])
-        try await CmdStub.apple(router, ["apple", "assets", "upload", "--replace", "--no-wait-processing", dir.path] + app, as: AppleAssetsUploadCommand.self)
+        try await CmdStub.apple(router, ["apple", "assets", "upload", "--replace", "--no-wait-processing", "-f", dir.path] + app, as: AppleAssetsUploadCommand.self)
         #expect(CmdStub.count(router, "PUT", "upload.example") == 3)
         #expect(CmdStub.has(router, "DELETE", "/v1/appAssetLibraryPlacements/old1"))
         #expect(CmdStub.has(router, "DELETE", "/v1/appAssetLibraryPlacements/old-h"))
@@ -294,19 +294,19 @@ struct AppleAssetsCommandsCoverageTests {
         let file = shotDir.appendingPathComponent("1.png").path
         let plain = AssetStub.uploads(AssetStub.base())
         _ = AssetStub.screenshots(plain, [.ok(ASCStub.list([]))])
-        try await CmdStub.apple(plain, ["apple", "assets", "upload", "--locale", "en-US", "-t", "iphone-67", "--no-wait-processing", file] + app, as: AppleAssetsUploadCommand.self)
+        try await CmdStub.apple(plain, ["apple", "assets", "upload", "--locale", "en-US", "-t", "iphone-67", "--no-wait-processing", "-f", file] + app, as: AppleAssetsUploadCommand.self)
         #expect(CmdStub.count(plain, "POST", "/v1/appAssetLibraryPlacements") == 1)
 
         // Slot limit exceeded.
         let full = AssetStub.uploads(AssetStub.base())
         _ = AssetStub.screenshots(full, [.ok(ASCStub.list((1...10).map { AssetStub.placement("p\($0)") }))])
         await #expect(throws: CommandError.self) {
-            try await CmdStub.apple(full, ["apple", "assets", "upload", "--locale", "en-US", "-t", "iphone-67", file] + app, as: AppleAssetsUploadCommand.self)
+            try await CmdStub.apple(full, ["apple", "assets", "upload", "--locale", "en-US", "-t", "iphone-67", "-f", file] + app, as: AppleAssetsUploadCommand.self)
         }
 
         // Unknown locale.
         await #expect(throws: AppStoreServiceError.self) {
-            try await CmdStub.apple(AssetStub.base(), ["apple", "assets", "upload", "--locale", "fr-FR", "-t", "iphone-67", file] + app, as: AppleAssetsUploadCommand.self)
+            try await CmdStub.apple(AssetStub.base(), ["apple", "assets", "upload", "--locale", "fr-FR", "-t", "iphone-67", "-f", file] + app, as: AppleAssetsUploadCommand.self)
         }
 
         // --all-locales header placement on every localization (create rejected once → replace path).
@@ -319,17 +319,17 @@ struct AppleAssetsCommandsCoverageTests {
             .on("POST", "/v1/appAssetLibraryPlacements", .status(409, ASCStub.errors(409)), ASCStub.created(ASCStub.single(AssetStub.placement("new-pl"))))
             .on("DELETE", "/v1/appAssetLibraryPlacements/", ASCStub.noContent)
         _ = AssetStub.creative(all, [.ok(ASCStub.list([AssetStub.placement("old-h", type: "PRODUCT_PAGE_HEADER_ASSET", group: nil, imageId: "old")]))])
-        try await CmdStub.apple(all, ["apple", "assets", "upload", "--all-locales", "-t", "header", "--no-wait-processing", header] + app, as: AppleAssetsUploadCommand.self)
+        try await CmdStub.apple(all, ["apple", "assets", "upload", "--all-locales", "-t", "header", "--no-wait-processing", "-f", header] + app, as: AppleAssetsUploadCommand.self)
         #expect(CmdStub.count(all, "PUT", "upload.example") == 1)
 
         // --sync requires a tree.
         await #expect(throws: CommandError.self) {
-            try await CmdStub.apple(StubRouter(), ["apple", "assets", "upload", "--sync", "--locale", "en-US", "-t", "iphone-67", file] + app, as: AppleAssetsUploadCommand.self)
+            try await CmdStub.apple(StubRouter(), ["apple", "assets", "upload", "--sync", "--locale", "en-US", "-t", "iphone-67", "-f", file] + app, as: AppleAssetsUploadCommand.self)
         }
         // Too many header files.
         _ = try AssetStub.tree(dir, type: "search", files: ["a.png": "1", "b.png": "2"])
         await #expect(throws: CommandError.self) {
-            try await CmdStub.apple(StubRouter(), ["apple", "assets", "upload", "--dry-run", "-t", "search", dir.path] + app, as: AppleAssetsUploadCommand.self)
+            try await CmdStub.apple(StubRouter(), ["apple", "assets", "upload", "--dry-run", "-t", "search", "-f", dir.path] + app, as: AppleAssetsUploadCommand.self)
         }
     }
 
@@ -345,16 +345,16 @@ struct AppleAssetsCommandsCoverageTests {
         _ = AssetStub.creative(blocked, [.ok(ASCStub.list([AssetStub.placement("old-h", type: "PRODUCT_PAGE_HEADER_ASSET", group: nil, imageId: "old")]))])
         _ = AssetStub.screenshots(blocked, [.ok(ASCStub.list([]))])
         await #expect(throws: CommandError.self) {
-            try await CmdStub.apple(blocked, ["apple", "assets", "upload", "--sync", "--dry-run", dir.path] + app, as: AppleAssetsUploadCommand.self)
+            try await CmdStub.apple(blocked, ["apple", "assets", "upload", "--sync", "--dry-run", "-f", dir.path] + app, as: AppleAssetsUploadCommand.self)
         }
 
         // Bootstrap: both slots empty remotely.
         let router = AssetStub.uploads(AssetStub.base())
         _ = AssetStub.creative(router, [.ok(ASCStub.list([]))])
         _ = AssetStub.screenshots(router, [.ok(ASCStub.list([])), .ok(ASCStub.list([])), .ok(ASCStub.list([AssetStub.placement("other")]))])
-        try await CmdStub.apple(router, ["apple", "assets", "upload", "--sync", "--dry-run", dir.path] + app, as: AppleAssetsUploadCommand.self)
+        try await CmdStub.apple(router, ["apple", "assets", "upload", "--sync", "--dry-run", "-f", dir.path] + app, as: AppleAssetsUploadCommand.self)
         #expect(CmdStub.count(router, "PUT", "upload.example") == 0)
-        try await CmdStub.apple(router, ["apple", "assets", "upload", "--sync", "--no-wait-processing", dir.path] + app, as: AppleAssetsUploadCommand.self)
+        try await CmdStub.apple(router, ["apple", "assets", "upload", "--sync", "--no-wait-processing", "-f", dir.path] + app, as: AppleAssetsUploadCommand.self)
         #expect(CmdStub.count(router, "PUT", "upload.example") == 2)
         #expect(FileManager.default.fileExists(atPath: headerDir.appendingPathComponent(ScreenshotManifest.fileName).path))
 
@@ -362,13 +362,13 @@ struct AppleAssetsCommandsCoverageTests {
         let manifest = try #require(try ScreenshotManifest.load(from: headerDir))
         let unchanged = AssetStub.base()
         _ = AssetStub.creative(unchanged, [.ok(ASCStub.list([AssetStub.placement("cur", type: "PRODUCT_PAGE_HEADER_ASSET", group: nil, imageId: manifest.entries[0].remoteId)]))])
-        try await CmdStub.apple(unchanged, ["apple", "assets", "upload", "--sync", "-t", "header", dir.path] + app, as: AppleAssetsUploadCommand.self)
+        try await CmdStub.apple(unchanged, ["apple", "assets", "upload", "--sync", "-t", "header", "-f", dir.path] + app, as: AppleAssetsUploadCommand.self)
         #expect(CmdStub.count(unchanged, "PUT", "upload.example") == 0)
 
         // Manifest for a different slot → abort.
         try ScreenshotManifest(store: "apple", locale: "en-US", type: "header", remoteSetId: "other/slot", entries: manifest.entries).write(to: headerDir)
         await #expect(throws: CommandError.self) {
-            try await CmdStub.apple(unchanged, ["apple", "assets", "upload", "--sync", "-t", "header", dir.path] + app, as: AppleAssetsUploadCommand.self)
+            try await CmdStub.apple(unchanged, ["apple", "assets", "upload", "--sync", "-t", "header", "-f", dir.path] + app, as: AppleAssetsUploadCommand.self)
         }
     }
 }
@@ -537,12 +537,12 @@ struct AppleMetadataCommandsCoverageTests {
         let dir = try TestFiles.makeTempDir()
         defer { try? FileManager.default.removeItem(at: dir) }
         await #expect(throws: CommandError.self) {
-            try await CmdStub.apple(router(), ["apple", "metadata", "upload", "--locale", "en-US", dir.path] + app, as: AppleMetadataUploadCommand.self)
+            try await CmdStub.apple(router(), ["apple", "metadata", "upload", "--locale", "en-US", "-f", dir.path] + app, as: AppleMetadataUploadCommand.self)
         }
         try await CmdStub.apple(router(), ["apple", "metadata", "download", "-o", dir.path, "--locale", "en-US"] + app, as: AppleMetadataDownloadCommand.self)
         // No changes for the locale.
         let same = router()
-        try await CmdStub.apple(same, ["apple", "metadata", "upload", "--locale", "en-US", dir.path] + app, as: AppleMetadataUploadCommand.self)
+        try await CmdStub.apple(same, ["apple", "metadata", "upload", "--locale", "en-US", "-f", dir.path] + app, as: AppleMetadataUploadCommand.self)
         #expect(same.log.requests.allSatisfy { $0.method == "GET" })
 
         // Locale changes (version + app info fields) and an unknown locale folder.
@@ -553,16 +553,16 @@ struct AppleMetadataCommandsCoverageTests {
         try FileManager.default.createDirectory(at: unknownDir, withIntermediateDirectories: true)
         try "Hallo".write(to: unknownDir.appendingPathComponent("description.txt"), atomically: true, encoding: .utf8)
         let dry = router()
-        try await CmdStub.apple(dry, ["apple", "metadata", "upload", "--locale", "en-US", "--dry-run", dir.path] + app, as: AppleMetadataUploadCommand.self)
+        try await CmdStub.apple(dry, ["apple", "metadata", "upload", "--locale", "en-US", "--dry-run", "-f", dir.path] + app, as: AppleMetadataUploadCommand.self)
         #expect(dry.log.requests.allSatisfy { $0.method == "GET" })
         let real = router()
-        try await CmdStub.apple(real, ["apple", "metadata", "upload", "--locale", "en-US", dir.path] + app, as: AppleMetadataUploadCommand.self)
+        try await CmdStub.apple(real, ["apple", "metadata", "upload", "--locale", "en-US", "-f", dir.path] + app, as: AppleMetadataUploadCommand.self)
         #expect(CmdStub.has(real, "PATCH", "/v1/appStoreVersionLocalizations/loc1"))
         #expect(CmdStub.has(real, "PATCH", "/v1/appInfoLocalizations/il1"))
 
         // Live version: description changes are refused.
         await #expect(throws: CommandError.self) {
-            try await CmdStub.apple(router(versionState: "READY_FOR_DISTRIBUTION", appInfoState: "READY_FOR_DISTRIBUTION"), ["apple", "metadata", "upload", "--locale", "en-US", dir.path] + app, as: AppleMetadataUploadCommand.self)
+            try await CmdStub.apple(router(versionState: "READY_FOR_DISTRIBUTION", appInfoState: "READY_FOR_DISTRIBUTION"), ["apple", "metadata", "upload", "--locale", "en-US", "-f", dir.path] + app, as: AppleMetadataUploadCommand.self)
         }
     }
 
@@ -577,19 +577,19 @@ struct AppleMetadataCommandsCoverageTests {
         try "B".write(to: store.appendingPathComponent("review_contact_first_name.txt"), atomically: true, encoding: .utf8)
         try "https://a11y".write(to: store.appendingPathComponent("accessibility_url.txt"), atomically: true, encoding: .utf8)
         let real = router()
-        try await CmdStub.apple(real, ["apple", "metadata", "upload", dir.path] + app, as: AppleMetadataUploadCommand.self)
+        try await CmdStub.apple(real, ["apple", "metadata", "upload", "-f", dir.path] + app, as: AppleMetadataUploadCommand.self)
         #expect(CmdStub.has(real, "PATCH", "/v1/appStoreVersions/v1"))
         #expect(CmdStub.has(real, "PATCH", "/v1/appInfos/ai1"))
         #expect(CmdStub.has(real, "PATCH", "/v1/appStoreReviewDetails/rd1"))
         #expect(CmdStub.has(real, "PATCH", "/v1/apps/123"))
 
         let create = router(review: false)
-        try await CmdStub.apple(create, ["apple", "metadata", "upload", dir.path] + app, as: AppleMetadataUploadCommand.self)
+        try await CmdStub.apple(create, ["apple", "metadata", "upload", "-f", dir.path] + app, as: AppleMetadataUploadCommand.self)
         #expect(CmdStub.has(create, "POST", "/v1/appStoreReviewDetails"))
 
         try "NOT_A_CATEGORY".write(to: store.appendingPathComponent("primary_category.txt"), atomically: true, encoding: .utf8)
         await #expect(throws: CommandError.self) {
-            try await CmdStub.apple(router(), ["apple", "metadata", "upload", dir.path] + app, as: AppleMetadataUploadCommand.self)
+            try await CmdStub.apple(router(), ["apple", "metadata", "upload", "-f", dir.path] + app, as: AppleMetadataUploadCommand.self)
         }
     }
 }

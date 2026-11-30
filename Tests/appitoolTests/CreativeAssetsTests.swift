@@ -55,16 +55,20 @@ struct CreativeAssetsTests {
     @Test("apple assets commands parse header/search options and validate --all-locales")
     func commandValidation() throws {
         let upload = try #require(
-            try appitool.parseAsRoot(["apple", "assets", "upload", "--all-locales", "-t", "header", "./header.png"]) as? AppleAssetsUploadCommand
+            try appitool.parseAsRoot(["apple", "assets", "upload", "--all-locales", "-t", "header", "-f", "./header.png"]) as? AppleAssetsUploadCommand
         )
         #expect(upload.allLocales == true)
+        #expect(upload.paths == ["./header.png"])
 
         for args in [
             ["apple", "assets", "upload", "--all-locales", "-t", "header"],
-            ["apple", "assets", "upload", "--all-locales", "./header.png"],
-            ["apple", "assets", "upload", "--all-locales", "-t", "iphone-67", "./shot.png"],
-            ["apple", "assets", "upload", "--all-locales", "--locale", "en-US", "-t", "header", "./header.png"],
-            ["apple", "assets", "upload", "--all-locales", "--sync", "-t", "header", "./header.png"],
+            ["apple", "assets", "upload", "--all-locales", "-f", "./header.png"],
+            ["apple", "assets", "upload", "--all-locales", "-t", "iphone-67", "-f", "./shot.png"],
+            ["apple", "assets", "upload", "--all-locales", "--locale", "en-US", "-t", "header", "-f", "./header.png"],
+            ["apple", "assets", "upload", "--all-locales", "--sync", "-t", "header", "-f", "./header.png"],
+            ["apple", "assets", "upload", "./header.png"],
+            ["apple", "metadata", "upload", "./store/apple"],
+            ["google", "metadata", "upload", "./store/google"],
             ["apple", "creative-assets", "list"],
             ["apple", "screenshots", "list"],
         ] {

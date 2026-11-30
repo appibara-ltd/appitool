@@ -275,6 +275,21 @@ struct AppleCommandsCoverageTests {
         try await CmdStub.apple(missing, ["apple", "capabilities", "list", "-b", "com.a"], as: AppleListCapabilitiesCommand.self)
     }
 
+    @Test("categories list: grouped categories, empty result, and invalid platform")
+    func categories() async throws {
+        let subs = #"{"subcategories":{"data":[{"type":"appCategories","id":"GAMES_ACTION"}]}}"#
+        let router = StubRouter()
+            .on("GET", "/v1/appCategories", .ok(ASCStub.list([ASCStub.res("appCategories", "GAMES", rel: subs), ASCStub.res("appCategories", "BOOKS")])))
+        try await CmdStub.apple(router, ["apple", "categories", "list"], as: AppleListCategoriesCommand.self)
+        #expect(router.log.requests[0].query.contains("IOS"))
+        let empty = StubRouter().on("GET", "/v1/appCategories", .ok(ASCStub.list([])))
+        try await CmdStub.apple(empty, ["apple", "categories", "list", "-p", "macos"], as: AppleListCategoriesCommand.self)
+        #expect(empty.log.requests[0].query.contains("MAC_OS"))
+        await #expect(throws: (any Error).self) {
+            try await CmdStub.apple(StubRouter(), ["apple", "categories", "list", "-p", "android"], as: AppleListCategoriesCommand.self)
+        }
+    }
+
     @Test("devices list, create, and disable")
     func devices() async throws {
         let list = StubRouter().on("GET", "/v1/devices", .ok(ASCStub.list([

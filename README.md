@@ -202,8 +202,8 @@ See [Code Signing (Match)](docs/guide/code-signing-match.md).
 ```bash
 appitool apple apps list -b com.example.app
 appitool apple identifiers delete -b com.example.app
-appitool apple assets upload -b com.example.app --locale en-US -t iphone-67 ./screenshots/ios/en-US/
-appitool google assets upload --package-name com.example.app --locale en-US -t phone ./screenshots/android/en-US/
+appitool apple assets upload -b com.example.app --locale en-US -t iphone-67 -f ./screenshots/ios/en-US/
+appitool google assets upload --package-name com.example.app --locale en-US -t phone -f ./screenshots/android/en-US/
 appitool firebase releases list --platform ios -l 10
 appitool firebase groups create --alias qa-team -n "QA Team"
 ```

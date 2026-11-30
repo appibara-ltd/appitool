@@ -33,7 +33,7 @@ struct GoogleAssetsUploadCommand: BaseCommand {
     @Flag(name: .long, help: "Validate files and preview upload without contacting Google Play.")
     var dryRun: Bool = false
 
-    @Argument(help: "Optional image file(s), directory, or <locale>/<type>/ tree (defaults to $STORE_ASSETS_PATH/google/, or ~/.appitool/assets/<package>/google/ when unset).")
+    @Option(name: [.customShort("f"), .customLong("file")], help: "Image file, directory, or <locale>/<type>/ tree. Repeatable (defaults to $STORE_ASSETS_PATH/google/, or ~/.appitool/assets/<package>/google/ when unset).")
     var paths: [String] = []
 
     func validate() throws {

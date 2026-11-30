@@ -69,6 +69,29 @@ struct AppStoreServiceStoreDetailsCoverageTests {
         #expect(try await service.fetchCategoryIds(platform: .MAC_OS).isEmpty)
     }
 
+    @Test("fetchCategories groups subcategories under their top-level category")
+    func categories() async throws {
+        let subs = #"{"subcategories":{"data":[{"type":"appCategories","id":"GAMES_PUZZLE"},{"type":"appCategories","id":"GAMES_ACTION"}]}}"#
+        let parent = #"{"parent":{"data":{"type":"appCategories","id":"GAMES"}}}"#
+        let router = StubRouter()
+            .on("GET", "appCategories_getCollection",
+                .ok(ASCStub.list(
+                    [
+                        ASCStub.res("appCategories", "PRODUCTIVITY"),
+                        ASCStub.res("appCategories", "GAMES", rel: subs),
+                        ASCStub.res("appCategories", "GAMES_PUZZLE", rel: parent),
+                    ],
+                    included: [ASCStub.res("appCategories", "GAMES_ACTION", rel: parent)]
+                )),
+                ASCStub.undocumented)
+        let service = try ASCStub.service(router)
+        #expect(try await service.fetchCategories(platform: .IOS) == [
+            AppCategorySummary(id: "GAMES", subcategoryIds: ["GAMES_ACTION", "GAMES_PUZZLE"]),
+            AppCategorySummary(id: "PRODUCTIVITY", subcategoryIds: []),
+        ])
+        #expect(try await service.fetchCategories(platform: .IOS).isEmpty)
+    }
+
     @Test("App-level values are read and updated")
     func appLevelValues() async throws {
         let router = StubRouter()

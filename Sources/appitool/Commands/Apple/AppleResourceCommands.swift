@@ -45,6 +45,16 @@ struct AppleCapabilitiesCommand: AsyncParsableCommand {
     )
 }
 
+struct AppleCategoriesCommand: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "categories",
+        abstract: "List App Store category IDs.",
+        subcommands: [
+            AppleListCategoriesCommand.self,
+        ]
+    )
+}
+
 struct AppleProfilesCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "profiles",

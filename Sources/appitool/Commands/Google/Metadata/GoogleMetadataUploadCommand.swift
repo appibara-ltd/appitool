@@ -24,7 +24,7 @@ struct GoogleMetadataUploadCommand: BaseCommand {
     @Flag(name: .long, help: "Show the per-field changes without sending them.")
     var dryRun: Bool = false
 
-    @Argument(help: "Metadata root containing <locale>/metadata/ folders (defaults to $STORE_ASSETS_PATH/google/, or ~/.appitool/assets/<package-name>/google/ when unset).")
+    @Option(name: [.customShort("f"), .customLong("file")], help: "Metadata root directory containing <locale>/metadata/ folders (defaults to $STORE_ASSETS_PATH/google/, or ~/.appitool/assets/<package-name>/google/ when unset).")
     var path: String?
 
     func execute() async throws {

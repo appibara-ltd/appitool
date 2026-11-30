@@ -228,8 +228,10 @@ struct StoreMetadataTests {
     func commandsAndAssetTreeIsolation() throws {
         _ = try appitool.parseAsRoot(["apple", "metadata", "list", "--locale", "en-US"])
         _ = try appitool.parseAsRoot(["apple", "metadata", "download", "-o", "./out", "--dry-run"])
-        _ = try appitool.parseAsRoot(["apple", "metadata", "upload", "--dry-run", "./store/apple"])
-        _ = try appitool.parseAsRoot(["google", "metadata", "upload", "--validate-only", "--changes-not-sent-for-review"])
+        let appleUpload = try #require(try appitool.parseAsRoot(["apple", "metadata", "upload", "--dry-run", "-f", "./store/apple"]) as? AppleMetadataUploadCommand)
+        #expect(appleUpload.path == "./store/apple")
+        let googleUpload = try #require(try appitool.parseAsRoot(["google", "metadata", "upload", "--validate-only", "--changes-not-sent-for-review", "--file", "./store/google"]) as? GoogleMetadataUploadCommand)
+        #expect(googleUpload.path == "./store/google")
 
         let root = try tempDir()
         defer { try? FileManager.default.removeItem(at: root) }

@@ -27,6 +27,7 @@ appitool apple <resource> <action> [options]
 | **Invitations** | `invitations list`, `invitations cancel` |
 | **Assets** (screenshots, product page header, search results) | `assets list`, `assets upload`, `assets download`, `assets delete`, `assets types`, `assets specs` |
 | **Metadata** (name, subtitle, description, keywords, promotional text, what's new, URLs) | `metadata list`, `metadata download`, `metadata upload` |
+| **Categories** (App Store category IDs for metadata) | `categories list` |
 
 ---
 
@@ -498,7 +499,7 @@ Uploads screenshots (to an editable App Store version, e.g. `PREPARE_FOR_SUBMISS
 | `--all-locales` | `false` | Place one explicit `header` or `search` file on every localization of the version (requires a file and `-t header` / `-t search`; cannot be combined with `--locale` or `--sync`). |
 | `--wait-processing` / `--no-wait-processing` | `true` (`--wait-processing`) | Wait for App Store Connect to process each uploaded image. |
 | `--dry-run` | `false` | Validate files and preview upload targets without contacting App Store Connect. With `--sync`, reads App Store Connect (no changes) and prints the sync plan. |
-| `<paths...>` | `~/.appitool/assets/<project>/apple/` | Optional PNG/JPEG file(s), flat directory, or `<locale>/<type>/` directory tree. |
+| `-f, --file <path>` | `$STORE_ASSETS_PATH/apple/` or `~/.appitool/assets/<project>/apple/` | PNG/JPEG file, flat directory, or `<locale>/<type>/` directory tree. Repeatable. |
 
 ```bash
 # Bulk-upload all locales and types from ~/.appitool/assets/<bundle-id>/apple/
@@ -513,17 +514,17 @@ appitool apple assets upload \
   --locale en-US \
   -t iphone-67 \
   --replace \
-  ./screenshots/ios/en-US/iphone-67/
+  -f ./screenshots/ios/en-US/iphone-67/
 
 # Preview, then apply, only the local changes since the last download/sync
 appitool apple assets upload --sync --dry-run
 appitool apple assets upload --sync
 
 # Use one header image for every localization
-appitool apple assets upload --all-locales -t header ./header.png
+appitool apple assets upload --all-locales -t header -f ./header.png
 
 # Set the en-US search results image
-appitool apple assets upload --locale en-US -t search ./search.png
+appitool apple assets upload --locale en-US -t search -f ./search.png
 ```
 
 #### Asset sync
@@ -641,7 +642,7 @@ Manages App Store listing text as one plain-text file per field: `<root>/<locale
 | File | Field | Lives on | Editable when |
 |:---|:---|:---|:---|
 | `copyright.txt` | Copyright | Version | Version editable |
-| `primary_category.txt`, `primary_subcategory_one.txt`, `primary_subcategory_two.txt`, `secondary_category.txt`, `secondary_subcategory_one.txt`, `secondary_subcategory_two.txt` | Categories (App Store category IDs such as `PRODUCTIVITY`, `GAMES_ACTION`; validated against `appCategories` for the platform) | App info | App info editable |
+| `primary_category.txt`, `primary_subcategory_one.txt`, `primary_subcategory_two.txt`, `secondary_category.txt`, `secondary_subcategory_one.txt`, `secondary_subcategory_two.txt` | Categories (App Store category IDs such as `PRODUCTIVITY`, `GAMES_ACTION`; validated against `appCategories` for the platform; list them with [`apple categories list`](#appitool-apple-categories-list)) | App info | App info editable |
 | `review_contact_first_name.txt`, `review_contact_last_name.txt`, `review_contact_phone.txt`, `review_contact_email.txt` | App Review contact | Version (App Review details) | Version editable |
 | `review_notes.txt` | App Review notes (max 4000) | Version (App Review details) | Version editable |
 | `review_demo_account_required.txt` | `true` / `false` | Version (App Review details) | Version editable |
@@ -681,11 +682,24 @@ Reads `<locale>/metadata/*.txt` and `metadata/*.txt`, compares each file with th
 |:---|:---|:---|
 | `--locale <locale>` | — | Upload only this locale (app-level fields are skipped). |
 | `--dry-run` | `false` | Print the per-field changes without sending them. |
-| `<path>` | `$STORE_ASSETS_PATH/apple/` or `~/.appitool/assets/<project>/apple/` | Metadata root containing `<locale>/metadata/` folders. |
+| `-f, --file <dir>` | `$STORE_ASSETS_PATH/apple/` or `~/.appitool/assets/<project>/apple/` | Metadata root containing `<locale>/metadata/` folders. |
 
 ```bash
 appitool apple metadata download
 # edit ~/.appitool/assets/<bundle-id>/apple/en-US/metadata/whats_new.txt
 appitool apple metadata upload --dry-run
 appitool apple metadata upload
+```
+
+### `appitool apple categories list`
+
+Lists the App Store category IDs for a platform (`GET /v1/appCategories`), each top-level category followed by its subcategory IDs (e.g. `GAMES` → `GAMES_ACTION`). Use these values in the category files of [`apple metadata`](#metadata-appitool-apple-metadata).
+
+| Option | Default | Description |
+|:---|:---|:---|
+| `-p, --platform <platform>` | `ios` | Target platform (`ios`, `macos`, `tvos`, `visionos`). |
+
+```bash
+appitool apple categories list
+appitool apple categories list -p macos
 ```
