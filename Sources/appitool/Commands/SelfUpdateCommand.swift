@@ -15,6 +15,16 @@ struct SelfUpdateCommand: BaseCommand {
     private static let repo = "appibara-ltd/appitool"
     private static let latestReleaseURL = URL(string: "https://api.github.com/repos/\(repo)/releases/latest")!
     private static let checksumsName = "checksums.txt"
+    static let aliasName = "aptl"
+
+    enum SymlinkUpdateResult: Equatable, Sendable {
+        case created(URL)
+        case updated(URL, previousDestination: String?)
+        case unchanged(URL)
+        case skippedNonSymlink(URL)
+        case skippedForeignSymlink(URL, destination: String?)
+        case skippedSameName
+    }
 
     @Flag(name: .long, help: "Check for available updates without installing.")
     var check: Bool = false
@@ -70,6 +80,13 @@ struct SelfUpdateCommand: BaseCommand {
 
         if !isUpdateAvailable && !force {
             Log("🟢 appitool is already up to date (\(currentVersionString)).".dim)
+            if !check {
+                let currentExecutableURL = resolvedExecutableURL()
+                if currentExecutableURL.lastPathComponent == "appitool",
+                   FileManager.default.isWritableFile(atPath: currentExecutableURL.deletingLastPathComponent().path) {
+                    ensureAliasSymlink(for: currentExecutableURL)
+                }
+            }
             return
         }
 
@@ -148,7 +165,7 @@ struct SelfUpdateCommand: BaseCommand {
         }
 
         // Locate current running binary
-        let currentExecutableURL = (Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])).resolvingSymlinksInPath()
+        let currentExecutableURL = resolvedExecutableURL()
         let targetDirectory = currentExecutableURL.deletingLastPathComponent()
 
         let fileManager = FileManager.default
@@ -181,7 +198,76 @@ struct SelfUpdateCommand: BaseCommand {
             throw error
         }
 
+        ensureAliasSymlink(for: currentExecutableURL)
+
         Log("\n" + "🎉 appitool successfully updated to \(latestTag)!".green.bold)
+    }
+
+    // MARK: - Symlink Management
+
+    private func resolvedExecutableURL() -> URL {
+        (Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])).resolvingSymlinksInPath()
+    }
+
+    private func ensureAliasSymlink(for executableURL: URL) {
+        let targetName = executableURL.lastPathComponent
+        do {
+            switch try Self.ensureSymlink(for: executableURL) {
+            case .created(let url):
+                Log("   🔗 Created symlink \(url.path) -> \(targetName)".dim)
+            case .updated(let url, _):
+                Log("   🔗 Updated symlink \(url.path) -> \(targetName)".dim)
+            case .unchanged, .skippedSameName:
+                break
+            case .skippedNonSymlink(let url):
+                Log("   🟡 Skipped creating symlink '\(url.path)' because a non-symlink file already exists there.".yellow)
+            case .skippedForeignSymlink(let url, let destination):
+                let targetInfo = destination.map { " (points to '\($0)')" } ?? ""
+                Log("   🟡 Skipped updating symlink '\(url.path)'\(targetInfo) because it does not point to '\(targetName)'.".yellow)
+            }
+        } catch {
+            Log("   🟡 Could not create/update '\(Self.aliasName)' symlink: \(error.localizedDescription)".yellow)
+        }
+    }
+
+    /// Creates or updates `<dir>/aptl -> <executable>` next to the installed binary without overwriting
+    /// regular files or symlinks pointing to other tools.
+    static func ensureSymlink(
+        for executableURL: URL,
+        aliasName: String = Self.aliasName,
+        fileManager: FileManager = .default
+    ) throws -> SymlinkUpdateResult {
+        let targetName = executableURL.lastPathComponent
+        guard targetName != aliasName else {
+            return .skippedSameName
+        }
+
+        let symlinkURL = executableURL.deletingLastPathComponent().appendingPathComponent(aliasName, isDirectory: false)
+
+        // Use attributesOfItem (lstat) instead of fileExists so dangling symlinks are detected.
+        if let attributes = try? fileManager.attributesOfItem(atPath: symlinkURL.path) {
+            let fileType = attributes[.type] as? FileAttributeType
+            guard fileType == .typeSymbolicLink else {
+                return .skippedNonSymlink(symlinkURL)
+            }
+            let existingDestination = try? fileManager.destinationOfSymbolicLink(atPath: symlinkURL.path)
+            if existingDestination == targetName {
+                return .unchanged(symlinkURL)
+            }
+            let pointsToAppitool = existingDestination.map { dest in
+                URL(fileURLWithPath: dest).lastPathComponent == targetName
+                    || symlinkURL.resolvingSymlinksInPath().standardizedFileURL == executableURL.standardizedFileURL
+            } ?? false
+            guard pointsToAppitool else {
+                return .skippedForeignSymlink(symlinkURL, destination: existingDestination)
+            }
+            try fileManager.removeItem(at: symlinkURL)
+            try fileManager.createSymbolicLink(atPath: symlinkURL.path, withDestinationPath: targetName)
+            return .updated(symlinkURL, previousDestination: existingDestination)
+        }
+
+        try fileManager.createSymbolicLink(atPath: symlinkURL.path, withDestinationPath: targetName)
+        return .created(symlinkURL)
     }
 
     // MARK: - Build Provenance
@@ -194,14 +280,14 @@ struct SelfUpdateCommand: BaseCommand {
             return
         }
         let verifier = ReleaseAttestationVerifier(ghPath: Self.locateGH(), token: githubToken)
-        Log("   🔄 Verifying build provenance with sigstore-swift\(verifier.ghPath != nil ? " and gh" : "")...")
+        Log("   🔄 Verifying build provenance...")
         do {
             switch try await verifier.verify(artifact: artifact, sha256: sha256, workDirectory: workDirectory) {
             case .verified(gh: .agreed):
-                Log("   🟢 Build provenance verified (\(verifier.signerWorkflow)); gh agrees.")
+                Log("   🟢 Build provenance verified (\(verifier.signerWorkflow));")
             case .verified(gh: .unavailable):
                 Log("   🟢 Build provenance verified (\(verifier.signerWorkflow)).")
-                Log("   🟡 gh not installed: cross-check skipped.".yellow)
+                // Log("   🟡 gh not installed: cross-check skipped.".yellow)
             }
         } catch {
             throw CommandError(

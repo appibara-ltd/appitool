@@ -9,7 +9,7 @@ import Rainbow
 struct VerifyCommand: BaseCommand {
     static let configuration = CommandConfiguration(
         commandName: "verify",
-        abstract: "Verify a file's GitHub artifact attestation with sigstore-swift (repository, workflow, and predicate type default to appitool's releases)."
+        abstract: "Verify a file's GitHub artifact attestation (repository, workflow, and predicate type default to appitool's releases)."
     )
 
     @Option(name: [.short, .long], help: "Path to the file to verify (e.g. appitool-darwin-arm64.tar.gz).")

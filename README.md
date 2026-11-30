@@ -40,7 +40,7 @@ curl -fsSL https://raw.githubusercontent.com/appibara-ltd/appitool/main/install.
 > curl -fsSL https://raw.githubusercontent.com/appibara-ltd/appitool/main/install.sh | GITHUB_TOKEN=$(gh auth token) bash
 > ```
 
-The installer automatically places the executable in `/usr/local/bin` (or `~/.local/bin`) and ensures it is available in your shell `$PATH`.
+The installer automatically places the executable in `/usr/local/bin` (or `~/.local/bin`), creates an `aptl` symlink next to it, and ensures it is available in your shell `$PATH`.
 
 ### Build from Source
 

@@ -29,7 +29,7 @@ The installer:
 2. Downloads the release tarball and `checksums.txt` from `appibara-ltd/appitool`.
 3. Verifies the SHA256 checksum.
    - If the GitHub CLI (`gh`) is installed and signed in (`gh auth login`, or `GITHUB_TOKEN`/`GH_TOKEN` set), also verifies the GitHub build provenance attestation with `gh attestation verify --signer-workflow appibara-ltd/appitool/.github/workflows/release.yml`, and aborts if it fails. Otherwise this check is skipped with a notice. Set `APPITOOL_SKIP_ATTESTATION=1` to skip it explicitly.
-4. Installs the binary to `/usr/local/bin/appitool` (if writable) or `~/.local/bin/appitool` (automatically updating `~/.zshrc`, `~/.bash_profile`, `~/.bashrc`, or `~/.config/fish/config.fish`).
+4. Installs the binary to `/usr/local/bin/appitool` (if writable) or `~/.local/bin/appitool` (automatically updating `~/.zshrc`, `~/.bash_profile`, `~/.bashrc`, or `~/.config/fish/config.fish`) and creates or updates an `aptl` symlink next to it (leaving any existing unrelated file or symlink untouched).
 
 ### Avoiding GitHub API Rate Limits (Optional)
 

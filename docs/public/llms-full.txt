@@ -39,7 +39,7 @@ The installer:
 2. Downloads the release tarball and `checksums.txt` from `appibara-ltd/appitool`.
 3. Verifies the SHA256 checksum.
    - If the GitHub CLI (`gh`) is installed and signed in (`gh auth login`, or `GITHUB_TOKEN`/`GH_TOKEN` set), also verifies the GitHub build provenance attestation with `gh attestation verify --signer-workflow appibara-ltd/appitool/.github/workflows/release.yml`, and aborts if it fails. Otherwise this check is skipped with a notice. Set `APPITOOL_SKIP_ATTESTATION=1` to skip it explicitly.
-4. Installs the binary to `/usr/local/bin/appitool` (if writable) or `~/.local/bin/appitool` (automatically updating `~/.zshrc`, `~/.bash_profile`, `~/.bashrc`, or `~/.config/fish/config.fish`).
+4. Installs the binary to `/usr/local/bin/appitool` (if writable) or `~/.local/bin/appitool` (automatically updating `~/.zshrc`, `~/.bash_profile`, `~/.bashrc`, or `~/.config/fish/config.fish`) and creates or updates an `aptl` symlink next to it (leaving any existing unrelated file or symlink untouched).
 
 ### Avoiding GitHub API Rate Limits (Optional)
 
@@ -2812,7 +2812,7 @@ Checks GitHub Releases (`appibara-ltd/appitool`) for a newer semantic version an
 5. **Build provenance:** fetches the archive's Sigstore attestation bundles from the public attestations API (`/repos/appibara-ltd/appitool/attestations/sha256:<digest>`; no `gh auth login` required). This proves the archive was built by the release workflow, not just uploaded to the release.
    - **sigstore-swift (always):** at least one bundle must verify against Sigstore's trusted root, fetched over TUF (public-good from `tuf-repo-cdn.sigstore.dev`, or GitHub's instance from `tuf-repo.github.com` with the TUF root embedded in appitool, the same one `gh` ships). TUF metadata is cached in `~/.sigstore/root` for one day. The bundle must be an SLSA v1 provenance statement for the archive's SHA256 digest, signed by `https://github.com/appibara-ltd/appitool/.github/workflows/release.yml@…` (issuer `https://token.actions.githubusercontent.com`, source repository `https://github.com/appibara-ltd/appitool`). A missing or invalid attestation, or an unreachable TUF repository, aborts the update.
    - **`gh` cross-check (when installed):** if `gh` is found on `PATH` (or in `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin`, `/bin`), also runs `gh attestation verify --bundle … --repo appibara-ltd/appitool --signer-workflow appibara-ltd/appitool/.github/workflows/release.yml`. If `gh` rejects what sigstore-swift accepted, the update is aborted as a disagreement. Without `gh` the cross-check is skipped with a notice.
-6. Extracts `appitool` and atomically swaps the executable (with rollback on failure).
+6. Extracts `appitool` and atomically swaps the executable (with rollback on failure), then creates or updates the `aptl` symlink next to it (skipping with a warning if a non-symlink file or a symlink to another tool already exists there). Running `self-update` without `--check` also ensures the `aptl` symlink when already up to date and the install directory is writable.
 
 To run the build provenance check on an archive you downloaded yourself, use [`appitool verify`](https://appitool.appibara.com/commands/verify).
 

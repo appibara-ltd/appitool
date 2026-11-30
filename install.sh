@@ -198,15 +198,49 @@ if [ "$INSTALL_DIR" = "$HOME/.local/bin" ]; then
     esac
 fi
 
-echo "🎉 appitool ${TAG_NAME} installed successfully to ${INSTALL_DIR}/appitool!"
+# 6. Create or update 'aptl' symlink next to 'appitool' without clobbering unrelated files/symlinks
+SYMLINK_PATH="$INSTALL_DIR/aptl"
+SYMLINK_READY=0
+if [ -L "$SYMLINK_PATH" ]; then
+    EXISTING_TARGET="$(readlink "$SYMLINK_PATH")"
+    if [ "$EXISTING_TARGET" = "appitool" ]; then
+        SYMLINK_READY=1
+    elif [ "$(basename "$EXISTING_TARGET")" = "appitool" ]; then
+        echo "   🔗 Updating symlink ${SYMLINK_PATH} -> appitool..."
+        ln -sfn "appitool" "$SYMLINK_PATH"
+        SYMLINK_READY=1
+    else
+        echo "   🟡 Skipped updating symlink ${SYMLINK_PATH} (points to '${EXISTING_TARGET}', not 'appitool')."
+    fi
+elif [ -e "$SYMLINK_PATH" ]; then
+    echo "   🟡 Skipped creating symlink ${SYMLINK_PATH}: a non-symlink file already exists there."
+else
+    echo "   🔗 Creating symlink ${SYMLINK_PATH} -> appitool..."
+    ln -s "appitool" "$SYMLINK_PATH"
+    SYMLINK_READY=1
+fi
+
+if [ "$SYMLINK_READY" -eq 1 ]; then
+    echo "🎉 appitool ${TAG_NAME} installed successfully to ${INSTALL_DIR}/appitool (symlinked as ${SYMLINK_PATH})!"
+else
+    echo "🎉 appitool ${TAG_NAME} installed successfully to ${INSTALL_DIR}/appitool!"
+fi
 if [ "$PATH_NEEDS_RELOAD" -eq 1 ] && [ -n "$UPDATED_RC" ]; then
     echo ""
     echo "   🚧 PATH Configuration:"
     echo "   Added ~/.local/bin to your ${UPDATED_RC}."
-    echo "   To start using 'appitool' in this terminal session, run:"
+    if [ "$SYMLINK_READY" -eq 1 ]; then
+        echo "   To start using 'appitool' (or 'aptl') in this terminal session, run:"
+    else
+        echo "   To start using 'appitool' in this terminal session, run:"
+    fi
     echo "       export PATH=\"\$HOME/.local/bin:\$PATH\""
     echo "   Or reload your configuration:"
     echo "       source ${UPDATED_RC}"
 else
-    echo "   Run 'appitool --help' to get started."
+    if [ "$SYMLINK_READY" -eq 1 ]; then
+        echo "   Run 'appitool --help' (or 'aptl --help') to get started."
+    else
+        echo "   Run 'appitool --help' to get started."
+    fi
 fi

@@ -48,7 +48,7 @@ Install the latest release binary on macOS (Apple Silicon `arm64`) or Linux (`x8
 curl -fsSL https://raw.githubusercontent.com/appibara-ltd/appitool/main/install.sh | bash
 ```
 
-Verify the installation:
+Verify the installation (you can also use the `aptl` shorthand symlink):
 
 ```bash
 appitool status
