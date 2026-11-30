@@ -237,14 +237,14 @@ Writes each non-empty field to `<locale>/metadata/<field>.txt` and the app-level
 
 ### `appitool google metadata upload`
 
-Compares local files with the current listings and app details (surrounding whitespace ignored) and patches only fields that differ, all languages and the app details in one edit committed once. Missing and empty files are ignored. Length limits are checked before the edit is opened; nothing is sent when there are no changes. Local languages without a Play listing are skipped with a warning.
+Opens a single edit, reads the listings and app details from it, compares them with the local files (surrounding whitespace ignored), and patches only the fields that differ (all languages and the app details) into that same edit, which is committed once. Because the values compared are the ones the patches apply to, changes made elsewhere in the meantime are not missed. Missing and empty files are ignored. Length limits are checked before anything is patched; when there are no changes, with `--dry-run`, or on any error, the edit is discarded without being committed. Local languages without a Play listing are skipped with a warning.
 
 | Option / Flag / Argument | Default | Description |
 |:---|:---|:---|
 | `--locale <bcp47>` | — | Upload only this language (app-level details are skipped). |
 | `--validate-only` | `false` | Validate the edit (`edits.validate`) without committing. |
 | `--changes-not-sent-for-review` | `false` | Commit without automatically sending the changes for review. |
-| `--dry-run` | `false` | Print the per-field changes without opening an edit with changes. |
+| `--dry-run` | `false` | Print the per-field changes without patching; the edit is discarded. |
 | `-f, --file <dir>` | `$STORE_ASSETS_PATH/google/` or `~/.appitool/assets/<package-name>/google/` | Metadata root containing `<locale>/metadata/` folders. |
 
 ```bash

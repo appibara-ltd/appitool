@@ -44,9 +44,54 @@ struct GoogleMetadataUploadCommand: BaseCommand {
             )
         }
 
+        // Read, plan, and write in one edit: the values compared are the ones the patches apply to, and the edit is
+        // committed only when there is something to write (dry runs, no-change runs, and errors discard it).
         Log("🔍 Fetching Google Play store listings for '\(packageName)'...".dim)
-        let listings = try await GoogleMetadataSupport.fetchListings(service: service, packageName: packageName)
+        let outcome = try await service.withEditSession(
+            packageName: packageName,
+            validateOnly: validateOnly,
+            changesNotSentForReview: changesNotSentForReview ? true : nil,
+            operation: { editId in
+                try await upload(service: service, packageName: packageName, editId: editId, root: root, localLocales: localLocales, includeStore: includeStore)
+            },
+            shouldCommit: { $0.isApplied }
+        )
 
+        switch outcome {
+        case .unchanged:
+            Log("  No changes — Google Play already matches the local files.".dim + "\n")
+        case .dryRun:
+            Log("\n🟡 [Dry Run] No changes were made.".yellow.bold + "\n")
+        case .applied(let summary):
+            Log(validateOnly
+                ? "\n🟢 Google Play listing changes validated (edit discarded without commit).".green.bold + "\n"
+                : "\n🟢 Google Play listing changes committed: \(summary).".green.bold + "\n")
+        }
+    }
+
+    /// Result of planning (and applying) changes inside the edit; only `.applied` commits it.
+    enum Outcome: Equatable {
+        case unchanged
+        case dryRun
+        case applied(summary: String)
+
+        var isApplied: Bool {
+            if case .applied = self { return true }
+            return false
+        }
+    }
+
+    /// Diffs local files against the listings and app details of `editId` and, unless this is a dry run, patches the
+    /// changed fields into the same edit.
+    private func upload(
+        service: GooglePlayService,
+        packageName: String,
+        editId: String,
+        root: URL,
+        localLocales: [String],
+        includeStore: Bool
+    ) async throws -> Outcome {
+        let listings = try await service.listListings(packageName: packageName, editId: editId)
         let fields = GoogleMetadataField.allCases.map(\.field)
         var changes: [StoreMetadataChange] = []
         var errors: [String] = []
@@ -54,7 +99,7 @@ struct GoogleMetadataUploadCommand: BaseCommand {
         if includeStore {
             let storeFields = GoogleStoreField.allCases.map(\.field)
             let local = try StoreMetadataFiles.read(directory: StoreMetadataFiles.storeDirectory(storeRoot: root), fields: storeFields)
-            let details = try await GoogleMetadataSupport.fetchDetails(service: service, packageName: packageName)
+            let details = try await service.fetchAppDetails(packageName: packageName, editId: editId)
             changes += StoreMetadataFiles.diff(locale: StoreMetadataFiles.appLevelLabel, fields: storeFields, local: local, remote: details.metadataValues)
         }
         for code in localLocales {
@@ -71,43 +116,27 @@ struct GoogleMetadataUploadCommand: BaseCommand {
         }
 
         Log("\n🔄 Google Play listing changes for \(packageName):".bold)
-        if changes.isEmpty {
-            Log("  No changes — Google Play already matches the local files.".dim + "\n")
-            return
-        }
+        guard !changes.isEmpty else { return .unchanged }
         for change in changes {
             Log("  [\(change.locale)] ".cyan + StoreMetadataFiles.describe(change))
         }
-        if dryRun {
-            Log("\n🟡 [Dry Run] No changes were made.".yellow.bold + "\n")
-            return
-        }
+        guard !dryRun else { return .dryRun }
 
         let appLevel = changes.filter { $0.locale == StoreMetadataFiles.appLevelLabel }
-        let languages = Array(Set(changes.map(\.locale))).filter { $0 != StoreMetadataFiles.appLevelLabel }.sorted()
-        try await service.withEditSession(
-            packageName: packageName,
-            commit: true,
-            validateOnly: validateOnly,
-            changesNotSentForReview: changesNotSentForReview ? true : nil
-        ) { editId in
-            if !appLevel.isEmpty {
-                try await service.patchAppDetails(packageName: packageName, editId: editId, changes: GooglePlayAppDetails.changes(from: appLevel))
-                Log("  ✔ [app] updated \(appLevel.count) field(s)".green)
-            }
-            for language in languages {
-                try await service.patchListing(
-                    packageName: packageName,
-                    editId: editId,
-                    changes: Self.listingChanges(language: language, changes: changes)
-                )
-                Log("  ✔ [\(language)] updated \(changes.filter { $0.locale == language }.count) field(s)".green)
-            }
+        if !appLevel.isEmpty {
+            try await service.patchAppDetails(packageName: packageName, editId: editId, changes: GooglePlayAppDetails.changes(from: appLevel))
+            Log("  ✔ [app] updated \(appLevel.count) field(s)".green)
         }
-
-        Log(validateOnly
-            ? "\n🟢 Google Play listing changes validated (edit discarded without commit).".green.bold + "\n"
-            : "\n🟢 Google Play listing changes committed: \(changes.count) field(s) (\(languages.count) language(s)\(appLevel.isEmpty ? "" : " + app details")).".green.bold + "\n")
+        let languages = Array(Set(changes.map(\.locale))).filter { $0 != StoreMetadataFiles.appLevelLabel }.sorted()
+        for language in languages {
+            try await service.patchListing(
+                packageName: packageName,
+                editId: editId,
+                changes: Self.listingChanges(language: language, changes: changes)
+            )
+            Log("  ✔ [\(language)] updated \(changes.filter { $0.locale == language }.count) field(s)".green)
+        }
+        return .applied(summary: "\(changes.count) field(s) (\(languages.count) language(s)\(appLevel.isEmpty ? "" : " + app details"))")
     }
 
     /// The patch body for one language: only changed fields are set.

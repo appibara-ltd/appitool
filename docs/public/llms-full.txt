@@ -1,7 +1,7 @@
 # appitool — Complete CLI Documentation
 
 > Unified CLI utility for Apple App Store Connect and Google Play operations.
-> Version: 0.11.14
+> Version: 0.11.15
 > Generated automatically from VitePress Markdown documentation.
 
 ---
@@ -211,7 +211,7 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
 
 | Variable | Description | Default / Behavior |
 |:---|:---|:---|
-| `STORE_ASSETS_PATH` | Folder that `assets` and `metadata` `download` write to and `upload` read from by default. Absolute, `~`-prefixed, or relative to the current directory. Store folders go directly inside it: `<path>/apple/<locale>/<type\|metadata>/` and `<path>/google/<locale>/<type\|metadata>/` (no project folder, since the path is project-specific). `-o, --output` and explicit upload paths still take precedence. | Unset or empty: `~/.appitool/assets/<project>/<store>/` |
+| `STORE_ASSETS_PATH` | Folder that `assets` and `metadata` `download` write to and `upload` read from by default. Absolute, `~`-prefixed, or relative to the current directory. Store folders go directly inside it: `<path>/apple/<locale>/<type\|metadata>/` and `<path>/google/<locale>/<type\|metadata>/` (no project folder, since the path is project-specific). `-o, --output` (download) and `-f, --file` (upload) still take precedence. | Unset or empty: `~/.appitool/assets/<project>/<store>/` |
 | `APPLE_REVIEW_DEMO_PASSWORD` | App Review demo account password sent by `apple metadata upload` when it differs from the current value. Never written to or read from metadata files; masked in output. | Unset: password is not changed |
 
 ### Android Gradle & Keystore Signing
@@ -578,7 +578,7 @@ Store commands follow `appitool <store> <resource> <action>`: a plural resource 
 | [`build`](https://appitool.appibara.com/commands/build) | `ios`, `android` | Compiles and packages iOS (`.xcarchive`/`.ipa`) and Android (`.aab`/`.apk`) artifacts directly. |
 | [`check`](https://appitool.appibara.com/commands/check) | `ios`, `android` | Queries remote store/distribution metadata and latest build numbers. |
 | [`match`](https://appitool.appibara.com/commands/match) | `ios` *(default)*, `android` | Syncs, prunes, nukes, or adds Git-encrypted certificates, profiles, and keystores. |
-| [`apple`](https://appitool.appibara.com/commands/apple) | `apps`, `versions`, `identifiers`, `capabilities`, `profiles`, `certificates`, `devices`, `users`, `invitations`, `assets`, `metadata` | Manages App Store Connect & Developer Portal apps and versions, identifiers, capabilities, profiles, certificates, devices, team users, invitations, store assets (screenshots, product page header, search results), and listing metadata. |
+| [`apple`](https://appitool.appibara.com/commands/apple) | `apps`, `versions`, `identifiers`, `capabilities`, `profiles`, `certificates`, `devices`, `users`, `invitations`, `assets`, `metadata`, `categories` | Manages App Store Connect & Developer Portal apps and versions, identifiers, capabilities, profiles, certificates, devices, team users, invitations, store assets (screenshots, product page header, search results), and listing metadata, and lists App Store category IDs. |
 | [`google`](https://appitool.appibara.com/commands/google) | `apps`, `signing-certs`, `users`, `invitations`, `assets`, `metadata` | Lists accessible apps and signing certificate fingerprints, and manages Google Play Console store visuals and screenshots (`list`, `upload`, `download`, `delete`, `types`, `specs`), store listing text (`list`, `download`, `upload`), and Play Console users, invitations, and per-app access. |
 | [`firebase`](https://appitool.appibara.com/commands/firebase) | `apps`, `fingerprints`, `releases`, `groups`, `users`, `firestore` | Manages Firebase apps, App Distribution releases/groups, Firebase Auth users, and Cloud Firestore collections/documents. |
 | [`inspect`](https://appitool.appibara.com/commands/inspect) | — | Inspects local iOS and Android identifiers, versions, build numbers, and flavors (supports `--json`). |
@@ -1225,6 +1225,7 @@ appitool apple <resource> <action> [options]
 | **Invitations** | `invitations list`, `invitations cancel` |
 | **Assets** (screenshots, product page header, search results) | `assets list`, `assets upload`, `assets download`, `assets delete`, `assets types`, `assets specs` |
 | **Metadata** (name, subtitle, description, keywords, promotional text, what's new, URLs) | `metadata list`, `metadata download`, `metadata upload` |
+| **Categories** (App Store category IDs for metadata) | `categories list` |
 
 ---
 
@@ -1696,7 +1697,7 @@ Uploads screenshots (to an editable App Store version, e.g. `PREPARE_FOR_SUBMISS
 | `--all-locales` | `false` | Place one explicit `header` or `search` file on every localization of the version (requires a file and `-t header` / `-t search`; cannot be combined with `--locale` or `--sync`). |
 | `--wait-processing` / `--no-wait-processing` | `true` (`--wait-processing`) | Wait for App Store Connect to process each uploaded image. |
 | `--dry-run` | `false` | Validate files and preview upload targets without contacting App Store Connect. With `--sync`, reads App Store Connect (no changes) and prints the sync plan. |
-| `<paths...>` | `~/.appitool/assets/<project>/apple/` | Optional PNG/JPEG file(s), flat directory, or `<locale>/<type>/` directory tree. |
+| `-f, --file <path>` | `$STORE_ASSETS_PATH/apple/` or `~/.appitool/assets/<project>/apple/` | PNG/JPEG file, flat directory, or `<locale>/<type>/` directory tree. Repeatable. |
 
 ```bash
 # Bulk-upload all locales and types from ~/.appitool/assets/<bundle-id>/apple/
@@ -1711,17 +1712,17 @@ appitool apple assets upload \
   --locale en-US \
   -t iphone-67 \
   --replace \
-  ./screenshots/ios/en-US/iphone-67/
+  -f ./screenshots/ios/en-US/iphone-67/
 
 # Preview, then apply, only the local changes since the last download/sync
 appitool apple assets upload --sync --dry-run
 appitool apple assets upload --sync
 
 # Use one header image for every localization
-appitool apple assets upload --all-locales -t header ./header.png
+appitool apple assets upload --all-locales -t header -f ./header.png
 
 # Set the en-US search results image
-appitool apple assets upload --locale en-US -t search ./search.png
+appitool apple assets upload --locale en-US -t search -f ./search.png
 ```
 
 #### Asset sync
@@ -1839,7 +1840,7 @@ Manages App Store listing text as one plain-text file per field: `<root>/<locale
 | File | Field | Lives on | Editable when |
 |:---|:---|:---|:---|
 | `copyright.txt` | Copyright | Version | Version editable |
-| `primary_category.txt`, `primary_subcategory_one.txt`, `primary_subcategory_two.txt`, `secondary_category.txt`, `secondary_subcategory_one.txt`, `secondary_subcategory_two.txt` | Categories (App Store category IDs such as `PRODUCTIVITY`, `GAMES_ACTION`; validated against `appCategories` for the platform) | App info | App info editable |
+| `primary_category.txt`, `primary_subcategory_one.txt`, `primary_subcategory_two.txt`, `secondary_category.txt`, `secondary_subcategory_one.txt`, `secondary_subcategory_two.txt` | Categories (App Store category IDs such as `PRODUCTIVITY`, `GAMES_ACTION`; validated against `appCategories` for the platform; list them with [`apple categories list`](#appitool-apple-categories-list)) | App info | App info editable |
 | `review_contact_first_name.txt`, `review_contact_last_name.txt`, `review_contact_phone.txt`, `review_contact_email.txt` | App Review contact | Version (App Review details) | Version editable |
 | `review_notes.txt` | App Review notes (max 4000) | Version (App Review details) | Version editable |
 | `review_demo_account_required.txt` | `true` / `false` | Version (App Review details) | Version editable |
@@ -1879,13 +1880,26 @@ Reads `<locale>/metadata/*.txt` and `metadata/*.txt`, compares each file with th
 |:---|:---|:---|
 | `--locale <locale>` | — | Upload only this locale (app-level fields are skipped). |
 | `--dry-run` | `false` | Print the per-field changes without sending them. |
-| `<path>` | `$STORE_ASSETS_PATH/apple/` or `~/.appitool/assets/<project>/apple/` | Metadata root containing `<locale>/metadata/` folders. |
+| `-f, --file <dir>` | `$STORE_ASSETS_PATH/apple/` or `~/.appitool/assets/<project>/apple/` | Metadata root containing `<locale>/metadata/` folders. |
 
 ```bash
 appitool apple metadata download
 # edit ~/.appitool/assets/<bundle-id>/apple/en-US/metadata/whats_new.txt
 appitool apple metadata upload --dry-run
 appitool apple metadata upload
+```
+
+### `appitool apple categories list`
+
+Lists the App Store category IDs for a platform (`GET /v1/appCategories`), each top-level category followed by its subcategory IDs (e.g. `GAMES` → `GAMES_ACTION`). Use these values in the category files of [`apple metadata`](#metadata-appitool-apple-metadata).
+
+| Option | Default | Description |
+|:---|:---|:---|
+| `-p, --platform <platform>` | `ios` | Target platform (`ios`, `macos`, `tvos`, `visionos`). |
+
+```bash
+appitool apple categories list
+appitool apple categories list -p macos
 ```
 
 ---
@@ -1979,7 +1993,7 @@ Uploads PNG/JPEG screenshots and graphics to Google Play Console inside a single
 | `--validate-only` | `false` | Validate the edit session (`edits.validate`) without committing changes. |
 | `--changes-not-sent-for-review` | `false` | Commit changes without automatically sending them for Google Play review. |
 | `--dry-run` | `false` | Validate local image files and preview target slots without contacting Google Play. With `--sync`, reads Google Play in a discarded edit and prints the sync plan. |
-| `<paths...>` | `~/.appitool/assets/<package-name>/google/` | Optional PNG/JPEG file(s), flat directory, or `<locale>/<type>/` directory tree. |
+| `-f, --file <path>` | `$STORE_ASSETS_PATH/google/` or `~/.appitool/assets/<package-name>/google/` | PNG/JPEG file, flat directory, or `<locale>/<type>/` directory tree. Repeatable. |
 
 ```bash
 # Bulk-upload all locales and image types from ~/.appitool/assets/<package-name>/google/
@@ -1994,14 +2008,14 @@ appitool google assets upload \
   --locale en-US \
   -t phone \
   --replace \
-  ./screenshots/android/en-US/phone/
+  -f ./screenshots/android/en-US/phone/
 
 # Upload a feature graphic banner
 appitool google assets upload \
   --package-name com.example.app \
   --locale en-US \
   -t feature-graphic \
-  ./assets/feature-graphic.png
+  -f ./assets/feature-graphic.png
 
 # Preview, then apply, only the local changes since the last download/sync
 appitool google assets upload --sync --dry-run
@@ -2100,7 +2114,7 @@ appitool google assets specs -t graphic
 
 ## Metadata (`appitool google metadata`)
 
-Manages Google Play store listing text as one plain-text file per field: `<root>/<locale>/metadata/<field>.txt`, where `<root>` is `$STORE_ASSETS_PATH/google/` or `~/.appitool/assets/<package-name>/google/` (the same folder as `google assets`; image commands ignore `metadata/` folders). Store listings have no versions, so there is one current set of files per language. Release notes ("What's new") belong to track releases on Google Play and are not part of listing metadata.
+Manages Google Play store listing text as one plain-text file per field: `<root>/<locale>/metadata/<field>.txt`, where `<root>` is `$STORE_ASSETS_PATH/google/` or `~/.appitool/assets/<package-name>/google/` (the same folder as `google assets`; image commands ignore `metadata/` folders). Store listings have no versions, so there is one current set of files per language. Release notes ("What's new") belong to track releases on Google Play and are not part of listing metadata. The app category is not exposed by the Google Play Developer API (`edits.details` and `edits.listings` have no category field), so it is set in Play Console only.
 
 | File | Field | Limit |
 |:---|:---|:---|
@@ -2131,15 +2145,15 @@ Writes each non-empty field to `<locale>/metadata/<field>.txt` and the app-level
 
 ### `appitool google metadata upload`
 
-Compares local files with the current listings and app details (surrounding whitespace ignored) and patches only fields that differ, all languages and the app details in one edit committed once. Missing and empty files are ignored. Length limits are checked before the edit is opened; nothing is sent when there are no changes. Local languages without a Play listing are skipped with a warning.
+Opens a single edit, reads the listings and app details from it, compares them with the local files (surrounding whitespace ignored), and patches only the fields that differ (all languages and the app details) into that same edit, which is committed once. Because the values compared are the ones the patches apply to, changes made elsewhere in the meantime are not missed. Missing and empty files are ignored. Length limits are checked before anything is patched; when there are no changes, with `--dry-run`, or on any error, the edit is discarded without being committed. Local languages without a Play listing are skipped with a warning.
 
 | Option / Flag / Argument | Default | Description |
 |:---|:---|:---|
 | `--locale <bcp47>` | — | Upload only this language (app-level details are skipped). |
 | `--validate-only` | `false` | Validate the edit (`edits.validate`) without committing. |
 | `--changes-not-sent-for-review` | `false` | Commit without automatically sending the changes for review. |
-| `--dry-run` | `false` | Print the per-field changes without opening an edit with changes. |
-| `<path>` | `$STORE_ASSETS_PATH/google/` or `~/.appitool/assets/<package-name>/google/` | Metadata root containing `<locale>/metadata/` folders. |
+| `--dry-run` | `false` | Print the per-field changes without patching; the edit is discarded. |
+| `-f, --file <dir>` | `$STORE_ASSETS_PATH/google/` or `~/.appitool/assets/<package-name>/google/` | Metadata root containing `<locale>/metadata/` folders. |
 
 ```bash
 appitool google metadata download
@@ -3073,7 +3087,7 @@ appitool status
 ```text
 Tool: appitool
 Purpose: A unified CLI utility for Apple App Store Connect and Google Play operations.
-Version: 0.11.14
+Version: 0.11.15
 ```
 
 ---

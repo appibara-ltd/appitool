@@ -365,9 +365,19 @@ struct GoogleAssetsCommandsCoverageTests {
         try await CmdStub.google(r, ["google", "metadata", "download", "-o", dir.path] + pkg, as: GoogleMetadataDownloadCommand.self)
         #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("en-US/metadata/title.txt").path))
 
+        // Upload reads, plans, and writes in exactly one edit; it is discarded unless something is written.
+        func editsCreated(_ router: StubRouter) -> Int {
+            router.log.requests.filter { $0.method == "POST" && $0.path.hasSuffix("/edits") }.count
+        }
+        func editDiscarded(_ router: StubRouter) -> Bool {
+            router.log.requests.contains { $0.method == "DELETE" && $0.path.hasSuffix("/edits/e1") }
+        }
+
         let unchanged = router()
         try await CmdStub.google(unchanged, ["google", "metadata", "upload", "-f", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
         #expect(!CmdStub.has(unchanged, "POST", ":commit"))
+        #expect(editsCreated(unchanged) == 1)
+        #expect(editDiscarded(unchanged))
 
         try "New title".write(to: dir.appendingPathComponent("en-US/metadata/title.txt"), atomically: true, encoding: .utf8)
         try "b@c.d".write(to: dir.appendingPathComponent("metadata/contact_email.txt"), atomically: true, encoding: .utf8)
@@ -377,18 +387,28 @@ struct GoogleAssetsCommandsCoverageTests {
         let dry = router()
         try await CmdStub.google(dry, ["google", "metadata", "upload", "--dry-run", "-f", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
         #expect(!CmdStub.has(dry, "POST", ":commit"))
+        #expect(!CmdStub.has(dry, "PATCH", "/listings/"))
+        #expect(editsCreated(dry) == 1)
+        #expect(editDiscarded(dry))
         let real = router()
         try await CmdStub.google(real, ["google", "metadata", "upload", "-f", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
         #expect(CmdStub.has(real, "PATCH", "/listings/en-US"))
+        #expect(CmdStub.has(real, "PATCH", "/edits/e1/details"))
         #expect(CmdStub.has(real, "POST", ":commit"))
+        #expect(editsCreated(real) == 1)
+        #expect(!editDiscarded(real))
         let validate = router()
         try await CmdStub.google(validate, ["google", "metadata", "upload", "--validate-only", "--changes-not-sent-for-review", "--locale", "en-US", "-f", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
         #expect(CmdStub.has(validate, "POST", ":validate"))
 
         try String(repeating: "x", count: 100).write(to: dir.appendingPathComponent("en-US/metadata/title.txt"), atomically: true, encoding: .utf8)
+        let tooLong = router()
         await #expect(throws: CommandError.self) {
-            try await CmdStub.google(router(), ["google", "metadata", "upload", "--locale", "en-US", "-f", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
+            try await CmdStub.google(tooLong, ["google", "metadata", "upload", "--locale", "en-US", "-f", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
         }
+        #expect(!CmdStub.has(tooLong, "PATCH", "/listings/"))
+        #expect(!CmdStub.has(tooLong, "POST", ":commit"))
+        #expect(editDiscarded(tooLong))
         let listing = GoogleMetadataUploadCommand.listingChanges(language: "en-US", changes: [])
         #expect(listing.title == nil)
     }

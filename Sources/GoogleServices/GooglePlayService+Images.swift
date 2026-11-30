@@ -382,6 +382,38 @@ extension GooglePlayService {
         }
     }
 
+    /// Like `withEditSession(packageName:commit:...)`, but the commit decision is made after `operation` returns, so one
+    /// edit can read, plan, and write. When `shouldCommit(result)` is `true` the edit is validated (`validateOnly`) or
+    /// committed; when it is `false` (nothing to write, dry run) the edit is discarded. Errors discard the edit.
+    package func withEditSession<T>(
+        packageName: String,
+        validateOnly: Bool = false,
+        changesNotSentForReview: Bool? = nil,
+        operation: (String) async throws -> T,
+        shouldCommit: (T) -> Bool
+    ) async throws -> T {
+        let editId = try await createEdit(packageName: packageName)
+        do {
+            let result = try await operation(editId)
+            if !shouldCommit(result) {
+                _ = try? await deleteEdit(packageName: packageName, editId: editId)
+            } else if validateOnly {
+                _ = try await validateEdit(packageName: packageName, editId: editId)
+                _ = try? await deleteEdit(packageName: packageName, editId: editId)
+            } else {
+                _ = try await commitEdit(
+                    packageName: packageName,
+                    editId: editId,
+                    changesNotSentForReview: changesNotSentForReview
+                )
+            }
+            return result
+        } catch {
+            _ = try? await deleteEdit(packageName: packageName, editId: editId)
+            throw error
+        }
+    }
+
     // MARK: - Store Listings & Images
 
     /// Lists all configured BCP-47 store listing languages in the active edit.
