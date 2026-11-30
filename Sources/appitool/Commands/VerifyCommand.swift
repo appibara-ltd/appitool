@@ -41,6 +41,9 @@ struct VerifyCommand: BaseCommand {
     @Option(name: [.short, .long], help: "Distribution the provenance must name: adhoc, development, or appstore (appitool build types).")
     var distribution: BuildCommand.Distribution?
 
+    @Option(name: .long, help: "ECDSA P-256 public key (file path, PEM given as --key=<pem>, or Base64) the attestation must be signed with, as made by `flow --attest --attest-key`. Needs --bundle; --repo and --signer-workflow are not checked.")
+    var key: String?
+
     func validate() throws {
         guard ReleaseAttestationVerifier.isValidRepo(repo) else {
             throw ValidationError("--repo must be an owner/name repository, got '\(repo)'.")
@@ -50,6 +53,14 @@ struct VerifyCommand: BaseCommand {
         }
         guard !predicateType.trimmingCharacters(in: .whitespaces).isEmpty else {
             throw ValidationError("--predicate-type must not be empty.")
+        }
+        if key != nil {
+            guard bundle != nil else {
+                throw ValidationError("--key needs --bundle: key-signed attestations are not stored on GitHub.")
+            }
+            guard signerWorkflow == nil else {
+                throw ValidationError("--key and --signer-workflow cannot be combined: a key-signed attestation has no workflow certificate.")
+            }
         }
         if try provenanceExpectations() != nil, predicateType != ReleaseAttestationVerifier.slsaProvenanceV1 {
             throw ValidationError("--build-type, --bundle-id, --package-name, and --distribution check SLSA provenance; --predicate-type must be \(ReleaseAttestationVerifier.slsaProvenanceV1).")
@@ -86,17 +97,28 @@ struct VerifyCommand: BaseCommand {
             }
         }
 
+        var publicKeySPKI: Data?
+        if let key {
+            do {
+                publicKeySPKI = try AttestationSigningKey.publicKeySPKI(material: key)
+            } catch {
+                throw CommandError(error.localizedDescription)
+            }
+        }
+
         let verifier = ReleaseAttestationVerifier(
             repo: repo,
             signerWorkflow: signerWorkflow.flatMap(ReleaseAttestationVerifier.normalizeSignerWorkflow),
             predicateType: predicateType,
             provenance: try provenanceExpectations(),
+            publicKeySPKI: publicKeySPKI,
             ghPath: nil,
             token: githubToken
         )
         Log("🔄 Verifying \(artifact.lastPathComponent) (sha256:\(sha256))")
         let source = bundle.map { " (bundle: \($0))" } ?? ""
-        Log("   Checking the \(verifier.predicateType) attestation from \(verifier.repo) \(source)...")
+        let origin = publicKeySPKI == nil ? "from \(verifier.repo)" : "signed with the --key public key"
+        Log("   Checking the \(verifier.predicateType) attestation \(origin)\(source)...")
         if let provenance = verifier.provenance {
             let parameters = provenance.externalParameters.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
             Log("   Expecting build type \(provenance.buildType)\(parameters.isEmpty ? "" : " with \(parameters.joined(separator: ", "))")")
@@ -109,7 +131,8 @@ struct VerifyCommand: BaseCommand {
             throw CommandError(error.localizedDescription)
         }
         let built = verifier.provenance.map { ", built as \($0.buildType)" } ?? ""
-        Log("🟢 Attestation verified (signed by \(verifier.signerWorkflow)\(built)).".green)
+        let signer = publicKeySPKI == nil ? verifier.signerWorkflow : "the --key public key"
+        Log("🟢 Attestation verified (signed by \(signer)\(built)).".green)
     }
 
     private var githubToken: String? {

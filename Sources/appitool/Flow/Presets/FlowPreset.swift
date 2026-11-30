@@ -106,8 +106,8 @@ extension FlowPreset {
 
         if context.isDryRun {
             Log("🟡 Dry-run enabled: skipping .\(ext) artifact verification.".yellow)
-            if let attestation = context.attestation {
-                Log("🟡 Dry-run enabled: would sign the .\(ext) build provenance as \(attestation.builderId).".yellow)
+            if context.attestation != nil {
+                Log("🟡 Dry-run enabled: would sign the .\(ext) build provenance (--attest).".yellow)
             }
             return
         }

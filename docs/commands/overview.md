@@ -23,7 +23,8 @@ Store commands follow `appitool <store> <resource> <action>`: a plural resource 
 | [`kokono`](/commands/kokono) | — | Sends push notifications to KokoNo webhooks (plain or E2E encrypted). |
 | [`slack`](/commands/slack) | — | Sends Slack messages via an incoming webhook or a bot token (`chat.postMessage`: any channel, thread replies). |
 | [`self-update`](/commands/self-update) | — | Checks GitHub Releases and updates the `appitool` binary with SHA256 and build provenance verification (sigstore-swift, cross-checked with `gh` when installed). |
-| [`verify`](/commands/verify) | — | Verifies any file's GitHub artifact attestation with sigstore-swift; `--repo` / `--signer-workflow` / `--predicate-type` default to appitool's release attestations, and `--build-type` / `-b` / `--package-name` / `-d` check what the SLSA provenance says was built. |
+| [`verify`](/commands/verify) | — | Verifies any file's GitHub artifact attestation with sigstore-swift; `--repo` / `--signer-workflow` / `--predicate-type` default to appitool's release attestations, `--build-type` / `-b` / `--package-name` / `-d` check what the SLSA provenance says was built, and `--key` verifies key-signed attestations. |
+| [`attestation`](/commands/attestation) | `keys create` | Creates an ECDSA P-256 key pair for `flow --attest --attest-key` (private key) and `verify --key` (public key), without OpenSSL. |
 | [`status`](/commands/status) | — | Displays the tool name, purpose, and active version. |
 
 ---

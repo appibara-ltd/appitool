@@ -65,6 +65,7 @@ const sections = [
       'slack.md',
       'self-update.md',
       'verify.md',
+      'attestation.md',
       'status.md',
     ],
   },

@@ -7,40 +7,39 @@ import Sigstore
 /// Signs a build provenance statement with Sigstore and writes the bundle next to the artifact
 /// (`<artifact>.sigstore.json`).
 ///
-/// The signing identity is the GitHub Actions job: its OIDC token (audience `sigstore`) gets a
-/// short-lived certificate from public-good Fulcio for an ephemeral key, and the signature is logged
-/// in public-good Rekor and timestamped. Everything in the certificate and log entry is public,
-/// including the repository and workflow names.
+/// - Keyless (`--attest`): the GitHub Actions job's OIDC token (audience `sigstore`) gets a
+///   short-lived certificate from public-good Fulcio for an ephemeral key, and the signature is
+///   logged in public-good Rekor and timestamped. Everything in the certificate and log entry is
+///   public, including the repository and workflow names.
+/// - Private key (`--attest --attest-key`): an ECDSA P-256 key signs, and a public-good timestamp
+///   authority timestamps the signature (it only sees a hash of it). Nothing is logged publicly.
 struct AttestArtifactTask: Task, Sendable {
     /// Signs `statement` (an in-toto statement, JSON) as `identityToken` and returns the Sigstore
     /// bundle JSON.
     typealias Signer = @Sendable (_ statement: Data, _ identityToken: String) async throws -> Data
+    /// Signs `statement` with `key` and returns the Sigstore bundle JSON.
+    typealias KeySigner = @Sendable (_ statement: Data, _ key: AttestationSigningKey) async throws -> Data
+
+    /// How the statement is signed.
+    enum Signing: Sendable {
+        /// The GitHub Actions identity (`ACTIONS_ID_TOKEN_REQUEST_URL` / `_TOKEN`).
+        case keyless(tokenRequestURL: String, tokenRequestToken: String, signer: Signer)
+        /// A private key.
+        case privateKey(AttestationSigningKey, signer: KeySigner)
+    }
 
     struct Input: Sendable {
         let provenance: BuildProvenance
         /// Where the bundle is written.
         let bundleURL: URL
-        /// GitHub Actions' `ACTIONS_ID_TOKEN_REQUEST_URL`.
-        let tokenRequestURL: String
-        /// GitHub Actions' `ACTIONS_ID_TOKEN_REQUEST_TOKEN`.
-        let tokenRequestToken: String
+        let signing: Signing
         let urlSession: URLSession
-        let signer: Signer
 
-        init(
-            provenance: BuildProvenance,
-            bundleURL: URL,
-            tokenRequestURL: String,
-            tokenRequestToken: String,
-            urlSession: URLSession = HTTPDefaults.urlSession,
-            signer: @escaping Signer = AttestArtifactTask.publicGoodSigner
-        ) {
+        init(provenance: BuildProvenance, bundleURL: URL, signing: Signing, urlSession: URLSession = HTTPDefaults.urlSession) {
             self.provenance = provenance
             self.bundleURL = bundleURL
-            self.tokenRequestURL = tokenRequestURL
-            self.tokenRequestToken = tokenRequestToken
+            self.signing = signing
             self.urlSession = urlSession
-            self.signer = signer
         }
     }
 
@@ -66,10 +65,14 @@ struct AttestArtifactTask: Task, Sendable {
     @discardableResult
     func run(_ input: Input) async throws -> URL {
         let statement = try input.provenance.statementJSON()
-        let token = try await Self.requestIdentityToken(
-            url: input.tokenRequestURL, bearer: input.tokenRequestToken, session: input.urlSession
-        )
-        let bundle = try await input.signer(statement, token)
+        let bundle: Data
+        switch input.signing {
+        case .keyless(let tokenRequestURL, let tokenRequestToken, let signer):
+            let token = try await Self.requestIdentityToken(url: tokenRequestURL, bearer: tokenRequestToken, session: input.urlSession)
+            bundle = try await signer(statement, token)
+        case .privateKey(let key, let signer):
+            bundle = try await signer(statement, key)
+        }
         try bundle.write(to: input.bundleURL, options: .atomic)
         return input.bundleURL
     }
@@ -131,6 +134,34 @@ struct AttestArtifactTask: Task, Sendable {
             DSSEData(data: statement, payloadType: BuildProvenance.payloadType),
             keypair: try EphemeralKeypair(),
             options: options
+        )
+        return try SigstoreBundle.Bundle(signed).marshalJSON()
+    }
+
+    /// Signs with `key` and timestamps the signature with the public-good timestamp authorities from
+    /// Sigstore's signing config (fetched over TUF). No certificate, no transparency log. The bundle
+    /// is verified against the key and the public-good trusted root before it is returned.
+    static let publicGoodTimestampedKeySigner: KeySigner = { statement, key in
+        let tufOptions = SigstoreTUF.Options().withCacheValidity(1)
+        let signingConfig = try await fetchSigningConfigWithOptions(tufOptions)
+        let trustedRoot = try await fetchTrustedRootWithOptions(tufOptions)
+        let timestampAuthorities = try selectServices(
+            signingConfig.timestampAuthorityURLs, config: signingConfig.timestampAuthorityURLsConfig,
+            supportedAPIVersions: timestampAuthorityAPIVersions, currentTime: Date())
+
+        let userAgent = "appitool/\(appitool.configuration.version)"
+        let keyVerifier = try SignatureVerifier(publicKey: key.publicKey)
+        let keyMaterial = TrustedPublicKeyMaterial { _ in
+            ExpiringKey(verifier: keyVerifier, validityPeriodStart: nil, validityPeriodEnd: nil)
+        }
+        let options = BundleOptions(
+            timestampAuthorities: timestampAuthorities.map {
+                TimestampAuthority(options: TimestampAuthorityOptions(url: $0.url, retries: 2, userAgent: userAgent))
+            },
+            trustedRoot: TrustedMaterialCollection([keyMaterial, trustedRoot])
+        )
+        let signed = try await SigstoreSign.bundle(
+            DSSEData(data: statement, payloadType: BuildProvenance.payloadType), keypair: key, options: options
         )
         return try SigstoreBundle.Bundle(signed).marshalJSON()
     }

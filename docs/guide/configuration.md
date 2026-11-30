@@ -129,7 +129,7 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
 
 ### Build Provenance Attestation (`flow --attest`)
 
-`flow ios --attest` and `flow android --attest` read these variables, which GitHub Actions sets itself (never put them in `.env`). The OIDC token request variables exist only when the job has `permissions: id-token: write`.
+`flow ios --attest` and `flow android --attest` read these variables. GitHub Actions sets all of them except `APPITOOL_ATTEST_KEY` itself (never put those in `.env`). The OIDC token request variables exist only when the job has `permissions: id-token: write`, and keyless signing needs them.
 
 | Variable | Description | Notes |
 |:---|:---|:---|
@@ -137,6 +137,7 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
 | `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY`, `GITHUB_REF`, `GITHUB_SHA` | The built source (`externalParameters.source`, `resolvedDependencies`) | Set by GitHub Actions |
 | `GITHUB_WORKFLOW_REF` | The signing workflow (`runDetails.builder.id`) | Set by GitHub Actions |
 | `GITHUB_RUN_ID`, `GITHUB_RUN_ATTEMPT` | The run (`runDetails.metadata.invocationId`) | Set by GitHub Actions |
+| `APPITOOL_ATTEST_KEY` | ECDSA P-256 private key for `--attest` (file path, PEM, or Base64); `--attest-key` overrides it. Signs without the OIDC token and without a public log entry | Set it from a GitHub Actions secret; never commit it. Ignored without `--attest` |
 
 ### CI Mode & Destructive Command Guard
 

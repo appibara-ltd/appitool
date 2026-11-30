@@ -5,10 +5,10 @@ import Testing
 @Suite("Command Structure Tests")
 struct CommandStructureTests {
     /// Resources are nouns and actions are verbs: `apple users list`, never `apple list-users`.
-    @Test("apple, google, and firebase use <resource> <action> without dashed action names")
+    @Test("apple, google, firebase, and attestation use <resource> <action> without dashed action names")
     func resourceActionStructure() {
         let multiWordResources: Set<String> = ["signing-certs"]
-        for root in [AppleCommand.self, GoogleCommand.self, FirebaseCommand.self] as [any ParsableCommand.Type] {
+        for root in [AppleCommand.self, GoogleCommand.self, FirebaseCommand.self, AttestationCommand.self] as [any ParsableCommand.Type] {
             for resource in root.configuration.subcommands {
                 let resourceName = resource._commandName
                 #expect(!resourceName.contains("-") || multiWordResources.contains(resourceName), "\(resourceName) looks like a dashed action")

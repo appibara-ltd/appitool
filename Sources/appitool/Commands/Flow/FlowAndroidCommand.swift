@@ -38,6 +38,9 @@ struct FlowAndroidCommand: BaseCommand {
     @Flag(name: .long, help: FlowCommand.attestHelp)
     var attest: Bool = false
 
+    @Option(name: .long, help: FlowCommand.attestKeyHelp)
+    var attestKey: String?
+
     func validate() throws {
         if distribution == .appstore, format == .apk {
             throw ValidationError("Google Play requires an Android App Bundle for appstore distribution. Use --format aab (the default) or -d adhoc/development for APK builds.")
@@ -45,7 +48,10 @@ struct FlowAndroidCommand: BaseCommand {
     }
 
     func execute() async throws {
-        let attestation = try FlowCommand.resolveAttestation(attest)
+        guard attestKey == nil || attest else {
+            throw ValidationError("--attest-key needs --attest.")
+        }
+        let attestation = try FlowCommand.resolveAttestation(attest, key: attestKey ?? EnvLoader.value(for: "APPITOOL_ATTEST_KEY"))
         let notifications = notificationOptions.resolve()
         let resolvedNotes = releaseNotesOptions.resolve()
         // Project detection is left to the preset (flavor-aware), so only option → .env here.
@@ -88,7 +94,8 @@ struct FlowAndroidCommand: BaseCommand {
             changelog: resolvedNotes.releaseNotes,
             releaseNotesFrom: resolvedNotes.notesFrom,
             releaseNotesLocale: resolvedNotes.notesLocale,
-            attestation: attestation,
+            attestation: attestation?.environment,
+            attestationKey: attestation?.key,
             silent: silent
         )
 

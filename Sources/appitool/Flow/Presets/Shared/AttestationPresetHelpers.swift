@@ -10,24 +10,37 @@ enum AttestationPresetHelpers {
     // MARK: - Postbuild: Attestation
 
     /// Signs the provenance of `artifact` and writes `<artifact>.sigstore.json` next to it, recording
-    /// the path in `context.metadata["attestation_path"]`. Does nothing unless `--attest` was given;
-    /// in dry-run mode only logs what would be attested.
+    /// the path in `context.metadata["attestation_path"]`. Signs keyless as the GitHub Actions job, or
+    /// with `context.attestationKey` (`--attest-key`). Does nothing unless `--attest` was given; in
+    /// dry-run mode only logs what would be attested.
     static func attest(
         context: inout FlowContext,
         artifact: URL,
         urlSession: URLSession = HTTPDefaults.urlSession,
-        signer: @escaping AttestArtifactTask.Signer = AttestArtifactTask.publicGoodSigner
+        signer: @escaping AttestArtifactTask.Signer = AttestArtifactTask.publicGoodSigner,
+        keySigner: @escaping AttestArtifactTask.KeySigner = AttestArtifactTask.publicGoodTimestampedKeySigner
     ) async throws {
         guard let environment = context.attestation else {
             return
         }
         let bundleURL = artifact.appendingPathExtension("sigstore.json")
+        let mode = context.attestationKey == nil ? "keyless, as \(environment.builderId)" : "with the --attest-key private key"
         if context.isDryRun {
-            Log("🟡 Dry-run enabled: would sign build provenance for \(artifact.lastPathComponent) as \(environment.builderId).".yellow)
+            Log("🟡 Dry-run enabled: would sign build provenance for \(artifact.lastPathComponent) (\(mode)).".yellow)
             return
         }
 
-        Log("🔏 Signing build provenance for \(artifact.lastPathComponent) with Sigstore (public-good)...".dim)
+        let signing: AttestArtifactTask.Signing
+        if let key = context.attestationKey {
+            signing = .privateKey(key, signer: keySigner)
+        } else {
+            guard let tokenRequestURL = environment.tokenRequestURL, let tokenRequestToken = environment.tokenRequestToken else {
+                throw FlowArtifactError(message: "Cannot attest the build: the GitHub Actions OIDC token request is unavailable (`permissions: id-token: write`).")
+            }
+            signing = .keyless(tokenRequestURL: tokenRequestURL, tokenRequestToken: tokenRequestToken, signer: signer)
+        }
+
+        Log("🔏 Signing build provenance for \(artifact.lastPathComponent) with Sigstore (\(mode))...".dim)
         let provenance = try makeProvenance(
             context: context,
             artifact: artifact,
@@ -36,17 +49,10 @@ enum AttestationPresetHelpers {
             executableSHA256: executableSHA256()
         )
         try await AttestArtifactTask().run(
-            .init(
-                provenance: provenance,
-                bundleURL: bundleURL,
-                tokenRequestURL: environment.tokenRequestURL,
-                tokenRequestToken: environment.tokenRequestToken,
-                urlSession: urlSession,
-                signer: signer
-            )
+            .init(provenance: provenance, bundleURL: bundleURL, signing: signing, urlSession: urlSession)
         )
         context.metadata["attestation_path"] = bundleURL.path
-        Log("   ✓ Wrote \(bundleURL.lastPathComponent) (signed by \(environment.builderId))".green)
+        Log("   ✓ Wrote \(bundleURL.lastPathComponent) (signed \(mode))".green)
     }
 
     /// The provenance statement for `artifact` (the first subject) and, on iOS, the exported

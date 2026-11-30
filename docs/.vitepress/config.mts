@@ -99,6 +99,7 @@ export default defineConfigWithTheme<AppitoolThemeConfig>({
           { text: 'slack', link: '/commands/slack' },
           { text: 'self-update', link: '/commands/self-update' },
           { text: 'verify', link: '/commands/verify' },
+          { text: 'attestation', link: '/commands/attestation' },
           { text: 'status', link: '/commands/status' },
         ],
       },

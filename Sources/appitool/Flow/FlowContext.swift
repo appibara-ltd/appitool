@@ -141,6 +141,8 @@ struct FlowContext: Sendable {
 
     // Attestation (`--attest`): the GitHub Actions run that signs the build provenance, or nil
     var attestation: GitHubActionsAttestationEnvironment?
+    // `--attest-key`: sign with this private key instead of the GitHub Actions identity
+    var attestationKey: AttestationSigningKey?
 
     // Build configuration
     var silent: Bool = false
@@ -181,6 +183,7 @@ struct FlowContext: Sendable {
         releaseNotesFrom: String? = nil,
         releaseNotesLocale: String = "en-US",
         attestation: GitHubActionsAttestationEnvironment? = nil,
+        attestationKey: AttestationSigningKey? = nil,
         silent: Bool = false,
         waitForProcessing: Bool = true,
         fileRestorer: TemporaryFileRestorer = TemporaryFileRestorer(),
@@ -219,6 +222,7 @@ struct FlowContext: Sendable {
         self.releaseNotesFrom = releaseNotesFrom
         self.releaseNotesLocale = releaseNotesLocale
         self.attestation = attestation
+        self.attestationKey = attestationKey
         self.silent = silent
         self.waitForProcessing = waitForProcessing
         self.fileRestorer = fileRestorer

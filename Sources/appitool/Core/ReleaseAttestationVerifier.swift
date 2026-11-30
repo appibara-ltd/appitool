@@ -79,6 +79,10 @@ struct ReleaseAttestationVerifier: Sendable {
     let predicateType: String
     /// What the SLSA provenance must say (build type, external parameters), or `nil` to skip.
     let provenance: ProvenanceExpectations?
+    /// With a key (DER SubjectPublicKeyInfo), bundles must be signed by it (`verify --key`) and carry
+    /// a signed timestamp from a public-good timestamp authority, instead of a GitHub Actions
+    /// certificate; `repo` and `signerWorkflow` are then not checked.
+    let publicKeySPKI: Data?
     /// Absolute path to `gh`, or `nil` when it is not installed.
     let ghPath: String?
     let token: String?
@@ -90,6 +94,7 @@ struct ReleaseAttestationVerifier: Sendable {
         signerWorkflow: String? = nil,
         predicateType: String = Self.slsaProvenanceV1,
         provenance: ProvenanceExpectations? = nil,
+        publicKeySPKI: Data? = nil,
         ghPath: String?,
         token: String? = nil,
         urlSession: URLSession = HTTPDefaults.urlSession,
@@ -99,6 +104,7 @@ struct ReleaseAttestationVerifier: Sendable {
         self.signerWorkflow = signerWorkflow ?? Self.defaultSignerWorkflow(repo: repo)
         self.predicateType = predicateType
         self.provenance = provenance
+        self.publicKeySPKI = publicKeySPKI
         self.ghPath = ghPath
         self.token = token
         self.urlSession = urlSession
@@ -199,6 +205,10 @@ struct ReleaseAttestationVerifier: Sendable {
         guard let digestBytes = Hex.decode(digest), digestBytes.count == 32 else {
             throw VerificationError.sigstoreRejected(reasons: ["invalid sha256 digest"])
         }
+        if let publicKeySPKI {
+            try await verifyWithKey(publicKeySPKI, bundles: bundles, digest: Data(digestBytes))
+            return
+        }
         let policy = PolicyBuilder(
             .withArtifactDigest(algorithm: "sha256", digest: Data(digestBytes)),
             .withCertificateIdentity(try certificateIdentity())
@@ -228,22 +238,62 @@ struct ReleaseAttestationVerifier: Sendable {
             for bundle in parsed {
                 do {
                     let result = try await verifier.verify(bundle, policy: policy)
-                    guard result.statement?.predicateType == predicateType else {
-                        reasons.append("\(instance.rawValue): predicate type \(result.statement?.predicateType ?? "none") is not \(predicateType)")
-                        continue
-                    }
-                    guard let provenance else {
-                        return
-                    }
-                    // Checked only on a statement whose signature verified.
-                    let predicateJSON = try? result.statement?.predicate?.jsonUTF8Data()
-                    guard let reason = provenance.mismatch(predicateJSON: predicateJSON) else {
+                    guard let reason = statementMismatch(result) else {
                         return
                     }
                     reasons.append("\(instance.rawValue): \(reason)")
                 } catch {
                     reasons.append("\(instance.rawValue): \(error)")
                 }
+            }
+        }
+        throw VerificationError.sigstoreRejected(reasons: reasons)
+    }
+
+    /// Why a verified bundle's statement does not meet the predicate type and provenance
+    /// expectations, or `nil` when it does. Called only on a statement whose signature verified.
+    func statementMismatch(_ result: VerificationResult) -> String? {
+        guard result.statement?.predicateType == predicateType else {
+            return "predicate type \(result.statement?.predicateType ?? "none") is not \(predicateType)"
+        }
+        guard let provenance else {
+            return nil
+        }
+        return provenance.mismatch(predicateJSON: try? result.statement?.predicate?.jsonUTF8Data())
+    }
+
+    /// `verify --key`: at least one bundle must be signed by the key (no certificate), with a signed
+    /// timestamp that verifies against the public-good trusted root, over the artifact's digest.
+    func verifyWithKey(_ spki: Data, bundles: [Data], digest: Data) async throws {
+        let parsed = bundles.compactMap { try? SigstoreBundle.Bundle(json: $0) }
+        var reasons: [String] = []
+        if parsed.count < bundles.count {
+            reasons.append("\(bundles.count - parsed.count) bundle(s) could not be parsed")
+        }
+        let root: TrustedRoot
+        do {
+            root = try await loadTrustedRoot(.publicGood)
+        } catch {
+            throw VerificationError.sigstoreRejected(reasons: reasons + ["public-good trusted root unavailable: \(error)"])
+        }
+        let keyVerifier = try SignatureVerifier(spki: spki)
+        let keyMaterial = TrustedPublicKeyMaterial { _ in
+            ExpiringKey(verifier: keyVerifier, validityPeriodStart: nil, validityPeriodEnd: nil)
+        }
+        let verifier = try SigstoreVerify.Verifier(
+            trustedMaterial: TrustedMaterialCollection([keyMaterial, root]),
+            options: [.withSignedTimestamps(threshold: 1)]
+        )
+        let policy = PolicyBuilder(.withArtifactDigest(algorithm: "sha256", digest: digest), .withKey())
+        for bundle in parsed {
+            do {
+                let result = try await verifier.verify(bundle, policy: policy)
+                guard let reason = statementMismatch(result) else {
+                    return
+                }
+                reasons.append("key: \(reason)")
+            } catch {
+                reasons.append("key: \(error)")
             }
         }
         throw VerificationError.sigstoreRejected(reasons: reasons)

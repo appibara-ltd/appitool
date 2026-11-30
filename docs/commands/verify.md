@@ -41,6 +41,11 @@ appitool verify -f <file> [options]
 | `-b, --bundle-id <id>` | — | Bundle ID the provenance must name; implies the appitool iOS build type. |
 | `--package-name <name>` | — | Package name the provenance must name; implies the appitool Android build type. |
 | `-d, --distribution <method>` | — | Distribution the provenance must name: `adhoc`, `development`, or `appstore`. Needs an appitool build type. |
+| `--key <key>` | — | ECDSA P-256 public key (file path, Base64, or inline PEM as `--key=<pem>`) the attestation must be signed with, as made by `flow --attest --attest-key`. Needs `--bundle`; `--repo` and `--signer-workflow` are not checked. See [Key-signed attestations](#key-signed-attestations). |
+
+## Key-signed attestations
+
+`appitool flow --attest --attest-key` signs with a private key instead of a GitHub Actions certificate. Verify those with `--key` and the matching public key: the bundle must be signed by that key, carry an RFC 3161 timestamp that verifies against Sigstore's public trusted root, and be an attestation for the file's sha256 with the `--predicate-type` predicate. These attestations are not stored on GitHub, so `--bundle` is required, and there is no workflow certificate, so `--repo` and `--signer-workflow` do not apply. The provenance options below work the same way.
 
 ## Checking what was built
 
@@ -67,6 +72,9 @@ appitool verify -f tool.zip --repo octo-org/octo-tool --signer-workflow octo-org
 # Verify that an IPA was built by appitool for com.acme.myapp, for the App Store, by acme/myapp's CI
 appitool verify -f MyApp.ipa --bundle MyApp.ipa.sigstore.json --repo acme/myapp \
   --signer-workflow acme/myapp/.github/workflows/release.yml -b com.acme.myapp -d appstore
+
+# Verify a key-signed attestation (flow --attest --attest-key)
+appitool verify -f MyApp.ipa --bundle MyApp.ipa.sigstore.json --key attest-key.pub.pem -b com.acme.myapp -d adhoc
 
 # Check any other build type
 appitool verify -f tool.zip --repo octo-org/octo-tool --build-type https://actions.github.io/buildtypes/workflow/v1

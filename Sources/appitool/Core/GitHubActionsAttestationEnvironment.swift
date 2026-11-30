@@ -1,7 +1,7 @@
 import Foundation
 
-/// The GitHub Actions values `appitool flow --attest` needs: the OIDC token request (for the
-/// Sigstore signing certificate) and the run's identity (for the provenance statement).
+/// The GitHub Actions values `appitool flow --attest` needs: the run's identity (for the provenance
+/// statement) and, for keyless signing, the OIDC token request (for the Sigstore certificate).
 ///
 /// Resolved once by the flow commands from the environment GitHub Actions sets; the flow only
 /// receives this value.
@@ -25,10 +25,10 @@ struct GitHubActionsAttestationEnvironment: Sendable, Equatable {
         }
     }
 
-    /// Where to request the job's OIDC token.
-    let tokenRequestURL: String
-    /// Bearer token for the OIDC token request.
-    let tokenRequestToken: String
+    /// Where to request the job's OIDC token; nil when signing with a private key.
+    let tokenRequestURL: String?
+    /// Bearer token for the OIDC token request; nil when signing with a private key.
+    let tokenRequestToken: String?
     /// e.g. `https://github.com`.
     let serverURL: String
     /// `owner/name`.
@@ -42,15 +42,21 @@ struct GitHubActionsAttestationEnvironment: Sendable, Equatable {
     let runId: String
     let runAttempt: String
 
-    static func resolve(environment: [String: String]) throws(MissingVariablesError) -> GitHubActionsAttestationEnvironment {
+    /// Resolves the run. `requireIDToken` is false when signing with a private key, which needs no
+    /// OIDC token.
+    static func resolve(
+        environment: [String: String], requireIDToken: Bool = true
+    ) throws(MissingVariablesError) -> GitHubActionsAttestationEnvironment {
         func value(_ name: String) -> String? {
             guard let raw = environment[name]?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
                 return nil
             }
             return raw
         }
-        guard let tokenRequestURL = value("ACTIONS_ID_TOKEN_REQUEST_URL"),
-              let tokenRequestToken = value("ACTIONS_ID_TOKEN_REQUEST_TOKEN"),
+        let tokenRequestURL = value("ACTIONS_ID_TOKEN_REQUEST_URL")
+        let tokenRequestToken = value("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+        let required = requireIDToken ? variables : variables.filter { !$0.hasPrefix("ACTIONS_ID_TOKEN_REQUEST_") }
+        guard !requireIDToken || (tokenRequestURL != nil && tokenRequestToken != nil),
               let serverURL = value("GITHUB_SERVER_URL"),
               let repository = value("GITHUB_REPOSITORY"),
               let ref = value("GITHUB_REF"),
@@ -58,7 +64,7 @@ struct GitHubActionsAttestationEnvironment: Sendable, Equatable {
               let workflowRef = value("GITHUB_WORKFLOW_REF"),
               let runId = value("GITHUB_RUN_ID"),
               let runAttempt = value("GITHUB_RUN_ATTEMPT") else {
-            throw MissingVariablesError(missing: variables.filter { value($0) == nil })
+            throw MissingVariablesError(missing: required.filter { value($0) == nil })
         }
         return GitHubActionsAttestationEnvironment(
             tokenRequestURL: tokenRequestURL, tokenRequestToken: tokenRequestToken, serverURL: serverURL,

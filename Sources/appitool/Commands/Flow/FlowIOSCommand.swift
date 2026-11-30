@@ -42,8 +42,14 @@ struct FlowIOSCommand: BaseCommand {
     @Flag(name: .long, help: FlowCommand.attestHelp)
     var attest: Bool = false
 
+    @Option(name: .long, help: FlowCommand.attestKeyHelp)
+    var attestKey: String?
+
     func execute() async throws {
-        let attestation = try FlowCommand.resolveAttestation(attest)
+        guard attestKey == nil || attest else {
+            throw ValidationError("--attest-key needs --attest.")
+        }
+        let attestation = try FlowCommand.resolveAttestation(attest, key: attestKey ?? EnvLoader.value(for: "APPITOOL_ATTEST_KEY"))
         let notifications = notificationOptions.resolve()
         let resolvedNotes = releaseNotesOptions.resolve()
         // Project detection is left to the preset (scheme-aware), so only option → .env here.
@@ -94,7 +100,8 @@ struct FlowIOSCommand: BaseCommand {
             changelog: resolvedNotes.releaseNotes,
             releaseNotesFrom: resolvedNotes.notesFrom,
             releaseNotesLocale: resolvedNotes.notesLocale,
-            attestation: attestation,
+            attestation: attestation?.environment,
+            attestationKey: attestation?.key,
             silent: silent,
             waitForProcessing: waitProcessing,
         )

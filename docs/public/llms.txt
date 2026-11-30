@@ -2,7 +2,7 @@
 
 > A unified CLI utility and release orchestration engine for Apple App Store Connect, Developer Portal, Google Play Console, Firebase App Distribution/Auth, and Fastlane-compatible Match code signing.
 
-- Current Version: 0.11.7
+- Current Version: 0.11.14
 - Source & Repository: https://github.com/appibara-ltd/appitool
 - Documentation: https://appitool.appibara.com/
 - Full Consolidated Context: [llms-full.txt](https://appitool.appibara.com/llms-full.txt)
@@ -31,7 +31,16 @@
 - [`appitool slack`](https://appitool.appibara.com/commands/slack): Sends a message to Slack using either an incoming webhook or a bot token. The bold title and message go in the top-level text; a colored attachment (green for success / red for failure) carries the status bar and footer.
 - [`appitool self-update`](https://appitool.appibara.com/commands/self-update): Checks GitHub Releases (appibara-ltd/appitool) for a newer semantic version and upgrades the currently running appitool binary in place after verifying its SHA256 checksum against checksums.txt and its GitHub build provenance attestation (with sigstore-swift, cross-checked with the GitHub CLI gh when it is installed).
 - [`appitool verify`](https://appitool.appibara.com/commands/verify): Verifies any file's GitHub artifact attestation with sigstore-swift. --repo, --signer-workflow, and --predicate-type set which repository, signing workflow, and predicate type the attestation must come from. Their defaults match appitool's own release attestations, so with no options the command checks an appitool release archive (e.g. appitool-darwin-arm64.tar.gz) the same way self-update does before installing.
+- [`appitool attestation`](https://appitool.appibara.com/commands/attestation): Manages keys for build provenance attestations: the private key that flow --attest --attest-key signs with, and the public key that verify --key checks against.
 - [`appitool status`](https://appitool.appibara.com/commands/status): Displays the CLI tool name, purpose, and compiled version.
+
+## Attestation Build Type: iOS
+
+- [appitool iOS build type, v1](https://appitool.appibara.com/buildtypes/ios/v1): **Build type URI:** https://appitool.appibara.com/buildtypes/ios/v1
+
+## Attestation Build Type: Android
+
+- [appitool Android build type, v1](https://appitool.appibara.com/buildtypes/android/v1): **Build type URI:** https://appitool.appibara.com/buildtypes/android/v1
 
 ## AI Context Files
 

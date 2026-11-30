@@ -4,6 +4,7 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
+import Sigstore
 import Testing
 @testable import appitool
 
@@ -74,17 +75,42 @@ struct GitHubActionsAttestationEnvironmentTests {
 
     @Test("--attest is opt-in; without GitHub Actions it fails before the flow starts")
     func resolveAttestation() throws {
-        #expect(try FlowCommand.resolveAttestation(false, environment: [:]) == nil)
-        #expect(try FlowCommand.resolveAttestation(true, environment: actionsEnvironment)?.repository == "acme/myapp")
-        #expect(throws: CommandError.self) { try FlowCommand.resolveAttestation(true, environment: [:]) }
+        #expect(try FlowCommand.resolveAttestation(false, key: nil, environment: [:]) == nil)
+        let keyless = try #require(try FlowCommand.resolveAttestation(true, key: nil, environment: actionsEnvironment))
+        #expect(keyless.environment.repository == "acme/myapp")
+        #expect(keyless.key == nil)
+        #expect(throws: CommandError.self) { try FlowCommand.resolveAttestation(true, key: nil, environment: [:]) }
     }
 
-    @Test("flow ios and flow android parse --attest, off by default")
+    @Test("--attest-key signs without the OIDC token but still needs the GitHub Actions run")
+    func resolveAttestationWithKey() throws {
+        let pem = P256.Signing.PrivateKey().pemRepresentation
+        var withoutToken = actionsEnvironment
+        withoutToken["ACTIONS_ID_TOKEN_REQUEST_URL"] = nil
+        withoutToken["ACTIONS_ID_TOKEN_REQUEST_TOKEN"] = nil
+        let resolved = try #require(try FlowCommand.resolveAttestation(true, key: pem, environment: withoutToken))
+        #expect(resolved.key != nil)
+        #expect(resolved.environment.tokenRequestURL == nil)
+
+        var withoutRun = withoutToken
+        withoutRun["GITHUB_SHA"] = nil
+        #expect(throws: CommandError.self) { try FlowCommand.resolveAttestation(true, key: pem, environment: withoutRun) }
+        #expect(throws: CommandError.self) { try FlowCommand.resolveAttestation(true, key: "not a key", environment: withoutToken) }
+        // A key without --attest is ignored here; the commands reject an explicit --attest-key without --attest.
+        #expect(try FlowCommand.resolveAttestation(false, key: pem, environment: withoutToken) == nil)
+    }
+
+    @Test("flow ios and flow android parse --attest and --attest-key, off by default")
     func parsesAttest() throws {
         #expect(try FlowIOSCommand.parse([]).attest == false)
         #expect(try FlowIOSCommand.parse(["--attest"]).attest == true)
         #expect(try FlowAndroidCommand.parse([]).attest == false)
         #expect(try FlowAndroidCommand.parse(["--attest"]).attest == true)
+        #expect(try FlowIOSCommand.parse(["--attest", "--attest-key", "key.pem"]).attestKey == "key.pem")
+        // An inline PEM starts with "-----BEGIN", which ArgumentParser reads as an option unless attached with "=".
+        let pem = P256.Signing.PrivateKey().pemRepresentation
+        #expect(try FlowIOSCommand.parse(["--attest", "--attest-key=\(pem)"]).attestKey == pem)
+        #expect(try FlowAndroidCommand.parse(["--attest", "--attest-key", "key.pem"]).attestKey == "key.pem")
     }
 }
 
@@ -312,6 +338,262 @@ struct AttestArtifactTaskTests {
         #expect(recorded.all.isEmpty)
         #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("MyApp.ipa.sigstore.json").path))
         #expect(plain.metadata["attestation_path"] == nil && dryRun.metadata["attestation_path"] == nil)
+    }
+}
+
+@Suite("Attestation signing key", .serialized)
+struct AttestationSigningKeyTests {
+    @Test("Loads a P-256 key from PEM, Base64 PEM, Base64 DER, and a file")
+    func loads() throws {
+        let key = P256.Signing.PrivateKey()
+        let spki = key.publicKey.derRepresentation
+        let dir = try TestFiles.makeTempDir("appitool-attest-key")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("attest.pem")
+        try key.pemRepresentation.write(to: file, atomically: true, encoding: .utf8)
+
+        for material in [
+            key.pemRepresentation,
+            Data(key.pemRepresentation.utf8).base64EncodedString(),
+            key.derRepresentation.base64EncodedString(),
+            file.path,
+        ] {
+            let loaded = try AttestationSigningKey(material: material)
+            #expect(loaded.privateKey.publicKey.derRepresentation == spki)
+        }
+    }
+
+    @Test("Describes the key as sigstore-go's keypairs do and signs the SHA-256 digest")
+    func signs() async throws {
+        let key = try AttestationSigningKey(privateKey: P256.Signing.PrivateKey())
+        let spki = key.privateKey.publicKey.derRepresentation
+        #expect(key.signingAlgorithm == .pkixEcdsaP256Sha256)
+        #expect(key.hashAlgorithm == .sha2256)
+        #expect(key.keyAlgorithm == "ECDSA")
+        #expect(key.hint == Data(Data(SHA256.hash(data: spki)).base64EncodedString().utf8))
+        #expect(try key.publicKeyPem().hasPrefix("-----BEGIN PUBLIC KEY-----"))
+
+        let message = Data("statement".utf8)
+        let (signature, digest) = try await key.signData(message)
+        #expect(digest == Data(SHA256.hash(data: message)))
+        let parsed = try P256.Signing.ECDSASignature(derRepresentation: signature)
+        #expect(key.privateKey.publicKey.isValidSignature(parsed, for: SHA256.hash(data: message)))
+        #expect(!key.privateKey.publicKey.isValidSignature(parsed, for: SHA256.hash(data: Data("other".utf8))))
+    }
+
+    @Test("Rejects other curves, encrypted keys, and unreadable material without echoing it")
+    func rejects() {
+        #expect(throws: AttestationSigningKey.KeyError.notP256(what: "attestation private key")) {
+            try AttestationSigningKey(material: P384.Signing.PrivateKey().pemRepresentation)
+        }
+        #expect(throws: AttestationSigningKey.KeyError.encrypted) {
+            try AttestationSigningKey(material: "-----BEGIN ENCRYPTED PRIVATE KEY-----\nAAAA\n-----END ENCRYPTED PRIVATE KEY-----")
+        }
+        for material in ["", "   ", "not-base64-%%%", "/nonexistent/dir/"] {
+            #expect(throws: AttestationSigningKey.KeyError.self, "\(material)") { try AttestationSigningKey(material: material) }
+        }
+        do {
+            _ = try AttestationSigningKey(material: "c2VjcmV0LXZhbHVl")  // Base64 of a non-key secret
+            Issue.record("expected KeyError")
+        } catch {
+            #expect(!error.localizedDescription.contains("c2VjcmV0LXZhbHVl"))
+            #expect(!error.localizedDescription.contains("secret-value"))
+        }
+    }
+
+    @Test("Reads verify --key public keys from PEM or Base64")
+    func publicKeys() throws {
+        let key = P256.Signing.PrivateKey()
+        let spki = key.publicKey.derRepresentation
+        #expect(try AttestationSigningKey.publicKeySPKI(material: key.publicKey.pemRepresentation) == spki)
+        #expect(try AttestationSigningKey.publicKeySPKI(material: spki.base64EncodedString()) == spki)
+        #expect(throws: AttestationSigningKey.KeyError.self) {
+            try AttestationSigningKey.publicKeySPKI(material: P384.Signing.PrivateKey().publicKey.pemRepresentation)
+        }
+    }
+}
+
+@Suite("Attest with a private key", .serialized)
+struct AttestWithKeyTests {
+    private var keyRunEnvironment: GitHubActionsAttestationEnvironment {
+        var environment = actionsEnvironment
+        environment["ACTIONS_ID_TOKEN_REQUEST_URL"] = nil
+        environment["ACTIONS_ID_TOKEN_REQUEST_TOKEN"] = nil
+        return try! GitHubActionsAttestationEnvironment.resolve(environment: environment, requireIDToken: false)
+    }
+
+    @Test("--attest-key signs with the key and never requests an OIDC token")
+    func signsWithKey() async throws {
+        let dir = try TestFiles.makeTempDir("appitool-attest-keyflow")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let ipa = dir.appendingPathComponent("MyApp.ipa")
+        try Data("ipa bytes".utf8).write(to: ipa)
+        let key = try AttestationSigningKey(privateKey: P256.Signing.PrivateKey())
+        var context = FlowContext(
+            platform: .ios, distribution: .adhoc, bundleId: "com.acme.myapp", scheme: "MyApp",
+            attestation: keyRunEnvironment, attestationKey: key)
+        context.version = "1.2.0"
+        context.buildNumber = "7"
+        context.metadata["export_method"] = "release-testing"
+
+        let recorded = SignedStatements()
+        let router = StubRouter()
+        try await HTTPStub.withSession(router) { session in
+            try await AttestationPresetHelpers.attest(
+                context: &context, artifact: ipa, urlSession: session,
+                signer: { statement, token in
+                    recorded.append(statement, "keyless:\(token)")
+                    return Data()
+                },
+                keySigner: { statement, signingKey in
+                    recorded.append(statement, "key:\(signingKey.hint.count)")
+                    return Data("{}".utf8)
+                })
+        }
+
+        #expect(router.log.requests.isEmpty)
+        let (statement, how) = try #require(recorded.all.first)
+        #expect(recorded.all.count == 1)
+        #expect(how.hasPrefix("key:"))
+        #expect(context.metadata["attestation_path"] == dir.appendingPathComponent("MyApp.ipa.sigstore.json").path)
+        let expected = try #require(try ProvenanceExpectations.resolve(
+            buildType: nil, bundleId: "com.acme.myapp", packageName: nil, distribution: "adhoc"))
+        #expect(expected.mismatch(predicateJSON: try predicateJSON(statement)) == nil)
+    }
+
+    @Test("Keyless signing without the OIDC token request fails")
+    func keylessNeedsToken() async throws {
+        let dir = try TestFiles.makeTempDir("appitool-attest-notoken")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let ipa = dir.appendingPathComponent("MyApp.ipa")
+        try Data("ipa bytes".utf8).write(to: ipa)
+        var context = FlowContext(
+            platform: .ios, distribution: .adhoc, bundleId: "com.acme.myapp", scheme: "MyApp", attestation: keyRunEnvironment)
+        context.version = "1.2.0"
+        context.buildNumber = "7"
+        context.metadata["export_method"] = "release-testing"
+        await #expect(throws: FlowArtifactError.self) {
+            try await AttestationPresetHelpers.attest(context: &context, artifact: ipa, signer: { _, _ in Data() })
+        }
+    }
+}
+
+@Suite("Verify with a key", .serialized)
+struct VerifyWithKeyTests {
+    private static let loader: ReleaseAttestationVerifier.TrustedRootLoader = { _ in
+        guard let url = Foundation.Bundle.module.url(forResource: "trusted_root", withExtension: "json", subdirectory: "Fixtures") else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return try TrustedRoot(json: try Data(contentsOf: url))
+    }
+
+    /// A key-signed provenance bundle without a timestamp (`bundle()` with no timestamp authority).
+    private func signedBundle(_ key: AttestationSigningKey, artifact: Data) async throws -> Data {
+        let statement = try JSONSerialization.data(withJSONObject: [
+            "_type": "https://in-toto.io/Statement/v1",
+            "subject": [["name": "MyApp.ipa", "digest": ["sha256": hex(artifact)]]],
+            "predicateType": "https://slsa.dev/provenance/v1",
+            "predicate": ["buildDefinition": ["buildType": ProvenanceExpectations.appitoolIOSBuildType]],
+        ])
+        let signed = try await SigstoreSign.bundle(
+            DSSEData(data: statement, payloadType: BuildProvenance.payloadType), keypair: key)
+        return try SigstoreBundle.Bundle(signed).marshalJSON()
+    }
+
+    private func verify(_ bundle: Data, artifact: Data, keySPKI: Data) async throws {
+        let verifier = ReleaseAttestationVerifier(publicKeySPKI: keySPKI, ghPath: nil, loadTrustedRoot: Self.loader)
+        _ = try await verifier.verify(
+            artifact: URL(fileURLWithPath: "/nonexistent/MyApp.ipa"), sha256: hex(artifact),
+            workDirectory: FileManager.default.temporaryDirectory, bundles: [bundle])
+    }
+
+    @Test("A key-signed bundle without a signed timestamp, or signed by another key, is rejected")
+    func rejects() async throws {
+        let artifact = Data("ipa bytes".utf8)
+        let key = try AttestationSigningKey(privateKey: P256.Signing.PrivateKey())
+        let bundle = try await signedBundle(key, artifact: artifact)
+        let ownSPKI = key.privateKey.publicKey.derRepresentation
+        let otherSPKI = P256.Signing.PrivateKey().publicKey.derRepresentation
+
+        // Untimestamped: --key requires a signed timestamp.
+        await #expect(throws: ReleaseAttestationVerifier.VerificationError.self) {
+            try await verify(bundle, artifact: artifact, keySPKI: ownSPKI)
+        }
+        await #expect(throws: ReleaseAttestationVerifier.VerificationError.self) {
+            try await verify(bundle, artifact: artifact, keySPKI: otherSPKI)
+        }
+        await #expect(throws: ReleaseAttestationVerifier.VerificationError.self) {
+            try await verify(bundle, artifact: Data("other bytes".utf8), keySPKI: ownSPKI)
+        }
+    }
+
+    @Test("verify --key needs --bundle, excludes --signer-workflow, and rejects unreadable keys")
+    func options() async throws {
+        let pem = P256.Signing.PrivateKey().publicKey.pemRepresentation
+        #expect(throws: (any Error).self) { try CmdStub.parse(["verify", "-f", "a.ipa", "--key=\(pem)"], as: VerifyCommand.self) }
+        #expect(throws: (any Error).self) {
+            try CmdStub.parse(["verify", "-f", "a.ipa", "--key=\(pem)", "--bundle", "b.json",
+                               "--signer-workflow", "o/r/.github/workflows/release.yml"], as: VerifyCommand.self)
+        }
+        let cmd: VerifyCommand = try CmdStub.parse(["verify", "-f", "a.ipa", "--key=\(pem)", "--bundle", "b.json", "-b", "com.acme.myapp"])
+        #expect(cmd.key == pem)
+
+        let dir = try TestFiles.makeTempDir("appitool-verify-key")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("a.ipa")
+        try Data("ipa".utf8).write(to: file)
+        let bad: VerifyCommand = try CmdStub.parse(["verify", "-f", file.path, "--key", "not a key", "--bundle", file.path])
+        await #expect(throws: CommandError.self) { try await bad.execute() }
+    }
+}
+
+@Suite("attestation keys create", .serialized)
+struct AttestationCreateKeyCommandTests {
+    private func permissions(_ url: URL) throws -> Int {
+        try #require(try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? NSNumber).intValue
+    }
+
+    @Test("Writes a P-256 key pair that --attest-key and verify --key read, with a private 0600 key")
+    func createsKeyPair() async throws {
+        let dir = try TestFiles.makeTempDir("appitool-keys-create").appendingPathComponent("nested")
+        defer { try? FileManager.default.removeItem(at: dir.deletingLastPathComponent()) }
+        let cmd: AttestationCreateKeyCommand = try CmdStub.parse(["attestation", "keys", "create", "-o", dir.path, "-n", "release"])
+        try await cmd.execute()
+
+        let privateKey = dir.appendingPathComponent("release.pem")
+        let publicKey = dir.appendingPathComponent("release.pub.pem")
+        #expect(try permissions(privateKey) == 0o600)
+        #expect(try String(contentsOf: privateKey, encoding: .utf8).hasPrefix("-----BEGIN PRIVATE KEY-----"))
+        let loaded = try AttestationSigningKey(material: privateKey.path)
+        #expect(try AttestationSigningKey.publicKeySPKI(material: publicKey.path) == loaded.privateKey.publicKey.derRepresentation)
+    }
+
+    @Test("Refuses to overwrite key files without --force, and replaces them with it")
+    func overwrite() async throws {
+        let dir = try TestFiles.makeTempDir("appitool-keys-force")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let args = ["attestation", "keys", "create", "-o", dir.path]
+        try await (try CmdStub.parse(args, as: AttestationCreateKeyCommand.self)).execute()
+        let privateKey = dir.appendingPathComponent("attest-key.pem")
+        let first = try Data(contentsOf: privateKey)
+
+        await #expect(throws: CommandError.self) {
+            try await (try CmdStub.parse(args, as: AttestationCreateKeyCommand.self)).execute()
+        }
+        #expect(try Data(contentsOf: privateKey) == first)
+
+        try await (try CmdStub.parse(args + ["--force"], as: AttestationCreateKeyCommand.self)).execute()
+        #expect(try Data(contentsOf: privateKey) != first)
+        #expect(try permissions(privateKey) == 0o600)
+    }
+
+    @Test("Rejects file names with path separators")
+    func rejectsBadNames() {
+        for name in ["a/b", "", ".", ".."] {
+            #expect(throws: (any Error).self, "\(name)") {
+                try CmdStub.parse(["attestation", "keys", "create", "-n", name], as: AttestationCreateKeyCommand.self)
+            }
+        }
     }
 }
 
