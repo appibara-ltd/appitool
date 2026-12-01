@@ -55,17 +55,17 @@ extension GooglePlayAppDetails {
 }
 
 enum GoogleMetadataSupport {
-    /// Reads app details (contact email / phone / website, default language) in a short-lived read-only edit.
-    static func fetchDetails(service: GooglePlayService, packageName: String) async throws -> GooglePlayAppDetails {
+    /// Reads all listings and, when `includeDetails` is set, the app details (contact email / phone / website, default
+    /// language) in one short-lived read-only edit.
+    static func fetch(
+        service: GooglePlayService,
+        packageName: String,
+        includeDetails: Bool
+    ) async throws -> (listings: [GooglePlayListing], details: GooglePlayAppDetails?) {
         try await service.withEditSession(packageName: packageName, commit: false) { editId in
-            try await service.fetchAppDetails(packageName: packageName, editId: editId)
-        }
-    }
-
-    /// Reads all listings in a short-lived read-only edit.
-    static func fetchListings(service: GooglePlayService, packageName: String) async throws -> [GooglePlayListing] {
-        try await service.withEditSession(packageName: packageName, commit: false) { editId in
-            try await service.listListings(packageName: packageName, editId: editId)
+            let listings = try await service.listListings(packageName: packageName, editId: editId)
+            let details = includeDetails ? try await service.fetchAppDetails(packageName: packageName, editId: editId) : nil
+            return (listings, details)
         }
     }
 

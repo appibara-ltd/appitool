@@ -373,6 +373,22 @@ struct GoogleAssetsCommandsCoverageTests {
             router.log.requests.contains { $0.method == "DELETE" && $0.path.hasSuffix("/edits/e1") }
         }
 
+        // list and download read listings and app details in one read-only edit; --locale skips the details.
+        let listAll = router()
+        try await CmdStub.google(listAll, ["google", "metadata", "list"] + pkg, as: GoogleMetadataListCommand.self)
+        #expect(editsCreated(listAll) == 1)
+        #expect(CmdStub.has(listAll, "GET", "/edits/e1/details"))
+        #expect(editDiscarded(listAll))
+        let listOne = router()
+        try await CmdStub.google(listOne, ["google", "metadata", "list", "--locale", "en-US"] + pkg, as: GoogleMetadataListCommand.self)
+        #expect(editsCreated(listOne) == 1)
+        #expect(!CmdStub.has(listOne, "GET", "/details"))
+        let downloadAll = router()
+        try await CmdStub.google(downloadAll, ["google", "metadata", "download", "-o", dir.path, "--dry-run"] + pkg, as: GoogleMetadataDownloadCommand.self)
+        #expect(editsCreated(downloadAll) == 1)
+        #expect(CmdStub.has(downloadAll, "GET", "/edits/e1/details"))
+        #expect(!CmdStub.has(downloadAll, "POST", ":commit"))
+
         let unchanged = router()
         try await CmdStub.google(unchanged, ["google", "metadata", "upload", "-f", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
         #expect(!CmdStub.has(unchanged, "POST", ":commit"))

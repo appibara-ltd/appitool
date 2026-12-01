@@ -28,10 +28,13 @@ struct GoogleMetadataDownloadCommand: BaseCommand {
             ?? GoogleMetadataSupport.defaultStoreRoot(packageName: packageName)
 
         Log("🔍 Fetching Google Play store listings for '\(packageName)'...".dim)
-        let listings = GoogleMetadataSupport.filter(
-            try await GoogleMetadataSupport.fetchListings(service: service, packageName: packageName),
-            locale: locale
+        // App-level details are downloaded only without --locale.
+        let fetched = try await GoogleMetadataSupport.fetch(
+            service: service,
+            packageName: packageName,
+            includeDetails: CLIValues.trimmedNonEmpty(locale) == nil
         )
+        let listings = GoogleMetadataSupport.filter(fetched.listings, locale: locale)
         if listings.isEmpty {
             Log("🟡 No store listings found\(locale.map { " for '\($0)'" } ?? "").".yellow)
             return
@@ -57,8 +60,7 @@ struct GoogleMetadataDownloadCommand: BaseCommand {
         }
 
         // App-level contact details (all languages mode only).
-        if CLIValues.trimmedNonEmpty(locale) == nil {
-            let details = try await GoogleMetadataSupport.fetchDetails(service: service, packageName: packageName)
+        if let details = fetched.details {
             let values = GoogleStoreField.allCases.map { (field: $0.field, value: details.metadataValues[$0.rawValue] ?? nil) }
             if dryRun {
                 let names = values.filter { !StoreMetadataFiles.normalize($0.value).isEmpty }.map { "\($0.field.key).txt" }

@@ -19,17 +19,19 @@ struct GoogleMetadataListCommand: BaseCommand {
         let packageName = try app.requirePackageName()
         let service = try app.requireService()
         Log("🔍 Fetching Google Play store listings for '\(packageName)'...".dim)
-        let listings = GoogleMetadataSupport.filter(
-            try await GoogleMetadataSupport.fetchListings(service: service, packageName: packageName),
-            locale: locale
+        // App-level details are shown only without --locale.
+        let fetched = try await GoogleMetadataSupport.fetch(
+            service: service,
+            packageName: packageName,
+            includeDetails: CLIValues.trimmedNonEmpty(locale) == nil
         )
+        let listings = GoogleMetadataSupport.filter(fetched.listings, locale: locale)
         if listings.isEmpty {
             Log("🟡 No store listings found\(locale.map { " for '\($0)'" } ?? "").".yellow)
             return
         }
 
-        if CLIValues.trimmedNonEmpty(locale) == nil {
-            let details = try await GoogleMetadataSupport.fetchDetails(service: service, packageName: packageName)
+        if let details = fetched.details {
             Log("\n  [app]".cyan.bold + " (app-level)".dim)
             for field in GoogleStoreField.allCases.map(\.field) {
                 MetadataListFormatter.log(field: field, value: details.metadataValues[field.key] ?? nil)
