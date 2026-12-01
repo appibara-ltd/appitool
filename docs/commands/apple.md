@@ -676,7 +676,7 @@ Writes each non-empty field to `<locale>/metadata/<field>.txt` and app-level fie
 
 ### `appitool apple metadata upload`
 
-Reads `<locale>/metadata/*.txt` and `metadata/*.txt`, compares each file with the store value (surrounding whitespace ignored, `\r\n` treated as `\n`), and sends only fields that differ. Missing and empty files are ignored, so a blank file never clears a store field. Everything is planned first: length limits, value checks (categories, content rights, `true`/`false`), and editability are checked before any change, and any error aborts the run. Local locales that are not localizations of the app/version are skipped with a warning (add the language in App Store Connect first).
+Reads `<locale>/metadata/*.txt` and `metadata/*.txt`, compares each file with the store value (surrounding whitespace ignored, `\r\n` treated as `\n`), and sends only fields that differ. Missing and empty files are ignored, so a blank file never clears a store field. Everything is planned first: length limits, value checks (categories, content rights, `true`/`false`; changed `privacy_policy_url`, `privacy_choices_url`, `marketing_url`, `support_url`, and `accessibility_url` must be `http(s)` URLs and a changed `review_contact_email` an email address, while unchanged values are not checked), and editability are checked before any change, and any error aborts the run. Local locales that are not localizations of the app/version are skipped with a warning (add the language in App Store Connect first).
 
 | Option / Flag / Argument | Default | Description |
 |:---|:---|:---|

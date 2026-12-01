@@ -36,12 +36,46 @@ struct StoreMetadataTests {
         #expect(errors[0].contains("[app] contact_email.txt"))
         #expect(errors[3].contains("[en-US] video.txt"))
 
-        #expect(!Upload.isEmailAddress("a b@c.d"))
-        #expect(!Upload.isEmailAddress("a@b"))
+        #expect(!StoreMetadataFiles.isEmailAddress("a b@c.d"))
+        #expect(!StoreMetadataFiles.isEmailAddress("a@b"))
         #expect(Upload.isLanguageTag("fil"))
         #expect(Upload.isLanguageTag("zh-Hant-TW"))
         #expect(!Upload.isLanguageTag("en_US"))
-        #expect(!Upload.isWebURL("https://"))
+        #expect(!StoreMetadataFiles.isWebURL("https://"))
+    }
+
+    @Test("Apple planner checks the format of changed URLs and the App Review email")
+    func applePlannerFormatChecks() throws {
+        func plan(_ local: [String: String], remote: [String: String?] = [:], store: [String: String] = [:]) throws -> AppleMetadataPlanner.Plan {
+            try AppleMetadataPlanner.plan(
+                inputs: [input(local, remote: remote)],
+                isVersionEditable: true, isAppInfoEditable: true, versionLabel: "1.0.9", appInfoState: "PREPARE_FOR_SUBMISSION",
+                storeLocal: store
+            )
+        }
+
+        // Valid changed values pass.
+        let ok = try plan(
+            ["privacy_policy_url": "https://example.com/privacy", "marketing_url": "http://example.com", "support_url": "https://example.com/help"],
+            store: ["accessibility_url": "https://example.com/a11y", "review_contact_email": "review@example.com"]
+        )
+        #expect(ok.changes.count == 5)
+
+        // Each invalid changed value aborts before any change.
+        for (local, store) in [
+            (["privacy_policy_url": "example.com/privacy"], [:]),
+            (["privacy_choices_url": "privacy"], [:]),
+            (["marketing_url": "ftp://example.com"], [:]),
+            (["support_url": "mailto:help@example.com"], [:]),
+            ([:], ["accessibility_url": "a11y"]),
+            ([:], ["review_contact_email": "review.example.com"]),
+        ] as [([String: String], [String: String])] {
+            #expect(throws: CommandError.self) { _ = try plan(local, store: store) }
+        }
+
+        // An unchanged value is not checked, even if it would fail.
+        let unchanged = try plan(["support_url": "example.com"], remote: ["support_url": "example.com"])
+        #expect(unchanged.changes.isEmpty)
     }
 
     private func tempDir() throws -> URL {

@@ -260,6 +260,32 @@ enum StoreMetadataFiles {
         }
     }
 
+    /// Format error for one changed value: keys in `urlKeys` must be `http(s)` URLs, keys in `emailKeys` email
+    /// addresses. Callers pass only changes, so values that already exist in the store never block an upload.
+    static func formatError(_ change: StoreMetadataChange, urlKeys: Set<String>, emailKeys: Set<String>) -> String? {
+        let label = "[\(change.locale)] \(change.field.key).txt"
+        if urlKeys.contains(change.field.key), !isWebURL(change.local) {
+            return "\(label): '\(change.local)' is not an http(s) URL."
+        }
+        if emailKeys.contains(change.field.key), !isEmailAddress(change.local) {
+            return "\(label): '\(change.local)' is not an email address."
+        }
+        return nil
+    }
+
+    /// One `@`, no whitespace, and a dot in the domain (e.g. `support@example.com`).
+    static func isEmailAddress(_ value: String) -> Bool {
+        value.wholeMatch(of: /[^@\s]+@[^@\s]+\.[^@\s]+/) != nil
+    }
+
+    /// An absolute `http` or `https` URL with a host.
+    static func isWebURL(_ value: String) -> Bool {
+        guard let url = URL(string: value), let scheme = url.scheme?.lowercased(), let host = url.host, !host.isEmpty else {
+            return false
+        }
+        return scheme == "http" || scheme == "https"
+    }
+
     /// One-line description of a change for logs.
     static func describe(_ change: StoreMetadataChange) -> String {
         if change.field.isSecret {

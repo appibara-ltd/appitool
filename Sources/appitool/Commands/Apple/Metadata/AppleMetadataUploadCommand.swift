@@ -224,12 +224,27 @@ enum AppleMetadataPlanner {
         if !versionChangeKeys.isEmpty && !isVersionEditable && versionChangeKeys != [AppleMetadataField.promotionalText.rawValue] {
             errors.append("Version \(versionLabel) is not editable; only promotional_text can change on a live version. Create a new version ('appitool apple versions create') or pass --app-version.")
         }
+        errors += (storeChanges + changes).compactMap {
+            StoreMetadataFiles.formatError($0, urlKeys: AppleMetadataPlanner.urlKeys, emailKeys: AppleMetadataPlanner.emailKeys)
+        }
 
         guard errors.isEmpty else {
             throw CommandError("Metadata upload aborted before making changes:\n" + errors.map { "  • \($0)" }.joined(separator: "\n"))
         }
         return Plan(changes: storeChanges + changes, warnings: warnings)
     }
+
+    /// Fields whose changed values must be `http(s)` URLs.
+    static let urlKeys: Set = [
+        AppleMetadataField.privacyPolicyUrl.rawValue,
+        AppleMetadataField.privacyChoicesUrl.rawValue,
+        AppleMetadataField.marketingUrl.rawValue,
+        AppleMetadataField.supportUrl.rawValue,
+        AppleStoreField.accessibilityUrl.rawValue,
+    ]
+
+    /// Fields whose changed values must be email addresses.
+    static let emailKeys: Set = [AppleStoreField.reviewContactEmail.rawValue]
 
     /// Groups app-level changes by the API object they update.
     static func splitStore(_ changes: [StoreMetadataChange]) -> (

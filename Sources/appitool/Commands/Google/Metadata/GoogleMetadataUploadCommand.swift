@@ -143,36 +143,17 @@ struct GoogleMetadataUploadCommand: BaseCommand {
     /// Format errors for changed values (`contact_email`, `contact_website`, `default_language`, `video`).
     /// Only changed values are checked, so values that already exist on Google Play never block an upload.
     static func valueErrors(_ changes: [StoreMetadataChange]) -> [String] {
-        changes.compactMap { change in
-            let value = change.local
-            let label = "[\(change.locale)] \(change.field.key).txt"
-            let isAppLevel = change.locale == StoreMetadataFiles.appLevelLabel
-            switch change.field.key {
-            case GoogleStoreField.contactEmail.rawValue where isAppLevel:
-                return isEmailAddress(value) ? nil : "\(label): '\(value)' is not an email address."
-            case GoogleStoreField.contactWebsite.rawValue where isAppLevel:
-                return isWebURL(value) ? nil : "\(label): '\(value)' is not an http(s) URL."
-            case GoogleStoreField.defaultLanguage.rawValue where isAppLevel:
-                return isLanguageTag(value) ? nil : "\(label): '\(value)' is not a BCP-47 language code (e.g. en-US, fr-FR)."
-            case GoogleMetadataField.video.rawValue where !isAppLevel:
-                return isWebURL(value) ? nil : "\(label): '\(value)' is not an http(s) URL."
-            default:
-                return nil
+        let urlKeys: Set = [GoogleStoreField.contactWebsite.rawValue, GoogleMetadataField.video.rawValue]
+        let emailKeys: Set = [GoogleStoreField.contactEmail.rawValue]
+        return changes.compactMap { change in
+            if let error = StoreMetadataFiles.formatError(change, urlKeys: urlKeys, emailKeys: emailKeys) {
+                return error
             }
+            if change.field.key == GoogleStoreField.defaultLanguage.rawValue, !isLanguageTag(change.local) {
+                return "[\(change.locale)] \(change.field.key).txt: '\(change.local)' is not a BCP-47 language code (e.g. en-US, fr-FR)."
+            }
+            return nil
         }
-    }
-
-    /// One `@`, no whitespace, and a dot in the domain (e.g. `support@example.com`).
-    static func isEmailAddress(_ value: String) -> Bool {
-        value.wholeMatch(of: /[^@\s]+@[^@\s]+\.[^@\s]+/) != nil
-    }
-
-    /// An absolute `http` or `https` URL with a host.
-    static func isWebURL(_ value: String) -> Bool {
-        guard let url = URL(string: value), let scheme = url.scheme?.lowercased(), let host = url.host, !host.isEmpty else {
-            return false
-        }
-        return scheme == "http" || scheme == "https"
     }
 
     /// A BCP-47 language tag: a 2–3 letter language plus optional subtags (e.g. `en-US`, `fil`, `es-419`, `zh-Hant-TW`).
