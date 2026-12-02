@@ -17,6 +17,8 @@ export default defineConfigWithTheme<AppitoolThemeConfig>({
   title: 'appitool',
   description: 'A unified CLI utility and release orchestration engine for Apple App Store Connect and Google Play operations.',
   base,
+  // Files in public/ (e.g. skills/appitool/SKILL.md) are served as-is, never built as pages.
+  srcExclude: ['public/**'],
   cleanUrls: true,
   lastUpdated: true,
   sitemap: {

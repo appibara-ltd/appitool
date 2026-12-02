@@ -1,7 +1,7 @@
 # appitool — Complete CLI Documentation
 
 > Unified CLI utility for Apple App Store Connect and Google Play operations.
-> Version: 0.11.17
+> Version: 0.11.19
 > Generated automatically from VitePress Markdown documentation.
 
 ---
@@ -589,6 +589,7 @@ Store commands follow `appitool <store> <resource> <action>`: a plural resource 
 | [`self-update`](https://appitool.appibara.com/commands/self-update) | — | Checks GitHub Releases and updates the `appitool` binary with SHA256 and build provenance verification (sigstore-swift, cross-checked with `gh` when installed). |
 | [`verify`](https://appitool.appibara.com/commands/verify) | — | Verifies any file's GitHub artifact attestation with sigstore-swift; `--repo` / `--signer-workflow` / `--predicate-type` default to appitool's release attestations, `--build-type` / `-b` / `--package-name` / `-d` check what the SLSA provenance says was built, and `--key` verifies key-signed attestations. |
 | [`attestation`](https://appitool.appibara.com/commands/attestation) | `keys create` | Creates an ECDSA P-256 key pair for `flow --attest --attest-key` (private key) and `verify --key` (public key), without OpenSSL. |
+| [`skills`](https://appitool.appibara.com/commands/skills) | `install` | Installs the appitool agent skill into `.agents/skills/` (Codex, Cursor, ...) and links it into `.claude/skills/` (Claude Code). |
 | [`status`](https://appitool.appibara.com/commands/status) | — | Displays the tool name, purpose, and active version. |
 
 ---
@@ -1874,7 +1875,7 @@ Writes each non-empty field to `<locale>/metadata/<field>.txt` and app-level fie
 
 ### `appitool apple metadata upload`
 
-Reads `<locale>/metadata/*.txt` and `metadata/*.txt`, compares each file with the store value (surrounding whitespace ignored, `\r\n` treated as `\n`), and sends only fields that differ. Missing and empty files are ignored, so a blank file never clears a store field. Everything is planned first: length limits, value checks (categories, content rights, `true`/`false`), and editability are checked before any change, and any error aborts the run. Local locales that are not localizations of the app/version are skipped with a warning (add the language in App Store Connect first).
+Reads `<locale>/metadata/*.txt` and `metadata/*.txt`, compares each file with the store value (surrounding whitespace ignored, `\r\n` treated as `\n`), and sends only fields that differ. Missing and empty files are ignored, so a blank file never clears a store field. Everything is planned first: length limits, value checks (categories, content rights, `true`/`false`; changed `privacy_policy_url`, `privacy_choices_url`, `marketing_url`, `support_url`, and `accessibility_url` must be `http(s)` URLs and a changed `review_contact_email` an email address, while unchanged values are not checked), and editability are checked before any change, and any error aborts the run. Local locales that are not localizations of the app/version are skipped with a warning (add the language in App Store Connect first).
 
 | Option / Flag / Argument | Default | Description |
 |:---|:---|:---|
@@ -3070,6 +3071,57 @@ appitool verify -f MyApp.ipa --bundle MyApp.ipa.sigstore.json --key ./keys/attes
 
 ---
 
+<!-- source: commands/skills.md -->
+
+# `appitool skills`
+
+Installs the appitool agent skill: a short `SKILL.md` (Agent Skills format) that tells coding agents how to use appitool. It points them to `appitool <command> -h` and to these docs (`llms.txt` and the command pages) instead of repeating them, so even small, fast models use the right commands, options, and safety steps.
+
+## Synopsis
+
+```bash
+appitool skills install [options]
+```
+
+---
+
+## `appitool skills install`
+
+Writes the skill once and makes it visible to every agent:
+
+| Path | Read by |
+|:---|:---|
+| `.agents/skills/appitool/SKILL.md` | Agents that use the shared `.agents/skills/` folder, such as Codex and Cursor |
+| `.claude/skills/appitool` → `../../.agents/skills/appitool` | Claude Code, which reads only `.claude/skills/`. The link is relative, so it keeps working when the project is committed and cloned. |
+
+If something already exists at `.claude/skills/appitool` (a folder, a file, or a symlink pointing elsewhere), it is never replaced, even with `--force`; the command reports it and Claude Code keeps using it. A link that already points to the skill is kept as is.
+
+The skill text is built into the binary, so it always matches the installed appitool version. The same file is published at [`/skills/appitool/SKILL.md`](https://appitool.appibara.com/skills/appitool/SKILL.md) for copying by hand.
+
+### Options
+
+| Option | Default | Description |
+|:---|:---|:---|
+| `--project-dir <path>` | current directory | Project folder that gets `.agents/` and `.claude/`. |
+| `--global` | `false` | Install for your user instead: `~/.agents/skills/appitool/SKILL.md` and `~/.claude/skills/appitool`. Cannot be combined with `--project-dir`. |
+| `--force` | `false` | Overwrite an existing `.agents/skills/appitool/SKILL.md` (for example after updating appitool). Without it, the command fails if the file exists. |
+
+### Examples
+
+```bash
+# Add the skill to the current project, then commit it
+appitool skills install
+git add .agents/skills/appitool .claude/skills/appitool
+
+# Install for every project on this machine
+appitool skills install --global
+
+# Refresh the skill after updating appitool
+appitool skills install --force
+```
+
+---
+
 <!-- source: commands/status.md -->
 
 # `appitool status`
@@ -3087,7 +3139,7 @@ appitool status
 ```text
 Tool: appitool
 Purpose: A unified CLI utility for Apple App Store Connect and Google Play operations.
-Version: 0.11.17
+Version: 0.11.19
 ```
 
 ---
