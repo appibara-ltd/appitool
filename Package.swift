@@ -32,7 +32,8 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-openapi-generator.git", from: "1.6.0"),
         .package(url: "https://github.com/onevcat/Rainbow.git", from: "4.2.2"),
         .package(url: "https://github.com/apple/swift-certificates.git", .upToNextMajor(from: "1.21.0")),
-        .package(url: "https://github.com/tuist/XcodeProj.git", from: "8.25.0"),
+        // 9.7.1+ reads the list form of PBXShellScriptBuildPhase.shellScript written by newer Xcode.
+        .package(url: "https://github.com/tuist/XcodeProj.git", from: "9.7.1"),
         .package(url: "https://github.com/swiftlang/swift-subprocess.git", from: "1.0.0"),
         .package(url: "https://github.com/apple/swift-system.git", from: "1.8.1"),
         .package(url: "https://github.com/appibara-ltd/sigstore-swift.git", .upToNextMinor(from: "0.4.0")),

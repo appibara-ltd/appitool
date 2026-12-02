@@ -3,8 +3,54 @@ import PathKit
 import Rainbow
 import XcodeProj
 
+/// A `project.pbxproj` that `XcodeProj` could not decode, with the file and the field that failed.
+public struct XcodeProjectParseError: LocalizedError, Sendable {
+    public let projectPath: String
+    public let field: String
+    public let detail: String
+
+    public var errorDescription: String? {
+        "Failed to parse \(projectPath)/project.pbxproj at \(field): \(detail)"
+    }
+
+    init(projectPath: String, error: DecodingError) {
+        self.projectPath = projectPath
+        func describe(_ codingPath: [CodingKey]) -> String {
+            let path = codingPath.map { $0.intValue.map { "[\($0)]" } ?? $0.stringValue }.joined(separator: ".")
+            return path.isEmpty ? "<root>" : path
+        }
+        switch error {
+        case let .typeMismatch(type, context):
+            field = describe(context.codingPath)
+            detail = "expected \(type). \(context.debugDescription)"
+        case let .valueNotFound(type, context):
+            field = describe(context.codingPath)
+            detail = "missing \(type) value. \(context.debugDescription)"
+        case let .keyNotFound(key, context):
+            field = describe(context.codingPath + [key])
+            detail = "required key is missing. \(context.debugDescription)"
+        case let .dataCorrupted(context):
+            field = describe(context.codingPath)
+            detail = context.debugDescription
+        @unknown default:
+            field = "<unknown>"
+            detail = error.localizedDescription
+        }
+    }
+}
+
 /// A suite of atomic Xcode project operations powered exclusively by `XcodeProj`.
 public enum XCodeTasks {
+
+    /// Opens an Xcode project. Decoding failures name the `project.pbxproj` and the field that failed instead of the
+    /// generic "The data couldn't be read because it isn't in the correct format."
+    static func loadXcodeProj(at path: Path) throws -> XcodeProj {
+        do {
+            return try XcodeProj(path: path)
+        } catch let error as DecodingError {
+            throw XcodeProjectParseError(projectPath: path.string, error: error)
+        }
+    }
 
     // MARK: - Auto-Detect
 
@@ -122,7 +168,7 @@ public enum XCodeTasks {
     }
 
     private static func inspectSingleProject(at projectUrl: URL) throws -> ProjectInfo {
-        let xcodeProj = try XcodeProj(path: Path(projectUrl.path))
+        let xcodeProj = try XCodeTasks.loadXcodeProj(at: Path(projectUrl.path))
         let projectName =
             xcodeProj.pbxproj.projects.first?.name
             ?? projectUrl.deletingPathExtension().lastPathComponent
@@ -334,7 +380,7 @@ public enum XCodeTasks {
         }
 
         let projectPath = Path(effectiveProjectPath)
-        let xcodeProj = try XcodeProj(path: projectPath)
+        let xcodeProj = try XCodeTasks.loadXcodeProj(at: projectPath)
         let pbxproj = xcodeProj.pbxproj
 
         var modifiedTargets: [String] = []
@@ -356,32 +402,32 @@ public enum XCodeTasks {
                 }
 
                 if let teamId = input.teamId {
-                    config.buildSettings["DEVELOPMENT_TEAM"] = teamId
+                    config.buildSettings["DEVELOPMENT_TEAM"] = .string(teamId)
                     targetModified = true
                 }
 
                 if let useAuto = input.useAutomaticSigning {
-                    config.buildSettings["CODE_SIGN_STYLE"] = useAuto ? "Automatic" : "Manual"
+                    config.buildSettings["CODE_SIGN_STYLE"] = .string(useAuto ? "Automatic" : "Manual")
                     targetModified = true
                 }
 
                 if let bundleId = input.bundleIdentifier {
-                    config.buildSettings["PRODUCT_BUNDLE_IDENTIFIER"] = bundleId
+                    config.buildSettings["PRODUCT_BUNDLE_IDENTIFIER"] = .string(bundleId)
                     targetModified = true
                 }
 
                 if let identity = input.codeSignIdentity {
-                    config.buildSettings["CODE_SIGN_IDENTITY"] = identity
+                    config.buildSettings["CODE_SIGN_IDENTITY"] = .string(identity)
                     targetModified = true
                 }
 
                 if let profileSpecifier = input.provisioningProfileSpecifier {
-                    config.buildSettings["PROVISIONING_PROFILE_SPECIFIER"] = profileSpecifier
+                    config.buildSettings["PROVISIONING_PROFILE_SPECIFIER"] = .string(profileSpecifier)
                     targetModified = true
                 }
 
                 if let profileUUID = input.provisioningProfileUUID {
-                    config.buildSettings["PROVISIONING_PROFILE"] = profileUUID
+                    config.buildSettings["PROVISIONING_PROFILE"] = .string(profileUUID)
                     targetModified = true
                 }
             }
@@ -503,7 +549,7 @@ public enum XCodeTasks {
 
         let projectPath = Path(effectiveProjectPath)
         let projectUrl = URL(fileURLWithPath: effectiveProjectPath)
-        let xcodeProj = try XcodeProj(path: projectPath)
+        let xcodeProj = try XCodeTasks.loadXcodeProj(at: projectPath)
         let pbxproj = xcodeProj.pbxproj
 
         guard let pbxProject = pbxproj.projects.first else {
@@ -528,7 +574,7 @@ public enum XCodeTasks {
             }
 
             // Resolve target's bundle ID for this configuration
-            let rawBundleId = targetConfig.buildSettings["PRODUCT_BUNDLE_IDENTIFIER"] as? String
+            let rawBundleId = targetConfig.buildSettings["PRODUCT_BUNDLE_IDENTIFIER"]?.stringValue
             var resolvedBundleId: String? = isUnresolvedReference(rawBundleId) ? nil : rawBundleId
 
             if resolvedBundleId == nil {
@@ -570,11 +616,10 @@ public enum XCodeTasks {
             // Determine team ID
             let targetTeamId: String? = {
                 if let t = input.teamId, !t.isEmpty { return t }
-                if let t = targetConfig.buildSettings["DEVELOPMENT_TEAM"] as? String, !t.isEmpty, !isUnresolvedReference(t) {
+                if let t = targetConfig.buildSettings["DEVELOPMENT_TEAM"]?.stringValue, !t.isEmpty, !isUnresolvedReference(t) {
                     return t
                 }
-                if let attrs = pbxProject.attributes(for: target),
-                   let t = attrs["DevelopmentTeam"] as? String, !t.isEmpty {
+                if let t = pbxProject.targetAttributes[target]?["DevelopmentTeam"]?.stringValue, !t.isEmpty {
                     return t
                 }
                 return nil
@@ -582,29 +627,29 @@ public enum XCodeTasks {
 
             // Update buildSettings for this specific configuration
             targetConfig.buildSettings["CODE_SIGN_STYLE"] = "Manual"
-            targetConfig.buildSettings["CODE_SIGN_IDENTITY"] = effectiveIdentity
+            targetConfig.buildSettings["CODE_SIGN_IDENTITY"] = .string(effectiveIdentity)
             if let teamId = targetTeamId {
-                targetConfig.buildSettings["DEVELOPMENT_TEAM"] = teamId
+                targetConfig.buildSettings["DEVELOPMENT_TEAM"] = .string(teamId)
             }
-            targetConfig.buildSettings["PROVISIONING_PROFILE_SPECIFIER"] = profile.name
-            targetConfig.buildSettings["PROVISIONING_PROFILE"] = profile.uuid
+            targetConfig.buildSettings["PROVISIONING_PROFILE_SPECIFIER"] = .string(profile.name)
+            targetConfig.buildSettings["PROVISIONING_PROFILE"] = .string(profile.uuid)
 
             // Harmonize any sdk=iphoneos* specific overrides
             if targetConfig.buildSettings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] != nil {
-                targetConfig.buildSettings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = effectiveIdentity
+                targetConfig.buildSettings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = .string(effectiveIdentity)
             }
             if targetConfig.buildSettings["PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]"] != nil {
-                targetConfig.buildSettings["PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]"] = profile.name
+                targetConfig.buildSettings["PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]"] = .string(profile.name)
             }
             if targetConfig.buildSettings["PROVISIONING_PROFILE[sdk=iphoneos*]"] != nil {
-                targetConfig.buildSettings["PROVISIONING_PROFILE[sdk=iphoneos*]"] = profile.uuid
+                targetConfig.buildSettings["PROVISIONING_PROFILE[sdk=iphoneos*]"] = .string(profile.uuid)
             }
 
             // Update PBXProject targetAttributes for this target
-            var targetAttrs = pbxProject.attributes(for: target) ?? [:]
+            var targetAttrs = pbxProject.targetAttributes[target] ?? [:]
             targetAttrs["ProvisioningStyle"] = "Manual"
             if let teamId = targetTeamId {
-                targetAttrs["DevelopmentTeam"] = teamId
+                targetAttrs["DevelopmentTeam"] = .string(teamId)
             }
             pbxProject.setTargetAttributes(targetAttrs, target: target)
 
@@ -894,7 +939,7 @@ public enum XCodeTasks {
             )
         }
 
-        let xcodeProj = try XcodeProj(path: Path(ctx.projectUrl.path))
+        let xcodeProj = try XCodeTasks.loadXcodeProj(at: Path(ctx.projectUrl.path))
         let distributableTargetNames = Set(
             xcodeProj.pbxproj.nativeTargets
                 .filter { isDistributableTarget($0) }
@@ -1026,7 +1071,7 @@ public enum XCodeTasks {
 
         // 4. Load XcodeProj
         let projectPath = Path(projectUrl.path)
-        let xcodeProj = try XcodeProj(path: projectPath)
+        let xcodeProj = try XCodeTasks.loadXcodeProj(at: projectPath)
 
         // 5. Read scheme to extract buildableNames and archive configuration
         let buildableNames = extractBuildableNamesFromScheme(
@@ -1291,7 +1336,7 @@ public enum XCodeTasks {
                 $0.name == configurationName
             })
             ?? target.buildConfigurationList?.buildConfigurations.first
-        return config?.buildSettings["PRODUCT_BUNDLE_IDENTIFIER"] as? String
+        return config?.buildSettings["PRODUCT_BUNDLE_IDENTIFIER"]?.stringValue
     }
 
     private static func inferMainAppTargetName(
@@ -1509,7 +1554,7 @@ public enum XCodeTasks {
             loadXcconfigSettings(
                 into: &settings, baseConfig: projConfig.baseConfiguration, projectDir: projectDir)
             for (k, v) in projConfig.buildSettings {
-                if let str = v as? String { settings[k] = str }
+                if let str = v.stringValue { settings[k] = str }
             }
         }
 
@@ -1520,7 +1565,7 @@ public enum XCodeTasks {
             loadXcconfigSettings(
                 into: &settings, baseConfig: targetConfig.baseConfiguration, projectDir: projectDir)
             for (k, v) in targetConfig.buildSettings {
-                if let str = v as? String { settings[k] = str }
+                if let str = v.stringValue { settings[k] = str }
             }
         }
 
@@ -1756,7 +1801,7 @@ public enum XCodeTasks {
         )
 
         let projectPath = Path(effectiveProjectPath)
-        let xcodeProj = try XcodeProj(path: projectPath)
+        let xcodeProj = try XCodeTasks.loadXcodeProj(at: projectPath)
         let pbxproj = xcodeProj.pbxproj
         let projectDirectory = URL(fileURLWithPath: effectiveProjectPath).deletingLastPathComponent()
 
@@ -1840,7 +1885,7 @@ public enum XCodeTasks {
             in: directory
         )
         let path = Path(effectiveProjectPath)
-        let xcodeProj = try XcodeProj(path: path)
+        let xcodeProj = try XCodeTasks.loadXcodeProj(at: path)
         let pbxproj = xcodeProj.pbxproj
         let projectDirectory = URL(fileURLWithPath: effectiveProjectPath).deletingLastPathComponent()
 
@@ -1849,7 +1894,7 @@ public enum XCodeTasks {
         for target in pbxproj.nativeTargets where isDistributableTarget(target) {
             guard let configList = target.buildConfigurationList else { continue }
             for config in configList.buildConfigurations {
-                config.buildSettings["MARKETING_VERSION"] = version
+                config.buildSettings["MARKETING_VERSION"] = .string(version)
                 if let plistUrl = resolveInfoPlistURL(config: config, projectDirectory: projectDirectory),
                    syncedPlists.insert(plistUrl).inserted {
                     syncShortVersionString(at: plistUrl)
@@ -1860,7 +1905,7 @@ public enum XCodeTasks {
 
         if let projectConfigs = pbxproj.projects.first?.buildConfigurationList?.buildConfigurations {
             for config in projectConfigs where config.buildSettings["MARKETING_VERSION"] != nil {
-                config.buildSettings["MARKETING_VERSION"] = version
+                config.buildSettings["MARKETING_VERSION"] = .string(version)
             }
         }
 
@@ -1901,16 +1946,14 @@ public enum XCodeTasks {
         _ rawSettings: BuildSettings,
         into settings: inout [String: String]
     ) {
+        // List values (e.g. HEADER_SEARCH_PATHS) never hold the single-value settings read here, so they are skipped.
         for (key, value) in rawSettings {
-            if let rawString = value as? String {
-                let trimmed = rawString.trimmingCharacters(in: .whitespacesAndNewlines)
-                if trimmed.isEmpty {
-                    settings.removeValue(forKey: key)
-                } else if trimmed != "$(inherited)" && trimmed != "${inherited}" {
-                    settings[key] = trimmed
-                }
-            } else if let str = stringSettingValue(value) {
-                settings[key] = str
+            guard let rawString = value.stringValue else { continue }
+            let trimmed = rawString.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty {
+                settings.removeValue(forKey: key)
+            } else if trimmed != "$(inherited)" && trimmed != "${inherited}" {
+                settings[key] = trimmed
             }
         }
     }
@@ -1943,7 +1986,7 @@ public enum XCodeTasks {
     }
 
     private static func resolveInfoPlistURL(config: XCBuildConfiguration, projectDirectory: URL) -> URL? {
-        guard var plistRef = config.buildSettings["INFOPLIST_FILE"] as? String, !plistRef.isEmpty else { return nil }
+        guard var plistRef = config.buildSettings["INFOPLIST_FILE"]?.stringValue, !plistRef.isEmpty else { return nil }
 
         for variable in ["SRCROOT", "PROJECT_DIR"] {
             plistRef = plistRef
@@ -1995,7 +2038,7 @@ public enum XCodeTasks {
             in: directory
         )
 
-        let xcodeProj = try XcodeProj(path: Path(effectiveProjectPath))
+        let xcodeProj = try XCodeTasks.loadXcodeProj(at: Path(effectiveProjectPath))
         let pbxproj = xcodeProj.pbxproj
         let projectDirectory = URL(fileURLWithPath: effectiveProjectPath).deletingLastPathComponent()
 

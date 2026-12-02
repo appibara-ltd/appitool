@@ -196,6 +196,164 @@ struct InspectCommandTests {
         #expect(emptyJson["buildNumber"] == nil)
     }
 
+    @Test("iOS inspection reads projects saved by newer Xcode (list-form shellScript, omitted build phase fields)")
+    func iosInspectionNewXcodeFormat() async throws {
+        let root = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let projectDir = root.appendingPathComponent("NitroApp.xcodeproj")
+        let schemesDir = projectDir.appendingPathComponent("xcshareddata/xcschemes")
+        try FileManager.default.createDirectory(at: schemesDir, withIntermediateDirectories: true)
+
+        // As written by newer Xcode: `shellScript` is a list of lines; `buildActionMask`, `files`, `inputPaths`,
+        // `outputPaths`, `*FileListPaths`, and `runOnlyForDeploymentPostprocessing` are left out; `path` is unquoted;
+        // and there is a "Recovered References" group.
+        let pbxproj = """
+        // !$*UTF8*$!
+        {
+        \tarchiveVersion = 1;
+        \tclasses = {
+        \t};
+        \tobjectVersion = 77;
+        \tobjects = {
+        \t\t000000000000000000000001 /* Project object */ = {
+        \t\t\tisa = PBXProject;
+        \t\t\tbuildConfigurationList = 000000000000000000000002;
+        \t\t\tdevelopmentRegion = en;
+        \t\t\thasScannedForEncodings = 0;
+        \t\t\tknownRegions = (
+        \t\t\t\ten,
+        \t\t\t);
+        \t\t\tmainGroup = 000000000000000000000003;
+        \t\t\tprojectDirPath = "";
+        \t\t\tprojectRoot = "";
+        \t\t\ttargets = (
+        \t\t\t\t000000000000000000000010 /* NitroApp */,
+        \t\t\t);
+        \t\t};
+        \t\t000000000000000000000002 = {
+        \t\t\tisa = XCConfigurationList;
+        \t\t\tbuildConfigurations = (
+        \t\t\t\t000000000000000000000005 /* Release */,
+        \t\t\t);
+        \t\t\tdefaultConfigurationIsVisible = 0;
+        \t\t\tdefaultConfigurationName = Release;
+        \t\t};
+        \t\t000000000000000000000003 = {
+        \t\t\tisa = PBXGroup;
+        \t\t\tchildren = (
+        \t\t\t\t000000000000000000000030 /* Recovered References */,
+        \t\t\t);
+        \t\t\tsourceTree = "<group>";
+        \t\t};
+        \t\t000000000000000000000030 /* Recovered References */ = {
+        \t\t\tisa = PBXGroup;
+        \t\t\tchildren = (
+        \t\t\t\t000000000000000000000031 /* NitroUI */,
+        \t\t\t);
+        \t\t\tname = "Recovered References";
+        \t\t\tsourceTree = "<group>";
+        \t\t};
+        \t\t000000000000000000000031 /* NitroUI */ = {
+        \t\t\tisa = PBXFileReference;
+        \t\t\tlastKnownFileType = folder;
+        \t\t\tpath = NitroUI;
+        \t\t\tsourceTree = "<group>";
+        \t\t};
+        \t\t000000000000000000000005 /* Release */ = {
+        \t\t\tisa = XCBuildConfiguration;
+        \t\t\tbuildSettings = {
+        \t\t\t};
+        \t\t\tname = Release;
+        \t\t};
+        \t\t000000000000000000000010 /* NitroApp */ = {
+        \t\t\tisa = PBXNativeTarget;
+        \t\t\tbuildConfigurationList = 000000000000000000000011;
+        \t\t\tbuildPhases = (
+        \t\t\t\t000000000000000000000020 /* Bundle JS */,
+        \t\t\t);
+        \t\t\tbuildRules = (
+        \t\t\t);
+        \t\t\tdependencies = (
+        \t\t\t);
+        \t\t\tname = NitroApp;
+        \t\t\tproductName = NitroApp;
+        \t\t\tproductType = "com.apple.product-type.application";
+        \t\t};
+        \t\t000000000000000000000020 /* Bundle JS */ = {
+        \t\t\tisa = PBXShellScriptBuildPhase;
+        \t\t\tname = "Bundle JS";
+        \t\t\tshellPath = /bin/sh;
+        \t\t\tshellScript = (
+        \t\t\t\t"\\"$NITRO_BUN_BINARY\\" \\"$NITRO_CLI_PATH\\" bundle --root \\"$NITRO_PROJECT_ROOT\\" --xcode",
+        \t\t\t\t"",
+        \t\t\t);
+        \t\t};
+        \t\t000000000000000000000011 = {
+        \t\t\tisa = XCConfigurationList;
+        \t\t\tbuildConfigurations = (
+        \t\t\t\t000000000000000000000013 /* Release */,
+        \t\t\t);
+        \t\t\tdefaultConfigurationIsVisible = 0;
+        \t\t\tdefaultConfigurationName = Release;
+        \t\t};
+        \t\t000000000000000000000013 /* Release */ = {
+        \t\t\tisa = XCBuildConfiguration;
+        \t\t\tbuildSettings = {
+        \t\t\t\tCURRENT_PROJECT_VERSION = 7;
+        \t\t\t\tMARKETING_VERSION = 3.0.0;
+        \t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.example.nitro;
+        \t\t\t};
+        \t\t\tname = Release;
+        \t\t};
+        \t};
+        \trootObject = 000000000000000000000001 /* Project object */;
+        }
+        """
+        try pbxproj.write(to: projectDir.appendingPathComponent("project.pbxproj"), atomically: true, encoding: .utf8)
+
+        let scheme = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <Scheme version="1.7">
+           <BuildAction>
+              <BuildActionEntries>
+                 <BuildActionEntry>
+                    <BuildableReference BlueprintName = "NitroApp">
+                    </BuildableReference>
+                 </BuildActionEntry>
+              </BuildActionEntries>
+           </BuildAction>
+           <ArchiveAction buildConfiguration = "Release">
+           </ArchiveAction>
+        </Scheme>
+        """
+        try scheme.write(to: schemesDir.appendingPathComponent("NitroApp.xcscheme"), atomically: true, encoding: .utf8)
+
+        let result = try await XCodeTasks.getIosIdentifiers(workspaceRoot: root, scheme: "NitroApp", configuration: "Release")
+        #expect(result.bundleId == "com.example.nitro")
+        #expect(result.version == "3.0.0")
+        #expect(result.buildNumber == "7")
+    }
+
+    @Test("pbxproj decoding errors name the project file and the failing field")
+    func pbxprojParseErrorMessage() {
+        struct Key: CodingKey {
+            let stringValue: String
+            var intValue: Int? { nil }
+            init(_ value: String) { stringValue = value }
+            init?(stringValue: String) { self.stringValue = stringValue }
+            init?(intValue: Int) { nil }
+        }
+        let mismatch = DecodingError.typeMismatch(
+            String.self,
+            .init(codingPath: [Key("objects"), Key("ABC123"), Key("shellScript")], debugDescription: "Found an array instead.")
+        )
+        let error = XcodeProjectParseError(projectPath: "/tmp/App.xcodeproj", error: mismatch)
+        #expect(error.localizedDescription == "Failed to parse /tmp/App.xcodeproj/project.pbxproj at objects.ABC123.shellScript: expected String. Found an array instead.")
+
+        let missing = DecodingError.keyNotFound(Key("isa"), .init(codingPath: [Key("objects"), Key("ABC123")], debugDescription: "No value."))
+        #expect(XcodeProjectParseError(projectPath: "/tmp/App.xcodeproj", error: missing).field == "objects.ABC123.isa")
+    }
+
     @Test("Android inspection resolves flavor version overrides and serializes versionName, versionCode, and flavors")
     func androidInspectionFlavorVersionAndJsonEncoding() async throws {
         let root = try makeTempDir()
