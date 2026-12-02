@@ -1,0 +1,147 @@
+name: Dependency Updates
+
+on:
+  # Every Monday at 06:00 UTC.
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  # Lets this workflow start tests.yml on the update branch so the PR gets its checks
+  # (pushes made with GITHUB_TOKEN do not trigger pull_request runs).
+  actions: write
+
+concurrency:
+  group: dependency-updates
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  BRANCH: deps/swift-package-update
+
+jobs:
+  update:
+    name: Update, test and open PR
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Setup Swift 6.4.3
+        uses: swift-actions/setup-swift@v3
+        with:
+          swift-version: "6.4.3"
+
+      # Resolves every dependency to the newest version allowed by Package.swift.
+      # Major versions are not taken; those need a Package.swift change by hand.
+      - name: Update Dependencies
+        id: update
+        run: |
+          set -euo pipefail
+          cp Package.resolved "$RUNNER_TEMP/Package.resolved.old"
+          swift package update
+
+          if git diff --quiet -- Package.resolved; then
+            echo "All dependencies are up to date."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+          # Markdown table of changed pins: old → new.
+          jq -rn \
+            --slurpfile old "$RUNNER_TEMP/Package.resolved.old" \
+            --slurpfile new Package.resolved '
+              def pins(f): f[0].pins | map({key: .identity, value: (.state.version // .state.revision[0:7])}) | from_entries;
+              (pins($old)) as $o | (pins($new)) as $n
+              | "| Package | From | To |", "|:---|:---|:---|",
+                ($n | to_entries[] | select($o[.key] != .value)
+                  | "| \(.key) | \($o[.key] // "new") | \(.value) |"),
+                ($o | to_entries[] | select($n[.key] == null)
+                  | "| \(.key) | \(.value) | removed |")
+            ' > "$RUNNER_TEMP/changes.md"
+          cat "$RUNNER_TEMP/changes.md" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Reports releases that Package.swift's ranges exclude (new majors, or new minors for
+      # .upToNextMinor), so they are seen even though `swift package update` cannot take them.
+      - name: Check for Releases Outside Package.swift Ranges
+        run: |
+          set -euo pipefail
+          : > "$RUNNER_TEMP/outdated.md"
+          ROWS=""
+
+          while IFS=$'\t' read -r NAME URL UPPER; do
+            LATEST="$(git ls-remote --tags --refs "$URL" \
+              | sed 's#.*refs/tags/##; s/^v//' \
+              | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)"
+            [ -n "$LATEST" ] || continue
+            # Outside the range when LATEST >= the range's upper bound.
+            if [ "$(printf '%s\n%s\n' "$UPPER" "$LATEST" | sort -V | tail -1)" = "$LATEST" ]; then
+              echo "::warning title=Dependency outside range::$NAME $LATEST is available but Package.swift allows < $UPPER"
+              ROWS+="| $NAME | < $UPPER | $LATEST |"$'\n'
+            fi
+          done < <(swift package dump-package | jq -r '
+            .dependencies[].sourceControl[]?
+            | select(.requirement.range)
+            | [ .identity,
+                (.location.remote[0] | if type == "object" then .urlString else . end),
+                .requirement.range[0].upperBound ]
+            | @tsv')
+
+          if [ -n "$ROWS" ]; then
+            {
+              echo "### Releases that need a Package.swift change"
+              echo
+              echo "| Package | Allowed | Latest |"
+              echo "|:---|:---|:---|"
+              printf '%s' "$ROWS"
+            } > "$RUNNER_TEMP/outdated.md"
+            cat "$RUNNER_TEMP/outdated.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No releases outside Package.swift ranges." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Run Tests
+        if: steps.update.outputs.changed == 'true'
+        run: swift test
+
+      - name: Open or Update Pull Request
+        if: steps.update.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git switch -C "$BRANCH"
+          git add Package.resolved
+          git commit -m "chore(deps): update Swift package dependencies"
+          git push --force origin "$BRANCH"
+
+          {
+            echo "Automated \`swift package update\`. \`swift test\` passed on macOS before this PR was opened."
+            echo
+            cat "$RUNNER_TEMP/changes.md"
+            echo
+            cat "$RUNNER_TEMP/outdated.md"
+            echo
+            echo "Linux builds (release.yml) were not run; check them before releasing."
+          } > "$RUNNER_TEMP/body.md"
+
+          if gh pr view "$BRANCH" --json state --jq .state 2>/dev/null | grep -q OPEN; then
+            gh pr edit "$BRANCH" --body-file "$RUNNER_TEMP/body.md"
+            echo "Updated the existing pull request."
+          else
+            gh pr create \
+              --base "${{ github.event.repository.default_branch }}" \
+              --head "$BRANCH" \
+              --title "chore(deps): update Swift package dependencies" \
+              --body-file "$RUNNER_TEMP/body.md"
+          fi
+
+          # Attach a Tests run (with coverage) to the PR's head commit.
+          gh workflow run tests.yml --ref "$BRANCH"
