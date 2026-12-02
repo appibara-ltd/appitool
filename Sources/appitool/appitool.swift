@@ -24,6 +24,7 @@ struct appitool: AsyncParsableCommand {
             FirebaseCommand.self,
             InspectCommand.self,
             NotesCommand.self,
+            SkillsCommand.self,
         ]
     )
     @OptionGroup

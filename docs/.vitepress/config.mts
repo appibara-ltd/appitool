@@ -100,6 +100,7 @@ export default defineConfigWithTheme<AppitoolThemeConfig>({
           { text: 'self-update', link: '/commands/self-update' },
           { text: 'verify', link: '/commands/verify' },
           { text: 'attestation', link: '/commands/attestation' },
+          { text: 'skills', link: '/commands/skills' },
           { text: 'status', link: '/commands/status' },
         ],
       },

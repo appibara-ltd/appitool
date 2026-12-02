@@ -66,6 +66,7 @@ const sections = [
       'self-update.md',
       'verify.md',
       'attestation.md',
+      'skills.md',
       'status.md',
     ],
   },
