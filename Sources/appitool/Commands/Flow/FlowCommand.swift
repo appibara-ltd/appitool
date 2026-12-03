@@ -15,6 +15,36 @@ struct FlowCommand: AsyncParsableCommand {
 
     static let attestKeyHelp: ArgumentHelp = "ECDSA P-256 private key for --attest (file path, PEM given as --attest-key=<pem>, or Base64; defaults to APPITOOL_ATTEST_KEY). Signs with the key and a timestamp instead of the GitHub Actions identity, so nothing is logged publicly."
 
+    static let versionCheckHelp: ArgumentHelp = "With -d appstore, stop before building when the version was already released on the store (--version-check / --no-version-check)."
+
+    /// Trims an explicit `--app-version` / `--build-number` value; empty means not given.
+    static func trimmedVersionOption(_ value: String?) -> String? {
+        CLIValues.trimmedNonEmpty(value)
+    }
+
+    /// Validates iOS `--app-version` (CFBundleShortVersionString) and `--build-number` (CFBundleVersion):
+    /// one to three period-separated integers, as App Store Connect requires.
+    static func validateIOSVersionOptions(appVersion: String?, buildNumber: String?) throws {
+        let pattern = #/^\d+(\.\d+){0,2}$/#
+        if let appVersion = trimmedVersionOption(appVersion), appVersion.wholeMatch(of: pattern) == nil {
+            throw ValidationError("--app-version must be one to three period-separated integers (e.g. 1.2.0), got '\(appVersion)'.")
+        }
+        if let buildNumber = trimmedVersionOption(buildNumber), buildNumber.wholeMatch(of: pattern) == nil {
+            throw ValidationError("--build-number must be one to three period-separated integers (e.g. 42 or 1.0.42), got '\(buildNumber)'.")
+        }
+    }
+
+    /// Google Play's largest allowed versionCode.
+    static let maxAndroidVersionCode = 2_100_000_000
+
+    /// Validates Android `--build-number` (versionCode): a positive integer up to Google Play's limit.
+    static func validateAndroidVersionOptions(buildNumber: String?) throws {
+        guard let buildNumber = trimmedVersionOption(buildNumber) else { return }
+        guard let value = Int(buildNumber), value > 0, value <= maxAndroidVersionCode else {
+            throw ValidationError("--build-number (versionCode) must be an integer from 1 to \(maxAndroidVersionCode), got '\(buildNumber)'.")
+        }
+    }
+
     /// Resolves `--attest`: the GitHub Actions run whose provenance is signed and, with a key
     /// (`--attest-key` or `APPITOOL_ATTEST_KEY`), the private key that signs it. Fails before the
     /// flow starts when the job cannot sign.

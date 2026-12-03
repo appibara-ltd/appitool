@@ -174,6 +174,20 @@ struct XCodeBuildVersionTests {
             archivePath: "/tmp/out/TestApp.xcarchive"
         )
         #expect(!withEmpty.contains(where: { $0.hasPrefix("CURRENT_PROJECT_VERSION=") }))
+        #expect(!withEmpty.contains(where: { $0.hasPrefix("MARKETING_VERSION=") }))
+
+        let withVersion = XcodeBuildTask.buildArchiveArguments(
+            input: .init(
+                project: "/tmp/TestApp.xcodeproj",
+                outputDirectory: "/tmp/out",
+                buildNumber: "43",
+                marketingVersion: "2.1.0"
+            ),
+            scheme: "TestApp",
+            archivePath: "/tmp/out/TestApp.xcarchive"
+        )
+        #expect(withVersion.contains("CURRENT_PROJECT_VERSION=43"))
+        #expect(withVersion.contains("MARKETING_VERSION=2.1.0"))
     }
 
     @Test("TemporaryFileRestorer snapshots once, restores atomically, and runs via FlowRunner defer on failure")

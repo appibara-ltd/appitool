@@ -1,4 +1,5 @@
 import Foundation
+import Rainbow
 
 /// Holds the shared mutable state and artifacts throughout a single flow lifecycle execution.
 struct FlowContext: Sendable {
@@ -72,6 +73,13 @@ struct FlowContext: Sendable {
     var version: String?
     var buildNumber: String?
 
+    // Explicit `--app-version` / `--build-number`: win over the project values and the automatic bump.
+    var versionOverride: String?
+    var buildNumberOverride: String?
+
+    // `--no-version-check` turns off the released-version check of store (`-d appstore`) flows.
+    var checkStoreVersion: Bool = true
+
     // Build / Post-build state
     var artifactPaths: [URL] = []
 
@@ -144,6 +152,18 @@ struct FlowContext: Sendable {
     // `--attest-key`: sign with this private key instead of the GitHub Actions identity
     var attestationKey: AttestationSigningKey?
 
+    /// Applies `versionOverride` / `buildNumberOverride` after the project values were read in setup.
+    mutating func applyVersionOverrides(versionLabel: String, buildNumberLabel: String) {
+        if let versionOverride {
+            Log("   • Using --app-version for the \(versionLabel): \(versionOverride.bold) (project: \(version ?? "-"))".dim)
+            version = versionOverride
+        }
+        if let buildNumberOverride {
+            Log("   • Using --build-number for the \(buildNumberLabel): \(buildNumberOverride.bold) (project: \(buildNumber ?? "-"))".dim)
+            buildNumber = buildNumberOverride
+        }
+    }
+
     // Build configuration
     var silent: Bool = false
     var waitForProcessing: Bool = true
@@ -179,6 +199,9 @@ struct FlowContext: Sendable {
         preset: (any FlowPreset)? = nil,
         androidFlavor: String? = nil,
         androidFormat: GradleTask.BuildFormat? = nil,
+        versionOverride: String? = nil,
+        buildNumberOverride: String? = nil,
+        checkStoreVersion: Bool = true,
         changelog: String? = nil,
         releaseNotesFrom: String? = nil,
         releaseNotesLocale: String = "en-US",
@@ -218,6 +241,9 @@ struct FlowContext: Sendable {
         self.preset = preset
         self.androidFlavor = androidFlavor
         self.androidFormat = androidFormat
+        self.versionOverride = versionOverride
+        self.buildNumberOverride = buildNumberOverride
+        self.checkStoreVersion = checkStoreVersion
         self.changelog = changelog
         self.releaseNotesFrom = releaseNotesFrom
         self.releaseNotesLocale = releaseNotesLocale

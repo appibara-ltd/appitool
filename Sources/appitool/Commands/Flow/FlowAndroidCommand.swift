@@ -27,6 +27,12 @@ struct FlowAndroidCommand: BaseCommand {
     @Option(name: .long, help: "Firebase App ID for Android (defaults to FIREBASE_ANDROID_APP_ID in .env).")
     var firebaseAppId: String?
 
+    @Option(name: .long, help: "versionName to build, e.g. 1.2.0. Replaces the project's versionName, including flavor/build type suffixes. Defaults to the project's versionName.")
+    var appVersion: String?
+
+    @Option(name: .long, help: "versionCode to build, e.g. 60. Skips the automatic increment; defaults to max(project, store) + 1.")
+    var buildNumber: String?
+
     @OptionGroup var googleCredentials: GoogleCredentialsOptions
     @OptionGroup var matchOptions: MatchStorageOptions
     @OptionGroup var notificationOptions: NotificationOptions
@@ -35,6 +41,9 @@ struct FlowAndroidCommand: BaseCommand {
     @Flag(name: .long, inversion: .prefixedNo, help: "Suppress xcodebuild standard output and logs.")
     var silent: Bool = true
 
+    @Flag(name: .long, inversion: .prefixedNo, help: FlowCommand.versionCheckHelp)
+    var versionCheck: Bool = true
+
     @Flag(name: .long, help: FlowCommand.attestHelp)
     var attest: Bool = false
 
@@ -42,6 +51,7 @@ struct FlowAndroidCommand: BaseCommand {
     var attestKey: String?
 
     func validate() throws {
+        try FlowCommand.validateAndroidVersionOptions(buildNumber: buildNumber)
         if distribution == .appstore, format == .apk {
             throw ValidationError("Google Play requires an Android App Bundle for appstore distribution. Use --format aab (the default) or -d adhoc/development for APK builds.")
         }
@@ -91,6 +101,9 @@ struct FlowAndroidCommand: BaseCommand {
             preset: preset,
             androidFlavor: (resolvedFlavor?.isEmpty == false) ? resolvedFlavor : nil,
             androidFormat: resolvedFormat,
+            versionOverride: FlowCommand.trimmedVersionOption(appVersion),
+            buildNumberOverride: FlowCommand.trimmedVersionOption(buildNumber),
+            checkStoreVersion: versionCheck,
             changelog: resolvedNotes.releaseNotes,
             releaseNotesFrom: resolvedNotes.notesFrom,
             releaseNotesLocale: resolvedNotes.notesLocale,

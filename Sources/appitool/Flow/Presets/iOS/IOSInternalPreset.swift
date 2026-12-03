@@ -65,6 +65,8 @@ struct IOSInternalPreset: FlowPreset {
         Log(
             "🟢 Retrieved AppStore build info: Version: \(buildInfo.version.bold), Build Number: \(buildInfo.buildNumber.bold)"
                 .green)
+
+        try await IOSPresetHelpers.ensureVersionAcceptsBuilds(context: context, service: service)
     }
 
     func prebuild(context: inout FlowContext) async throws {

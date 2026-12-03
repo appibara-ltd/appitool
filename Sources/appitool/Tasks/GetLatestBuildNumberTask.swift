@@ -216,6 +216,43 @@ struct GetLatestBuildNumberTask: Task {
         return info
     }
 
+    /// Lists every release on every Google Play track in a read-only edit (deleted before returning).
+    func fetchGooglePlayReleases(packageName: String, service: GooglePlayService) async throws -> [StoreVersionGuard.PlayRelease] {
+        let editResponse = try await service.client.androidpublisher_period_edits_period_insert(.init(
+            path: .init(packageName: packageName),
+            body: .json(.init())
+        ))
+        guard case .ok(let okEdit) = editResponse,
+              case .json(let appEdit) = okEdit.body,
+              let editId = appEdit.id else {
+            throw GetLatestBuildNumberError.apiError("Failed to create Google Play edit session for package: \(packageName)")
+        }
+
+        do {
+            let tracksResponse = try await service.client.androidpublisher_period_edits_period_tracks_period_list(.init(
+                path: .init(packageName: packageName, editId: editId)
+            ))
+            guard case .ok(let okTracks) = tracksResponse, case .json(let payload) = okTracks.body else {
+                throw GetLatestBuildNumberError.apiError("Failed to fetch release tracks for package: \(packageName)")
+            }
+            let releases = (payload.tracks ?? []).flatMap { track in
+                (track.releases ?? []).map { release in
+                    StoreVersionGuard.PlayRelease(
+                        track: track.track ?? "",
+                        name: release.name,
+                        status: release.status?.rawValue,
+                        versionCodes: release.versionCodes ?? []
+                    )
+                }
+            }
+            await deleteEdit(packageName: packageName, editId: editId, service: service)
+            return releases
+        } catch {
+            await deleteEdit(packageName: packageName, editId: editId, service: service)
+            throw error
+        }
+    }
+
     private func deleteEdit(packageName: String, editId: String, service: GooglePlayService) async {
         _ = try? await service.client.androidpublisher_period_edits_period_delete(.init(
             path: .init(packageName: packageName, editId: editId)

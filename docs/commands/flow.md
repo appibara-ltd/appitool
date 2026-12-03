@@ -31,8 +31,11 @@ Executes the automated release flow for iOS.
 | `-s, --scheme <scheme>` | `XCODE_SCHEME` | Xcode scheme to build. Auto-inferred if omitted. |
 | `-c, --configuration <config>` | `XCODE_CONFIGURATION` | Build configuration (`Debug`, `Release`). |
 | `--firebase-app-id <id>` | `FIREBASE_IOS_APP_ID` | Firebase App ID for iOS (used for Ad-Hoc / Firebase distribution). |
+| `--app-version <version>` | project `MARKETING_VERSION` | Marketing version (`CFBundleShortVersionString`) to build, e.g. `1.2.0`: one to three period-separated integers. Passed to `xcodebuild archive` as `MARKETING_VERSION=<version>`, so `Info.plist` must use `$(MARKETING_VERSION)` (the Xcode default). The project file is not changed. |
+| `--build-number <number>` | `max(project, store) + 1` | Build number (`CFBundleVersion`) to build, e.g. `42` or `1.0.42`. Skips the automatic increment. When it is not above the latest store build number, the flow logs it and uses latest + 1 instead (integer build numbers only). |
 | `--silent` / `--no-silent` | `true` (`--silent`) | Suppress (`--silent`) or stream (`--no-silent`) `xcodebuild` and Match stdout logs. |
 | `--wait-processing` / `--no-wait-processing` | `true` (`--wait-processing`) | Wait for App Store Connect build processing to apply TestFlight release notes (use `--no-wait-processing` to return immediately after upload even when release notes were generated). |
+| `--version-check` / `--no-version-check` | `true` (`--version-check`) | With `-d appstore`, stop before building when the version was already released (see [Released version check](#released-version-check-d-appstore)). `--no-version-check` skips it. |
 | `--attest` | `false` | Sign SLSA build provenance for the `.ipa` with Sigstore and write `<ipa>.sigstore.json` (see [Build provenance](#build-provenance-attest)). GitHub Actions only. |
 | `--attest-key <key>` | `APPITOOL_ATTEST_KEY` | With `--attest`, sign with this ECDSA P-256 private key (file path, Base64, or inline PEM as `--attest-key=<pem>`) instead of the GitHub Actions identity; nothing is logged publicly. |
 
@@ -42,6 +45,10 @@ Plus shared option groups:
 - [`MatchOptions`](/commands/overview#matchoptions) (`--match-git-url`, `--match-git-branch`, `--match-git-token`, `--match-password`, `--keychain-name`, `--keychain-password`, `--team-id`, `--readonly`)
 - [`NotificationOptions`](/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-public-key`)
 - [`ReleaseNotesOptions`](/commands/overview#releasenotesoptions) (`--release-notes`, `--notes-from`, `--notes-locale`)
+
+### Released version check (`-d appstore`)
+
+Before building, the App Store flow reads the app's App Store versions. If the marketing version (the project's, or `--app-version`) was already approved — `ACCEPTED`, `PENDING_DEVELOPER_RELEASE`, `PENDING_APPLE_RELEASE`, `PROCESSING_FOR_DISTRIBUTION`, `READY_FOR_DISTRIBUTION`, `REPLACED_WITH_NEW_VERSION` (or the older `READY_FOR_SALE`-style states) — or is lower than an approved version, the flow stops with an error: App Store Connect accepts no new builds for that version. `-d adhoc` and `-d development` are not checked, and `--no-version-check` skips the check.
 
 ### Examples
 
@@ -54,6 +61,9 @@ appitool flow ios -d adhoc --no-silent
 
 # Validate configuration and dry-run build increment
 appitool flow ios -d appstore --dry-run
+
+# Build an explicit version and build number
+appitool flow ios -d appstore --app-version 1.2.0 --build-number 42
 ```
 
 ---
@@ -76,7 +86,10 @@ Executes the automated release flow for Android.
 | `--format <format>` | `aab` for `appstore`; `apk` for `adhoc`/`development` | Packaging format (`aab` or `apk`). `-d appstore` requires `aab` (Google Play rejects APKs); `--format apk` with `appstore` fails validation. |
 | `--flavor <name>` | `ANDROID_FLAVOR` | Gradle product flavor (e.g., `production`, `staging`). Builds `bundle<Flavor>Release` / `assemble<Flavor>Release`, resolves flavor-specific `applicationId` (when `--package-name` is omitted), `versionName`, and `versionCode`, and names the artifact `<Target>_<flavor>_release`. |
 | `--firebase-app-id <id>` | `FIREBASE_ANDROID_APP_ID` | Firebase App ID for Android (used for Ad-Hoc / Firebase distribution). |
+| `--app-version <name>` | project `versionName` | `versionName` to build, e.g. `1.2.0`. Set on every variant output, replacing flavor or build type `versionNameSuffix`. Without it the project's `versionName` is kept as is. |
+| `--build-number <code>` | `max(project, store) + 1` | `versionCode` to build: an integer from `1` to `2100000000`. Skips the automatic increment. When it is not above the latest store `versionCode`, the flow logs it and uses latest + 1 instead. |
 | `--silent` / `--no-silent` | `true` (`--silent`) | Suppress (`--silent`) or show (`--no-silent`) Gradle and Match output. |
+| `--version-check` / `--no-version-check` | `true` (`--version-check`) | With `-d appstore`, stop before building when the `versionName` was already released on production (see [Released versionName check](#released-versionname-check-d-appstore)). `--no-version-check` skips it. |
 | `--attest` | `false` | Sign SLSA build provenance for the `.aab`/`.apk` with Sigstore and write `<artifact>.sigstore.json` (see [Build provenance](#build-provenance-attest)). GitHub Actions only. |
 | `--attest-key <key>` | `APPITOOL_ATTEST_KEY` | With `--attest`, sign with this ECDSA P-256 private key (file path, Base64, or inline PEM as `--attest-key=<pem>`) instead of the GitHub Actions identity; nothing is logged publicly. |
 
@@ -85,6 +98,10 @@ Plus shared option groups:
 - [`MatchStorageOptions`](/commands/overview#matchstorageoptions) (`--match-git-url`, `--match-git-branch`, `--match-git-token`, `--match-password`)
 - [`NotificationOptions`](/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-public-key`)
 - [`ReleaseNotesOptions`](/commands/overview#releasenotesoptions) (`--release-notes`, `--notes-from`, `--notes-locale`)
+
+### Released versionName check (`-d appstore`)
+
+Before building, the Google Play flow reads the app's tracks. If a **production** release with status `completed`, `inProgress`, or `halted` is named after the `versionName` (the project's, or `--app-version`) — as `1.2.0`, or Play Console's default `60 (1.2.0)` — the flow stops with an error. Play itself accepts a reused `versionName`; this check prevents shipping a new build under one already live. Internal and other testing tracks are not checked, and when the tracks cannot be read the flow logs a warning and continues. `-d adhoc` and `-d development` are not checked, and `--no-version-check` skips the check.
 
 ### Examples
 
@@ -100,6 +117,9 @@ appitool flow android -d appstore --flavor production
 
 # Dry-run Android Ad-Hoc flow
 appitool flow android -d adhoc --dry-run
+
+# Build an explicit versionName and versionCode
+appitool flow android -d appstore --app-version 1.2.0 --build-number 60
 ```
 
 ---

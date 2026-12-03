@@ -43,6 +43,7 @@ struct AndroidInternalPreset: FlowPreset {
                 context.metadata["googleplay_version_code"] = buildInfo.buildNumber
                 Log("🟢 Retrieved Google Play build info: Version: \(buildInfo.version.bold), VersionCode: \(buildInfo.buildNumber.bold)".green)
             }
+            try await AndroidPresetHelpers.ensureVersionNameNotReleased(context: context, packageName: packageName, service: service)
         }
     }
 

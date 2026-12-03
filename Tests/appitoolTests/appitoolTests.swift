@@ -39,6 +39,56 @@ import ArgumentParser
     #expect(context.buildNumber == "16")
 }
 
+@Test func testExplicitVersionOverridesWinOverProjectAndBump() {
+    var context = FlowContext(platform: .android, distribution: .appstore, versionOverride: "2.0.0", buildNumberOverride: "100")
+    context.version = "1.0.2"
+    context.buildNumber = "59"
+    context.applyVersionOverrides(versionLabel: "versionName", buildNumberLabel: "versionCode")
+    #expect(context.version == "2.0.0")
+    #expect(context.buildNumber == "100")
+
+    // The bump keeps an explicit versionCode above the store's latest...
+    AndroidPresetHelpers.bumpVersionCode(context: &context, remoteVersionCode: "90", sourceLabel: "Google Play")
+    #expect(context.buildNumber == "100")
+    // ...and uses latest + 1 when the store is already at or above it.
+    AndroidPresetHelpers.bumpVersionCode(context: &context, remoteVersionCode: "150", sourceLabel: "Google Play")
+    #expect(context.buildNumber == "151")
+
+    var untouched = FlowContext(platform: .ios, distribution: .appstore)
+    untouched.version = "1.0.0"
+    untouched.buildNumber = "7"
+    untouched.applyVersionOverrides(versionLabel: "marketing version", buildNumberLabel: "build number")
+    #expect(untouched.version == "1.0.0" && untouched.buildNumber == "7")
+}
+
+@Test func testFlowVersionOptionsParseAndValidate() throws {
+    let ios = try #require(
+        try appitool.parseAsRoot(["flow", "ios", "--app-version", "1.2.0", "--build-number", "42"]) as? FlowIOSCommand
+    )
+    #expect(ios.appVersion == "1.2.0" && ios.buildNumber == "42")
+    #expect(ios.versionCheck)
+    let iosNoCheck = try #require(try appitool.parseAsRoot(["flow", "ios", "--no-version-check"]) as? FlowIOSCommand)
+    #expect(!iosNoCheck.versionCheck)
+    #expect(FlowContext(platform: .ios, distribution: .appstore).checkStoreVersion)
+    _ = try appitool.parseAsRoot(["flow", "ios", "--build-number", "1.0.42"])
+    #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["flow", "ios", "--app-version", "1.2.0-beta"]) }
+    #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["flow", "ios", "--build-number", "abc"]) }
+
+    let android = try #require(
+        try appitool.parseAsRoot(["flow", "android", "--app-version", "1.2.0-rc1", "--build-number", "60"]) as? FlowAndroidCommand
+    )
+    #expect(android.appVersion == "1.2.0-rc1" && android.buildNumber == "60")
+    #expect(android.versionCheck)
+    let androidNoCheck = try #require(try appitool.parseAsRoot(["flow", "android", "--no-version-check"]) as? FlowAndroidCommand)
+    #expect(!androidNoCheck.versionCheck)
+    #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["flow", "android", "--build-number", "0"]) }
+    #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["flow", "android", "--build-number", "1.0"]) }
+    #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["flow", "android", "--build-number", "2100000001"]) }
+
+    #expect(FlowCommand.trimmedVersionOption("  ") == nil)
+    #expect(FlowCommand.trimmedVersionOption(" 60 ") == "60")
+}
+
 @Test func testAndroidMatchKeystoreIsSkippedWhenNotConfiguredAndFailsWithoutPackageName() async throws {
     var unconfigured = FlowContext(platform: .android, distribution: .adhoc)
     try await AndroidPresetHelpers.resolveMatchKeystore(context: &unconfigured)

@@ -79,6 +79,10 @@ public struct GradleTask: Task {
         /// Environment variables passed directly to the Gradle execution process. Defaults to nil (inherits process environment).
         public let environment: [String: String]?
 
+        /// Explicit versionName (`flow --app-version`) forced on every variant output, replacing any
+        /// flavor or build type `versionNameSuffix`. Nil leaves the project's versionName as is.
+        public let versionNameOverride: String?
+
         public init(
             projectDirectory: String,
             tasks: [String] = [],
@@ -94,8 +98,10 @@ public struct GradleTask: Task {
             clean: Bool = false,
             silent: Bool = false,
             formatter: String? = nil,
-            environment: [String: String]? = nil
+            environment: [String: String]? = nil,
+            versionNameOverride: String? = nil
         ) {
+            self.versionNameOverride = versionNameOverride
             self.projectDirectory = projectDirectory
             self.tasks = tasks
             self.buildType = buildType
@@ -222,11 +228,12 @@ public struct GradleTask: Task {
             args.append("-P\(k)=\(v)")
         }
 
-        // `-PversionCode`/`-PversionName` only work when the build script reads them, so also set them
-        // through the Android Gradle Plugin variant API, which applies however the project defines them.
+        // `-PversionCode` only works when the build script reads it, so also set the versionCode through the
+        // Android Gradle Plugin variant API, which applies however the project defines it. versionName is forced
+        // only when explicitly overridden (otherwise flavor/build type name suffixes would be dropped).
         if let script = Self.versionOverrideInitScript(
             versionCode: input.properties["versionCode"],
-            versionName: input.properties["versionName"]
+            versionName: input.versionNameOverride
         ) {
             let scriptUrl = fm.temporaryDirectory.appendingPathComponent("appitool-version-\(UUID().uuidString).gradle")
             try script.write(to: scriptUrl, atomically: true, encoding: .utf8)
@@ -315,17 +322,16 @@ public struct GradleTask: Task {
 
     // MARK: - Version Override
 
-    /// Gradle init script that sets `versionCode`/`versionName` on every output of every application variant
-    /// through `androidComponents.onVariants`, so a hardcoded `versionCode = 59` in `build.gradle(.kts)` cannot
-    /// win over the version the flow resolved. Returns nil when there is nothing valid to set.
+    /// Gradle init script that sets `versionCode` (and `versionName`, when given) on every output of every
+    /// application variant through `androidComponents.onVariants`, so a hardcoded `versionCode = 59` in
+    /// `build.gradle(.kts)` cannot win over the value the flow resolved. Returns nil when there is nothing valid to set.
     static func versionOverrideInitScript(versionCode: String?, versionName: String?) -> String? {
         let code = versionCode.flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }.flatMap { $0 > 0 ? $0 : nil }
         let name = versionName.flatMap { $0.isEmpty ? nil : $0 }
-        guard code != nil || name != nil else { return nil }
-
         var setters: [String] = []
         if let code { setters.append("output.versionCode.set(\(code))") }
         if let name { setters.append("output.versionName.set('\(groovySingleQuoted(name))')") }
+        guard !setters.isEmpty else { return nil }
 
         return """
         allprojects {

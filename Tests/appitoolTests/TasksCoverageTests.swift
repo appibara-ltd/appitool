@@ -79,19 +79,20 @@ struct GradleTaskCoverageTests {
         #expect(Array(args.suffix(2)) == ["clean", "bundleStagingRelease"])
     }
 
-    @Test("version override init script sets versionCode and versionName through the variant API")
+    @Test("version override init script sets versionCode, and versionName only when overridden")
     func versionOverrideInitScript() throws {
-        let script = try #require(GradleTask.versionOverrideInitScript(versionCode: "60", versionName: "1.0.2"))
+        let script = try #require(GradleTask.versionOverrideInitScript(versionCode: "60", versionName: nil))
         #expect(script.contains("plugins.withId(\"com.android.application\")"))
         #expect(script.contains("components.onVariants(components.selector().all())"))
         #expect(script.contains("output.versionCode.set(60)"))
-        #expect(script.contains("output.versionName.set('1.0.2')"))
+        #expect(!script.contains("versionName"))
 
-        let codeOnly = try #require(GradleTask.versionOverrideInitScript(versionCode: "7", versionName: nil))
-        #expect(codeOnly.contains("output.versionCode.set(7)") && !codeOnly.contains("versionName"))
+        let both = try #require(GradleTask.versionOverrideInitScript(versionCode: "61", versionName: "2.0.0"))
+        #expect(both.contains("output.versionCode.set(61)") && both.contains("output.versionName.set('2.0.0')"))
 
-        #expect(GradleTask.versionOverrideInitScript(versionCode: "abc", versionName: nil) == nil)
-        #expect(GradleTask.versionOverrideInitScript(versionCode: "0", versionName: "") == nil)
+        #expect(GradleTask.versionOverrideInitScript(versionCode: nil, versionName: nil) == nil)
+        #expect(GradleTask.versionOverrideInitScript(versionCode: "abc", versionName: "") == nil)
+        #expect(GradleTask.versionOverrideInitScript(versionCode: "0", versionName: nil) == nil)
         #expect(GradleTask.groovySingleQuoted(#"1.0 'beta' \x"#) == #"1.0 \'beta\' \\x"#)
     }
 

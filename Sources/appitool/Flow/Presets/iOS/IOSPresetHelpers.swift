@@ -1,4 +1,5 @@
 import AppleServices
+import AppStoreConnectAPI
 import Foundation
 import Rainbow
 
@@ -50,6 +51,7 @@ enum IOSPresetHelpers {
             context.version = projVersionInfo.version ?? result.version
             context.buildNumber = projVersionInfo.buildNumber ?? result.buildNumber
         }
+        context.applyVersionOverrides(versionLabel: "marketing version", buildNumberLabel: "build number")
 
         // Collect all target bundle identifiers to sync profiles for
         var appIdentifiers: [String] = []
@@ -127,6 +129,40 @@ enum IOSPresetHelpers {
         context.installedProfiles = output.installedProfiles
     }
 
+    // MARK: - Setup: Store version check
+
+    /// App Store releases only: fails before building when the marketing version was already approved on the
+    /// App Store (or is lower than an approved one), since App Store Connect accepts no builds for it.
+    static func ensureVersionAcceptsBuilds(context: FlowContext, service: AppStoreService) async throws {
+        guard StoreVersionGuard.applies(to: context.distribution) else { return }
+        guard context.checkStoreVersion else {
+            Log("🟡 Skipping the App Store version check (--no-version-check).".yellow)
+            return
+        }
+        guard let version = context.version, StoreVersionGuard.isNumericVersion(version),
+              let bundleId = context.bundleId, !bundleId.isEmpty else {
+            Log("🟡 Skipping the App Store version check: the marketing version is unknown.".yellow)
+            return
+        }
+
+        Log("🔍 Checking that version \(version.bold) is still open for new App Store builds...".dim)
+        guard let appId = try await service.resolveAppIds([bundleId]).first else { return }
+        let storeVersions = try await service.fetchAppStoreVersions(appId: appId, platform: .IOS).compactMap { item -> StoreVersionGuard.AppStoreVersion? in
+            guard let versionString = item.attributes?.versionString,
+                  let state = item.attributes?.appVersionState?.rawValue ?? item.attributes?.appStoreState?.rawValue else {
+                return nil
+            }
+            return .init(version: versionString, state: state)
+        }
+
+        if let conflict = StoreVersionGuard.appStoreConflict(version: version, storeVersions: storeVersions) {
+            let message = StoreVersionGuard.appStoreConflictMessage(version: version, conflict: conflict)
+            Log("❌ \(message)".red)
+            throw StoreVersionGuard.ConflictError(message: message)
+        }
+        Log("   ✓ Version \(version) can receive new builds".green)
+    }
+
     // MARK: - Prebuild: manual signing + build number
 
     /// Applies manual code signing from Match-installed profiles, then bumps the build number to
@@ -142,6 +178,12 @@ enum IOSPresetHelpers {
 
         guard !context.installedProfiles.isEmpty else {
             Log("🚧  No provisioning profiles installed in context to configure manual signing.".yellow)
+            // The build number still reaches xcodebuild as CURRENT_PROJECT_VERSION, so apply the explicit rule here too.
+            if let override = context.buildNumberOverride {
+                context.buildNumber = BuildNumberPolicy.explicit(
+                    override, remote: remoteBuildNumber, label: "build number", sourceLabel: sourceLabel
+                )
+            }
             return
         }
 
@@ -228,10 +270,14 @@ enum IOSPresetHelpers {
         sourceLabel: String,
         configuration: String
     ) throws {
-        guard let next = BuildNumberPolicy.next(remote: remoteBuildNumber, local: context.buildNumber) else { return }
-
-        let nextBuildNumber = next.value
-        Log("🔢 Incrementing build number (local: \(context.buildNumber ?? "-"), \(sourceLabel): \(remoteBuildNumber ?? "-")): \(String(next.base).bold) -> \(nextBuildNumber.bold.green)".dim)
+        let nextBuildNumber: String
+        if let override = context.buildNumberOverride {
+            nextBuildNumber = BuildNumberPolicy.explicit(override, remote: remoteBuildNumber, label: "build number", sourceLabel: sourceLabel)
+        } else {
+            guard let next = BuildNumberPolicy.next(remote: remoteBuildNumber, local: context.buildNumber) else { return }
+            nextBuildNumber = next.value
+            Log("🔢 Incrementing build number (local: \(context.buildNumber ?? "-"), \(sourceLabel): \(remoteBuildNumber ?? "-")): \(String(next.base).bold) -> \(nextBuildNumber.bold.green)".dim)
+        }
 
         if !context.isDryRun {
             let result = try XCodeTasks.updateBuildNumber(
@@ -308,6 +354,7 @@ enum IOSPresetHelpers {
                 outputName: outputName,
                 derivedDataPath: derivedData,
                 buildNumber: context.buildNumber,
+                marketingVersion: context.versionOverride,
                 exportMethod: exportMethod,
                 exportTeamId: context.teamId,
                 signingStyle: profiles.isEmpty ? nil : .manual,

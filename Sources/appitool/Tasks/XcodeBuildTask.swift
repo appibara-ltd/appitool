@@ -62,6 +62,9 @@ public struct XcodeBuildTask: Task {
         /// Build number override passed via CURRENT_PROJECT_VERSION=<value> during archive.
         public let buildNumber: String?
 
+        /// Marketing version override passed via MARKETING_VERSION=<value> during archive.
+        public let marketingVersion: String?
+
         /// Distribution method used for generating export options plist. Defaults to `.appStore`.
         public let exportMethod: ExportMethod
 
@@ -104,6 +107,7 @@ public struct XcodeBuildTask: Task {
             allowProvisioningUpdates: Bool = false,
             codesigningIdentity: String? = nil,
             buildNumber: String? = nil,
+            marketingVersion: String? = nil,
             exportMethod: ExportMethod = .appStore,
             exportTeamId: String? = nil,
             signingStyle: SigningStyle? = nil,
@@ -128,6 +132,7 @@ public struct XcodeBuildTask: Task {
             self.allowProvisioningUpdates = allowProvisioningUpdates
             self.codesigningIdentity = codesigningIdentity
             self.buildNumber = buildNumber
+            self.marketingVersion = marketingVersion
             self.exportMethod = exportMethod
             self.exportTeamId = exportTeamId
             self.signingStyle = signingStyle
@@ -592,6 +597,10 @@ public struct XcodeBuildTask: Task {
 
         if let buildNumber = input.buildNumber, !buildNumber.isEmpty {
             arguments.append("CURRENT_PROJECT_VERSION=\(buildNumber)")
+        }
+
+        if let marketingVersion = input.marketingVersion, !marketingVersion.isEmpty {
+            arguments.append("MARKETING_VERSION=\(marketingVersion)")
         }
 
         if input.allowProvisioningUpdates {

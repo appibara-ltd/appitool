@@ -27,6 +27,12 @@ struct FlowIOSCommand: BaseCommand {
     @Option(name: .long, help: "Firebase App ID for iOS (defaults to FIREBASE_IOS_APP_ID in .env).")
     var firebaseAppId: String?
 
+    @Option(name: .long, help: "Marketing version (MARKETING_VERSION / CFBundleShortVersionString) to build, e.g. 1.2.0. Defaults to the project's version.")
+    var appVersion: String?
+
+    @Option(name: .long, help: "Build number (CURRENT_PROJECT_VERSION / CFBundleVersion) to build, e.g. 42. Skips the automatic increment; defaults to max(project, store) + 1.")
+    var buildNumber: String?
+
     @OptionGroup var appleCredentials: AppleCredentialsOptions
     @OptionGroup var googleCredentials: GoogleCredentialsOptions
     @OptionGroup var matchOptions: MatchOptions
@@ -39,11 +45,18 @@ struct FlowIOSCommand: BaseCommand {
     @Flag(name: .long, inversion: .prefixedNo, help: "Wait for App Store Connect build processing to apply TestFlight release notes.")
     var waitProcessing: Bool = true
 
+    @Flag(name: .long, inversion: .prefixedNo, help: FlowCommand.versionCheckHelp)
+    var versionCheck: Bool = true
+
     @Flag(name: .long, help: FlowCommand.attestHelp)
     var attest: Bool = false
 
     @Option(name: .long, help: FlowCommand.attestKeyHelp)
     var attestKey: String?
+
+    func validate() throws {
+        try FlowCommand.validateIOSVersionOptions(appVersion: appVersion, buildNumber: buildNumber)
+    }
 
     func execute() async throws {
         guard attestKey == nil || attest else {
@@ -97,6 +110,9 @@ struct FlowIOSCommand: BaseCommand {
             kokonoUrl: notifications.kokonoUrl,
             kokonoPublicKey: notifications.kokonoPublicKey,
             preset: preset,
+            versionOverride: FlowCommand.trimmedVersionOption(appVersion),
+            buildNumberOverride: FlowCommand.trimmedVersionOption(buildNumber),
+            checkStoreVersion: versionCheck,
             changelog: resolvedNotes.releaseNotes,
             releaseNotesFrom: resolvedNotes.notesFrom,
             releaseNotesLocale: resolvedNotes.notesLocale,

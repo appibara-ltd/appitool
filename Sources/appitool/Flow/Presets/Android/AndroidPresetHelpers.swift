@@ -1,4 +1,5 @@
 import Foundation
+import GoogleServices
 import Rainbow
 
 /// Shared stage logic for Android presets (Ad-Hoc and Google Play). Each preset only supplies what differs:
@@ -110,6 +111,8 @@ enum AndroidPresetHelpers {
                 Log("🟡 Product flavor '\(flavor)' was not found in productFlavors (\(list)).".yellow)
             }
         }
+
+        context.applyVersionOverrides(versionLabel: "versionName", buildNumberLabel: "versionCode")
     }
 
     /// Returns the effective `applicationId`, `versionName`, and `versionCode` for `flavor`, or `nil` when no flavor is selected or matched.
@@ -181,11 +184,47 @@ enum AndroidPresetHelpers {
         var errorDescription: String? { message }
     }
 
+    // MARK: - Setup: Store version check
+
+    /// Google Play releases only: fails before building when the versionName is already released on the
+    /// production track. When the tracks cannot be read, warns and continues.
+    static func ensureVersionNameNotReleased(context: FlowContext, packageName: String, service: GooglePlayService) async throws {
+        guard StoreVersionGuard.applies(to: context.distribution) else { return }
+        guard context.checkStoreVersion else {
+            Log("🟡 Skipping the Google Play version check (--no-version-check).".yellow)
+            return
+        }
+        guard let versionName = context.version, !versionName.isEmpty else {
+            Log("🟡 Skipping the Google Play version check: the versionName is unknown.".yellow)
+            return
+        }
+
+        Log("🔍 Checking that versionName \(versionName.bold) is not already released on Google Play production...".dim)
+        let releases: [StoreVersionGuard.PlayRelease]
+        do {
+            releases = try await GetLatestBuildNumberTask().fetchGooglePlayReleases(packageName: packageName, service: service)
+        } catch {
+            Log("🟡 Could not read Google Play tracks to check the versionName: \(error.localizedDescription)".yellow)
+            return
+        }
+
+        if let conflict = StoreVersionGuard.playConflict(versionName: versionName, releases: releases) {
+            let message = StoreVersionGuard.playConflictMessage(versionName: versionName, conflict: conflict)
+            Log("❌ \(message)".red)
+            throw StoreVersionGuard.ConflictError(message: message)
+        }
+        Log("   ✓ versionName \(versionName) is not released on production yet".green)
+    }
+
     // MARK: - Prebuild: versionCode
 
     /// Bumps `context.buildNumber` (Android `versionCode`) to `max(remoteVersionCode, project versionCode) + 1`
     /// (see `BuildNumberPolicy`). Leaves it unchanged when neither value is a valid integer.
     static func bumpVersionCode(context: inout FlowContext, remoteVersionCode: String?, sourceLabel: String) {
+        if let override = context.buildNumberOverride {
+            context.buildNumber = BuildNumberPolicy.explicit(override, remote: remoteVersionCode, label: "versionCode", sourceLabel: sourceLabel)
+            return
+        }
         Log("🔧 Resolving latest \(sourceLabel) versionCode and bumping build...".dim)
         guard let next = BuildNumberPolicy.next(remote: remoteVersionCode, local: context.buildNumber) else {
             Log("🟡 No valid local or \(sourceLabel) versionCode found; keeping the project versionCode.".yellow)
@@ -236,7 +275,8 @@ enum AndroidPresetHelpers {
                 artifactName: artifactName,
                 signing: context.androidSigningConfig,
                 properties: properties,
-                silent: context.silent
+                silent: context.silent,
+                versionNameOverride: context.versionOverride
             )
         )
 
