@@ -185,6 +185,8 @@ let package = Package(
                 .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession"),
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "CryptoExtras", package: "swift-crypto"),
+                .product(name: "SwiftASN1", package: "swift-asn1"),
+                .product(name: "X509", package: "swift-certificates"),
                 .product(name: "Rainbow", package: "Rainbow"),
                 .product(name: "XcodeProj", package: "XcodeProj"),
                 .product(name: "Subprocess", package: "swift-subprocess"),

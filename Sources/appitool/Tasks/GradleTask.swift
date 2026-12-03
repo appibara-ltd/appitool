@@ -206,6 +206,7 @@ public struct GradleTask: Task {
 
         // 6. Build command-line arguments (Flags & properties MUST precede tasks)
         var args: [String] = []
+        var versionScriptUrl: URL?
 
         var sanitizedFlags = input.flags.filter { $0 != "--daemon" }
         if !sanitizedFlags.contains("--no-daemon") {
@@ -219,6 +220,21 @@ public struct GradleTask: Task {
 
         for (k, v) in projectProps.sorted(by: { $0.key < $1.key }) {
             args.append("-P\(k)=\(v)")
+        }
+
+        // `-PversionCode`/`-PversionName` only work when the build script reads them, so also set them
+        // through the Android Gradle Plugin variant API, which applies however the project defines them.
+        if let script = Self.versionOverrideInitScript(
+            versionCode: input.properties["versionCode"],
+            versionName: input.properties["versionName"]
+        ) {
+            let scriptUrl = fm.temporaryDirectory.appendingPathComponent("appitool-version-\(UUID().uuidString).gradle")
+            try script.write(to: scriptUrl, atomically: true, encoding: .utf8)
+            args.append(contentsOf: ["-I", scriptUrl.path])
+            versionScriptUrl = scriptUrl
+        }
+        defer {
+            if let versionScriptUrl { try? fm.removeItem(at: versionScriptUrl) }
         }
 
         args.append(contentsOf: tasksToRun)
@@ -295,6 +311,39 @@ public struct GradleTask: Task {
             apkPath: finalApkPath,
             allArtifactPaths: allCopiedPaths
         )
+    }
+
+    // MARK: - Version Override
+
+    /// Gradle init script that sets `versionCode`/`versionName` on every output of every application variant
+    /// through `androidComponents.onVariants`, so a hardcoded `versionCode = 59` in `build.gradle(.kts)` cannot
+    /// win over the version the flow resolved. Returns nil when there is nothing valid to set.
+    static func versionOverrideInitScript(versionCode: String?, versionName: String?) -> String? {
+        let code = versionCode.flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }.flatMap { $0 > 0 ? $0 : nil }
+        let name = versionName.flatMap { $0.isEmpty ? nil : $0 }
+        guard code != nil || name != nil else { return nil }
+
+        var setters: [String] = []
+        if let code { setters.append("output.versionCode.set(\(code))") }
+        if let name { setters.append("output.versionName.set('\(groovySingleQuoted(name))')") }
+
+        return """
+        allprojects {
+            plugins.withId("com.android.application") {
+                def components = project.extensions.getByName("androidComponents")
+                components.onVariants(components.selector().all()) { variant ->
+                    variant.outputs.each { output ->
+                        \(setters.joined(separator: "\n                "))
+                    }
+                }
+            }
+        }
+        """
+    }
+
+    /// Escapes a value for a Groovy single-quoted string literal.
+    static func groovySingleQuoted(_ value: String) -> String {
+        value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
     }
 
     // MARK: - Task Name Resolution

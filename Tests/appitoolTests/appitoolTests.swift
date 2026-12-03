@@ -162,8 +162,8 @@ import ArgumentParser
     #expect(try BuildIOSCommand.parse(["--no-silent"]).silent == false)
     #expect(try BuildAndroidCommand.parse([]).silent == true)
     #expect(try BuildAndroidCommand.parse(["--no-silent"]).silent == false)
-    #expect(try MatchAndroidCommand.parse([]).silent == true)
-    #expect(try MatchAndroidCommand.parse(["--no-silent"]).silent == false)
+    #expect(try MatchAndroidSyncCommand.parse([]).silent == true)
+    #expect(try MatchAndroidSyncCommand.parse(["--no-silent"]).silent == false)
 }
 
 @Test func testRemovedShortFlagsAreRejected() throws {
@@ -215,12 +215,12 @@ import ArgumentParser
     #expect(renamed.teamId == "TEAM123")
 
     let matchAndroid = try #require(
-        try appitool.parseAsRoot(["match", "android", "--keystore-password", "secret"]) as? MatchAndroidCommand
+        try appitool.parseAsRoot(["match", "android", "--keystore-password", "secret"]) as? MatchAndroidSyncCommand
     )
     #expect(matchAndroid.keystorePassword == "secret")
 
     let matchAndroidAdd = try #require(
-        try appitool.parseAsRoot(["match", "android", "-k", "./release.keystore"]) as? MatchAndroidCommand
+        try appitool.parseAsRoot(["match", "android", "-k", "./release.keystore"]) as? MatchAndroidSyncCommand
     )
     #expect(matchAndroidAdd.keystore == "./release.keystore")
 

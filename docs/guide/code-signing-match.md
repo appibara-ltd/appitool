@@ -8,7 +8,7 @@
 2. **Decrypt Assets (`MatchEncryption`)**: Decrypts certificates, provisioning profiles, and Android keystores in-place using `MATCH_PASSWORD`.
 3. **Sync / Prune / Nuke / Add**:
    - **iOS**: Validates certificates and profiles against Apple Developer Portal (when App Store Connect API credentials are supplied), creates missing/expired assets when writable, imports `.p12` certificates into a dedicated macOS Keychain, and installs `.mobileprovision` / `.provisionprofile` files for Xcode.
-   - **Android**: Resolves `<packageName>.keystore` (or `.jks` / `.p12`) and `<packageName>.json` credential metadata, or encrypts and pushes a new keystore when adding.
+   - **Android**: Resolves `<packageName>.keystore` (or `.jks` / `.p12`) and `<packageName>.json` credential metadata, or encrypts and pushes a keystore when adding (`match android sync -k`) or creating one (`match android create`, which generates a PKCS#12 keystore without `keytool` and never replaces an existing one).
 4. **Re-encrypt & Push**: Encrypts modified assets using Match V2 (`AES-256-GCM`), commits with `-c commit.gpgsign=false` so global signing configs never prompt interactively, and pushes changes back to the remote Git repository.
 
 ---

@@ -5,6 +5,8 @@ public struct MatchAndroidConfig: Sendable {
     public enum Action: String, Sendable, CaseIterable {
         case sync
         case add
+        /// Generate a new keystore (see `newKeystore`) and add it.
+        case create
     }
 
     public enum BuildType: String, Sendable, CaseIterable {
@@ -48,7 +50,10 @@ public struct MatchAndroidConfig: Sendable {
     /// If true, suppress verbose output.
     public let silent: Bool
 
-    public init(
+    /// Keystore to generate (required for `.create`). Its alias and password are stored as the metadata.
+    let newKeystore: AndroidKeystoreGenerator.Options?
+
+    init(
         gitUrl: String,
         gitBranch: String = "master",
         gitToken: String? = nil,
@@ -60,8 +65,10 @@ public struct MatchAndroidConfig: Sendable {
         alias: String? = nil,
         storePassword: String? = nil,
         keyPassword: String? = nil,
-        silent: Bool = false
+        silent: Bool = false,
+        newKeystore: AndroidKeystoreGenerator.Options? = nil
     ) {
+        self.newKeystore = newKeystore
         self.gitUrl = gitUrl
         self.gitBranch = gitBranch
         self.gitToken = gitToken

@@ -71,7 +71,28 @@ struct GradleTaskCoverageTests {
         #expect(args.contains("-Dorg.gradle.daemon=false"))
         #expect(args.contains("-Pandroid.injected.signing.key.alias=up"))
         #expect(args.contains("-PversionCode=42"))
+        // The version is also forced through an init script, deleted after the build.
+        let initIndex = try #require(args.firstIndex(of: "-I"))
+        let scriptPath = args[initIndex + 1]
+        #expect(scriptPath.contains("appitool-version-"))
+        #expect(!FileManager.default.fileExists(atPath: scriptPath))
         #expect(Array(args.suffix(2)) == ["clean", "bundleStagingRelease"])
+    }
+
+    @Test("version override init script sets versionCode and versionName through the variant API")
+    func versionOverrideInitScript() throws {
+        let script = try #require(GradleTask.versionOverrideInitScript(versionCode: "60", versionName: "1.0.2"))
+        #expect(script.contains("plugins.withId(\"com.android.application\")"))
+        #expect(script.contains("components.onVariants(components.selector().all())"))
+        #expect(script.contains("output.versionCode.set(60)"))
+        #expect(script.contains("output.versionName.set('1.0.2')"))
+
+        let codeOnly = try #require(GradleTask.versionOverrideInitScript(versionCode: "7", versionName: nil))
+        #expect(codeOnly.contains("output.versionCode.set(7)") && !codeOnly.contains("versionName"))
+
+        #expect(GradleTask.versionOverrideInitScript(versionCode: "abc", versionName: nil) == nil)
+        #expect(GradleTask.versionOverrideInitScript(versionCode: "0", versionName: "") == nil)
+        #expect(GradleTask.groovySingleQuoted(#"1.0 'beta' \x"#) == #"1.0 \'beta\' \\x"#)
     }
 
     @Test("run without output directory returns discovered APKs from the fallback build/outputs search")

@@ -21,7 +21,7 @@ struct MatchOptionsTests {
         #expect(matchIOS.matchOptions.storage.matchGitToken == "tok_123")
         #expect(matchIOS.matchOptions.storage.matchPassword == "secret_pass")
 
-        let matchAndroid = try MatchAndroidCommand.parse(args)
+        let matchAndroid = try MatchAndroidSyncCommand.parse(args)
         #expect(matchAndroid.matchOptions.matchGitUrl == "https://github.com/example/certs.git")
         #expect(matchAndroid.matchOptions.matchGitBranch == "develop")
         #expect(matchAndroid.matchOptions.matchGitToken == "tok_123")
@@ -105,13 +105,13 @@ struct MatchOptionsTests {
         }
 
         #expect(throws: (any Error).self) {
-            try MatchAndroidCommand.parse(["--git-url", "https://github.com/example/certs.git"])
+            try MatchAndroidSyncCommand.parse(["--git-url", "https://github.com/example/certs.git"])
         }
         #expect(throws: (any Error).self) {
-            try MatchAndroidCommand.parse(["--password", "secret"])
+            try MatchAndroidSyncCommand.parse(["--password", "secret"])
         }
         #expect(throws: (any Error).self) {
-            try MatchAndroidCommand.parse(["-g", "https://github.com/example/certs.git"])
+            try MatchAndroidSyncCommand.parse(["-g", "https://github.com/example/certs.git"])
         }
 
         #expect(throws: (any Error).self) {
@@ -135,7 +135,7 @@ struct MatchOptionsTests {
                 try BuildAndroidCommand.parse(flag)
             }
             #expect(throws: (any Error).self) {
-                try MatchAndroidCommand.parse(flag)
+                try MatchAndroidSyncCommand.parse(flag)
             }
         }
     }
