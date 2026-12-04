@@ -110,6 +110,8 @@ jobs:
           - arch: aarch64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
+    # Official multi-arch Swift image: no toolchain download. Keep the tag in sync with SWIFT_VERSION.
+    container: swift:6.4.3-noble
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7

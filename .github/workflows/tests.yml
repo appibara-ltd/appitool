@@ -82,6 +82,8 @@ jobs:
   build-linux:
     name: Build Linux (x86_64)
     runs-on: ubuntu-24.04
+    # Official Swift image: no toolchain download. Keep the tag in sync with SWIFT_VERSION.
+    container: swift:6.4.3-noble
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
