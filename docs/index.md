@@ -51,7 +51,7 @@ curl -fsSL https://raw.githubusercontent.com/appibara-ltd/appitool/main/install.
 Verify the installation (you can also use the `aptl` shorthand symlink):
 
 ```bash
-appitool status
+appitool --version
 ```
 
 ## Release Flow at a Glance

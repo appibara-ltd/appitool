@@ -394,13 +394,13 @@ struct SelfUpdateProvenanceTests {
 /// The fixture attestations are for the real v0.11.0 archive, which is not checked in, so every local
 /// file here has a different digest and must be rejected. The accepting path is covered by
 /// `ReleaseAttestationVerifierTests`.
-@Suite("Verify Command", .serialized)
-struct VerifyCommandTests {
+@Suite("attestation verify", .serialized)
+struct AttestationVerifyCommandTests {
     private func run(_ router: StubRouter, _ args: [String]) async throws {
         let savedLoader = ReleaseAttestationVerifier.defaultTrustedRootLoader
         ReleaseAttestationVerifier.defaultTrustedRootLoader = AttestationFixtures.loader
         defer { ReleaseAttestationVerifier.defaultTrustedRootLoader = savedLoader }
-        let cmd: VerifyCommand = try CmdStub.parse(["verify"] + args)
+        let cmd: AttestationVerifyCommand = try CmdStub.parse(["attestation", "verify"] + args)
         try await DefaultNetworkStub.with(router) { _ in try await cmd.execute() }
     }
 
@@ -413,13 +413,13 @@ struct VerifyCommandTests {
 
     @Test("Parses -f/--file and --bundle; has no gh cross-check option")
     func parsesOptions() throws {
-        let cmd: VerifyCommand = try CmdStub.parse(["verify", "-f", "a.tar.gz", "--bundle", "b.jsonl"])
+        let cmd: AttestationVerifyCommand = try CmdStub.parse(["attestation", "verify", "-f", "a.tar.gz", "--bundle", "b.jsonl"])
         #expect(cmd.file == "a.tar.gz")
         #expect(cmd.bundle == "b.jsonl")
-        let long: VerifyCommand = try CmdStub.parse(["verify", "--file", "a.tar.gz"])
+        let long: AttestationVerifyCommand = try CmdStub.parse(["attestation", "verify", "--file", "a.tar.gz"])
         #expect(long.bundle == nil)
-        #expect(throws: (any Error).self) { try CmdStub.parse(["verify"], as: VerifyCommand.self) }
-        #expect(throws: (any Error).self) { try CmdStub.parse(["verify", "-f", "a.tar.gz", "--skip-gh"], as: VerifyCommand.self) }
+        #expect(throws: (any Error).self) { try CmdStub.parse(["attestation", "verify"], as: AttestationVerifyCommand.self) }
+        #expect(throws: (any Error).self) { try CmdStub.parse(["attestation", "verify", "-f", "a.tar.gz", "--skip-gh"], as: AttestationVerifyCommand.self) }
         #expect(long.repo == "appibara-ltd/appitool")
         #expect(long.signerWorkflow == nil)
         #expect(long.predicateType == "https://slsa.dev/provenance/v1")
@@ -428,10 +428,10 @@ struct VerifyCommandTests {
     @Test("Rejects malformed --repo, --signer-workflow, and --predicate-type values")
     func rejectsBadPolicyOptions() {
         for args in [["--repo", "appitool"], ["--repo", "o/r/../x"], ["--signer-workflow", "o/r"], ["--predicate-type", " "]] {
-            #expect(throws: (any Error).self, "\(args)") { try CmdStub.parse(["verify", "-f", "a.tar.gz"] + args, as: VerifyCommand.self) }
+            #expect(throws: (any Error).self, "\(args)") { try CmdStub.parse(["attestation", "verify", "-f", "a.tar.gz"] + args, as: AttestationVerifyCommand.self) }
         }
-        let cmd: VerifyCommand = try! CmdStub.parse([
-            "verify", "-f", "a.tar.gz", "--repo", "o/r",
+        let cmd: AttestationVerifyCommand = try! CmdStub.parse([
+            "attestation", "verify", "-f", "a.tar.gz", "--repo", "o/r",
             "--signer-workflow", "https://github.com/o/r/.github/workflows/build.yml@refs/heads/main",
             "--predicate-type", "https://example.com/predicate/v1",
         ])
@@ -453,12 +453,12 @@ struct VerifyCommandTests {
 
     @Test("Parses the provenance options")
     func parsesProvenanceOptions() throws {
-        let ios: VerifyCommand = try CmdStub.parse(["verify", "-f", "a.ipa", "-b", "com.acme.app", "-d", "appstore"])
+        let ios: AttestationVerifyCommand = try CmdStub.parse(["attestation", "verify", "-f", "a.ipa", "-b", "com.acme.app", "-d", "appstore"])
         #expect(try ios.provenanceExpectations() == ProvenanceExpectations(
             buildType: ProvenanceExpectations.appitoolIOSBuildType, externalParameters: ["bundleId": "com.acme.app", "distribution": "appstore"]))
-        let android: VerifyCommand = try CmdStub.parse(["verify", "-f", "a.aab", "--package-name", "com.acme.app", "--distribution", "adhoc"])
+        let android: AttestationVerifyCommand = try CmdStub.parse(["attestation", "verify", "-f", "a.aab", "--package-name", "com.acme.app", "--distribution", "adhoc"])
         #expect(try android.provenanceExpectations()?.buildType == ProvenanceExpectations.appitoolAndroidBuildType)
-        let plain: VerifyCommand = try CmdStub.parse(["verify", "-f", "a.tar.gz"])
+        let plain: AttestationVerifyCommand = try CmdStub.parse(["attestation", "verify", "-f", "a.tar.gz"])
         #expect(try plain.provenanceExpectations() == nil)
     }
 
@@ -467,7 +467,7 @@ struct VerifyCommandTests {
         for args in [["-b", "com.a", "--package-name", "com.a"], ["-d", "appstore"], ["--build-type", "nope"],
                      ["-b", "com.a", "--build-type", ProvenanceExpectations.appitoolAndroidBuildType],
                      ["-b", "com.a", "--predicate-type", "https://in-toto.io/attestation/release/v0.2"], ["-d", "beta", "-b", "com.a"]] {
-            #expect(throws: (any Error).self, "\(args)") { try CmdStub.parse(["verify", "-f", "a.ipa"] + args, as: VerifyCommand.self) }
+            #expect(throws: (any Error).self, "\(args)") { try CmdStub.parse(["attestation", "verify", "-f", "a.ipa"] + args, as: AttestationVerifyCommand.self) }
         }
     }
 

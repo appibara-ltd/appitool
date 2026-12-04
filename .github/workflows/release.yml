@@ -233,7 +233,7 @@ jobs:
           sha256sum appitool-darwin-arm64.tar.gz appitool-linux-x86_64.tar.gz appitool-linux-arm64.tar.gz > checksums.txt
 
       # Required: `self-update` always verifies this attestation (sigstore-swift, cross-checked with
-      # `gh` when installed), `appitool verify` checks it with sigstore-swift, and install.sh verifies
+      # `gh` when installed), `appitool attestation verify` checks it with sigstore-swift, and install.sh verifies
       # it with `gh` when installed, so a release must never be published without one.
       - name: Generate Artifact Attestation
         uses: actions/attest-build-provenance@v4

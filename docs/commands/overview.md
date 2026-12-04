@@ -13,7 +13,7 @@ Store commands follow `appitool <store> <resource> <action>`: a plural resource 
 | [`flow`](/commands/flow) | `ios`, `android` | Runs the automated 7-stage release orchestration pipeline. |
 | [`build`](/commands/build) | `ios`, `android` | Compiles and packages iOS (`.xcarchive`/`.ipa`) and Android (`.aab`/`.apk`) artifacts directly. |
 | [`check`](/commands/check) | `ios`, `android` | Queries remote store/distribution metadata and latest build numbers. |
-| [`match`](/commands/match) | `ios` *(default)*, `android` | Syncs, prunes, nukes, or adds Git-encrypted certificates, profiles, and keystores, and creates new Android keystores. |
+| [`match`](/commands/match) | `ios`, `android` | Syncs, prunes, nukes, or adds Git-encrypted certificates, profiles, and keystores, and creates new Android keystores. |
 | [`apple`](/commands/apple) | `apps`, `versions`, `identifiers`, `capabilities`, `profiles`, `certificates`, `devices`, `users`, `invitations`, `assets`, `metadata`, `categories` | Manages App Store Connect & Developer Portal apps and versions, identifiers, capabilities, profiles, certificates, devices, team users, invitations, store assets (screenshots, product page header, search results), and listing metadata, and lists App Store category IDs. |
 | [`google`](/commands/google) | `apps`, `signing-certs`, `users`, `invitations`, `assets`, `metadata` | Lists accessible apps and signing certificate fingerprints, and manages Google Play Console store visuals and screenshots (`list`, `upload`, `download`, `delete`, `types`, `specs`), store listing text (`list`, `download`, `upload`), and Play Console users, invitations, and per-app access. |
 | [`firebase`](/commands/firebase) | `apps`, `fingerprints`, `releases`, `groups`, `users`, `firestore` | Manages Firebase apps, App Distribution releases/groups, Firebase Auth users, and Cloud Firestore collections/documents. |
@@ -23,10 +23,8 @@ Store commands follow `appitool <store> <resource> <action>`: a plural resource 
 | [`kokono`](/commands/kokono) | — | Sends push notifications to KokoNo webhooks (plain or E2E encrypted). |
 | [`slack`](/commands/slack) | — | Sends Slack messages via an incoming webhook or a bot token (`chat.postMessage`: any channel, thread replies). |
 | [`self-update`](/commands/self-update) | — | Checks GitHub Releases and updates the `appitool` binary with SHA256 and build provenance verification (sigstore-swift, cross-checked with `gh` when installed). |
-| [`verify`](/commands/verify) | — | Verifies any file's GitHub artifact attestation with sigstore-swift; `--repo` / `--signer-workflow` / `--predicate-type` default to appitool's release attestations, `--build-type` / `-b` / `--package-name` / `-d` check what the SLSA provenance says was built, and `--key` verifies key-signed attestations. |
-| [`attestation`](/commands/attestation) | `keys create` | Creates an ECDSA P-256 key pair for `flow --attest --attest-key` (private key) and `verify --key` (public key), without OpenSSL. |
+| [`attestation`](/commands/attestation) | `verify`, `keys create` | `verify` checks any file's GitHub artifact attestation with sigstore-swift (`--repo` / `--signer-workflow` / `--predicate-type` default to appitool's release attestations, `--build-type` / `-b` / `--package-name` / `-d` check what the SLSA provenance says was built, and `--key` verifies key-signed attestations). `keys create` makes an ECDSA P-256 key pair for `flow --attest --attest-key` (private key) and `attestation verify --key` (public key), without OpenSSL. |
 | [`skills`](/commands/skills) | `install` | Installs the appitool agent skill into `.agents/skills/` (Codex, Cursor, ...) and links it into `.claude/skills/` (Claude Code). |
-| [`status`](/commands/status) | — | Displays the tool name, purpose, and active version. |
 
 ---
 

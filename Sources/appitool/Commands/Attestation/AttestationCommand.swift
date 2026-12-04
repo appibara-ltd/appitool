@@ -1,12 +1,13 @@
 import ArgumentParser
 import Foundation
 
-/// Build provenance attestation utilities (`flow --attest`, `verify`).
+/// Build provenance attestation utilities (`flow --attest`, `attestation verify`).
 struct AttestationCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "attestation",
-        abstract: "Manage keys for build provenance attestations (flow --attest --attest-key, verify --key).",
+        abstract: "Verify build provenance attestations and manage their signing keys (flow --attest, --attest-key).",
         subcommands: [
+            AttestationVerifyCommand.self,
             AttestationKeysCommand.self,
         ]
     )

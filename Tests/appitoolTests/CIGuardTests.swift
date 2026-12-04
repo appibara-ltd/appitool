@@ -167,9 +167,9 @@ struct CIGuardTests {
         #expect(syncDefaultIOS.type == "adhoc")
         #expect(syncDefaultIOS.isDestructive == false)
 
-        let syncDefaultMatch = try #require(try appitool.parseAsRoot(["--ci", "match", "--type", "appstore"]) as? MatchIOSSyncCommand)
-        #expect(syncDefaultMatch.isDestructive == false)
-        #expect(syncDefaultMatch.ciSkipResolution(environment: ["CI": "true"]) == nil)
+        // `match` has no default platform: ios or android must be given.
+        #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["--ci", "match", "--type", "appstore"]) }
+        #expect(!(try appitool.parseAsRoot(["match"]) is MatchIOSSyncCommand))
 
         // Removed action flags, positional types, and options belonging to other actions are rejected.
         for args in [
@@ -193,8 +193,8 @@ struct CIGuardTests {
 
     @Test("Non-destructive commands accept --ci without skipping and -c short flags remain intact")
     func nonDestructiveAndShortFlagNonCollision() throws {
-        _ = try appitool.parseAsRoot(["--ci", "status"])
-        _ = try appitool.parseAsRoot(["status", "--ci"])
+        _ = try appitool.parseAsRoot(["--ci", "inspect"])
+        _ = try appitool.parseAsRoot(["inspect", "--ci"])
         _ = try appitool.parseAsRoot(["--ci", "clean", "--dry-run"])
 
         let listUsers = try #require(try appitool.parseAsRoot(["--ci", "apple", "users", "list"]) as? AppleListUsersCommand)

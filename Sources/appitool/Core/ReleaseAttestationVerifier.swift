@@ -79,7 +79,7 @@ struct ReleaseAttestationVerifier: Sendable {
     let predicateType: String
     /// What the SLSA provenance must say (build type, external parameters), or `nil` to skip.
     let provenance: ProvenanceExpectations?
-    /// With a key (DER SubjectPublicKeyInfo), bundles must be signed by it (`verify --key`) and carry
+    /// With a key (DER SubjectPublicKeyInfo), bundles must be signed by it (`attestation verify --key`) and carry
     /// a signed timestamp from a public-good timestamp authority, instead of a GitHub Actions
     /// certificate; `repo` and `signerWorkflow` are then not checked.
     let publicKeySPKI: Data?
@@ -262,7 +262,7 @@ struct ReleaseAttestationVerifier: Sendable {
         return provenance.mismatch(predicateJSON: try? result.statement?.predicate?.jsonUTF8Data())
     }
 
-    /// `verify --key`: at least one bundle must be signed by the key (no certificate), with a signed
+    /// `attestation verify --key`: at least one bundle must be signed by the key (no certificate), with a signed
     /// timestamp that verifies against the public-good trusted root, over the artifact's digest.
     func verifyWithKey(_ spki: Data, bundles: [Data], digest: Data) async throws {
         let parsed = bundles.compactMap { try? SigstoreBundle.Bundle(json: $0) }

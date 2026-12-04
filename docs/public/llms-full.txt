@@ -1,7 +1,7 @@
 # appitool — Complete CLI Documentation
 
 > Unified CLI utility for Apple App Store Connect and Google Play operations.
-> Version: 0.11.19
+> Version: 0.11.23
 > Generated automatically from VitePress Markdown documentation.
 
 ---
@@ -424,7 +424,7 @@ Same stages and requirements as `IOSAdHocPreset`, with development signing:
 - **Stage Execution**:
   - `setup`: Extracts `packageName`, `applicationId`, `namespace`, `versionName`, `versionCode`, and flavors via regex (`AndroidTasks.getAndroidIdentifiers`) and Gradle evaluation (`evaluateAppInfoViaGradle`). When `--flavor` / `ANDROID_FLAVOR` is set, the selected flavor's effective `applicationId` (unless `--package-name` is given), `versionName`, and `versionCode` are used, and a warning is logged if the flavor is not found. If `MATCH_GIT_URL` and `MATCH_PASSWORD` are configured, resolves the release keystore via `AndroidPresetHelpers.resolveMatchKeystore` (the flow fails if the package name is unknown or the Match lookup fails, instead of building unsigned). Queries Google Play Console (`internal` track) for the latest `versionCode`.
   - `prebuild`: Sets `versionCode` to `max(googleplay_version_code, project versionCode) + 1` in `context.buildNumber`.
-  - `build`: Executes Gradle `bundleRelease` (or `bundle<Flavor>Release` with `--flavor`) producing an `.aab` with `-PversionCode` and `-PversionName` plus Match signing config if present.
+  - `build`: Executes Gradle `bundleRelease` (or `bundle<Flavor>Release` with `--flavor`) producing an `.aab` with the resolved `versionCode` and `versionName` plus Match signing config if present. Both are passed as `-PversionCode`/`-PversionName`; the `versionCode` is also set on every application variant output through a temporary Gradle init script (`androidComponents.onVariants`), so it applies even when `build.gradle(.kts)` hardcodes it. The `versionName` stays as the project defines it unless `--app-version` is passed, which sets it the same way. `--build-number` replaces the automatic increment on both platforms; a value not above the store's latest becomes latest + 1. With `-d appstore`, setup stops the flow when the version was already released (App Store: approved version the same or higher; Google Play: production release with that `versionName`); `--no-version-check` skips this check.
   - `postbuild`: Verifies `.aab` existence and logs file size.
   - `prerelease`: Generates plain-text release notes (max 500 chars for Google Play) from commits since the latest `🤖_*` tag (excluding `*_adhoc` / `*_development`) via `GenerateReleaseNotesTask`.
   - `release`: Uploads `.aab` and generated release notes to Google Play Console `internal` track with `releaseStatus: .completed` via `UploadToGooglePlayConsoleTask`.
@@ -481,7 +481,7 @@ Same stages and requirements as `AndroidAdHocPreset`, with a debug build:
 2. **Decrypt Assets (`MatchEncryption`)**: Decrypts certificates, provisioning profiles, and Android keystores in-place using `MATCH_PASSWORD`.
 3. **Sync / Prune / Nuke / Add**:
    - **iOS**: Validates certificates and profiles against Apple Developer Portal (when App Store Connect API credentials are supplied), creates missing/expired assets when writable, imports `.p12` certificates into a dedicated macOS Keychain, and installs `.mobileprovision` / `.provisionprofile` files for Xcode.
-   - **Android**: Resolves `<packageName>.keystore` (or `.jks` / `.p12`) and `<packageName>.json` credential metadata, or encrypts and pushes a new keystore when adding.
+   - **Android**: Resolves `<packageName>.keystore` (or `.jks` / `.p12`) and `<packageName>.json` credential metadata, or encrypts and pushes a keystore when adding (`match android sync -k`) or creating one (`match android create`, which generates a PKCS#12 keystore without `keytool` and never replaces an existing one).
 4. **Re-encrypt & Push**: Encrypts modified assets using Match V2 (`AES-256-GCM`), commits with `-c commit.gpgsign=false` so global signing configs never prompt interactively, and pushes changes back to the remote Git repository.
 
 ---
@@ -577,7 +577,7 @@ Store commands follow `appitool <store> <resource> <action>`: a plural resource 
 | [`flow`](https://appitool.appibara.com/commands/flow) | `ios`, `android` | Runs the automated 7-stage release orchestration pipeline. |
 | [`build`](https://appitool.appibara.com/commands/build) | `ios`, `android` | Compiles and packages iOS (`.xcarchive`/`.ipa`) and Android (`.aab`/`.apk`) artifacts directly. |
 | [`check`](https://appitool.appibara.com/commands/check) | `ios`, `android` | Queries remote store/distribution metadata and latest build numbers. |
-| [`match`](https://appitool.appibara.com/commands/match) | `ios` *(default)*, `android` | Syncs, prunes, nukes, or adds Git-encrypted certificates, profiles, and keystores. |
+| [`match`](https://appitool.appibara.com/commands/match) | `ios`, `android` | Syncs, prunes, nukes, or adds Git-encrypted certificates, profiles, and keystores, and creates new Android keystores. |
 | [`apple`](https://appitool.appibara.com/commands/apple) | `apps`, `versions`, `identifiers`, `capabilities`, `profiles`, `certificates`, `devices`, `users`, `invitations`, `assets`, `metadata`, `categories` | Manages App Store Connect & Developer Portal apps and versions, identifiers, capabilities, profiles, certificates, devices, team users, invitations, store assets (screenshots, product page header, search results), and listing metadata, and lists App Store category IDs. |
 | [`google`](https://appitool.appibara.com/commands/google) | `apps`, `signing-certs`, `users`, `invitations`, `assets`, `metadata` | Lists accessible apps and signing certificate fingerprints, and manages Google Play Console store visuals and screenshots (`list`, `upload`, `download`, `delete`, `types`, `specs`), store listing text (`list`, `download`, `upload`), and Play Console users, invitations, and per-app access. |
 | [`firebase`](https://appitool.appibara.com/commands/firebase) | `apps`, `fingerprints`, `releases`, `groups`, `users`, `firestore` | Manages Firebase apps, App Distribution releases/groups, Firebase Auth users, and Cloud Firestore collections/documents. |
@@ -587,10 +587,8 @@ Store commands follow `appitool <store> <resource> <action>`: a plural resource 
 | [`kokono`](https://appitool.appibara.com/commands/kokono) | — | Sends push notifications to KokoNo webhooks (plain or E2E encrypted). |
 | [`slack`](https://appitool.appibara.com/commands/slack) | — | Sends Slack messages via an incoming webhook or a bot token (`chat.postMessage`: any channel, thread replies). |
 | [`self-update`](https://appitool.appibara.com/commands/self-update) | — | Checks GitHub Releases and updates the `appitool` binary with SHA256 and build provenance verification (sigstore-swift, cross-checked with `gh` when installed). |
-| [`verify`](https://appitool.appibara.com/commands/verify) | — | Verifies any file's GitHub artifact attestation with sigstore-swift; `--repo` / `--signer-workflow` / `--predicate-type` default to appitool's release attestations, `--build-type` / `-b` / `--package-name` / `-d` check what the SLSA provenance says was built, and `--key` verifies key-signed attestations. |
-| [`attestation`](https://appitool.appibara.com/commands/attestation) | `keys create` | Creates an ECDSA P-256 key pair for `flow --attest --attest-key` (private key) and `verify --key` (public key), without OpenSSL. |
+| [`attestation`](https://appitool.appibara.com/commands/attestation) | `verify`, `keys create` | `verify` checks any file's GitHub artifact attestation with sigstore-swift (`--repo` / `--signer-workflow` / `--predicate-type` default to appitool's release attestations, `--build-type` / `-b` / `--package-name` / `-d` check what the SLSA provenance says was built, and `--key` verifies key-signed attestations). `keys create` makes an ECDSA P-256 key pair for `flow --attest --attest-key` (private key) and `attestation verify --key` (public key), without OpenSSL. |
 | [`skills`](https://appitool.appibara.com/commands/skills) | `install` | Installs the appitool agent skill into `.agents/skills/` (Codex, Cursor, ...) and links it into `.claude/skills/` (Claude Code). |
-| [`status`](https://appitool.appibara.com/commands/status) | — | Displays the tool name, purpose, and active version. |
 
 ---
 
@@ -748,8 +746,11 @@ Executes the automated release flow for iOS.
 | `-s, --scheme <scheme>` | `XCODE_SCHEME` | Xcode scheme to build. Auto-inferred if omitted. |
 | `-c, --configuration <config>` | `XCODE_CONFIGURATION` | Build configuration (`Debug`, `Release`). |
 | `--firebase-app-id <id>` | `FIREBASE_IOS_APP_ID` | Firebase App ID for iOS (used for Ad-Hoc / Firebase distribution). |
+| `--app-version <version>` | project `MARKETING_VERSION` | Marketing version (`CFBundleShortVersionString`) to build, e.g. `1.2.0`: one to three period-separated integers. Passed to `xcodebuild archive` as `MARKETING_VERSION=<version>`, so `Info.plist` must use `$(MARKETING_VERSION)` (the Xcode default). The project file is not changed. |
+| `--build-number <number>` | `max(project, store) + 1` | Build number (`CFBundleVersion`) to build, e.g. `42` or `1.0.42`. Skips the automatic increment. When it is not above the latest store build number, the flow logs it and uses latest + 1 instead (integer build numbers only). |
 | `--silent` / `--no-silent` | `true` (`--silent`) | Suppress (`--silent`) or stream (`--no-silent`) `xcodebuild` and Match stdout logs. |
 | `--wait-processing` / `--no-wait-processing` | `true` (`--wait-processing`) | Wait for App Store Connect build processing to apply TestFlight release notes (use `--no-wait-processing` to return immediately after upload even when release notes were generated). |
+| `--version-check` / `--no-version-check` | `true` (`--version-check`) | With `-d appstore`, stop before building when the version was already released (see [Released version check](#released-version-check-d-appstore)). `--no-version-check` skips it. |
 | `--attest` | `false` | Sign SLSA build provenance for the `.ipa` with Sigstore and write `<ipa>.sigstore.json` (see [Build provenance](#build-provenance-attest)). GitHub Actions only. |
 | `--attest-key <key>` | `APPITOOL_ATTEST_KEY` | With `--attest`, sign with this ECDSA P-256 private key (file path, Base64, or inline PEM as `--attest-key=<pem>`) instead of the GitHub Actions identity; nothing is logged publicly. |
 
@@ -759,6 +760,10 @@ Plus shared option groups:
 - [`MatchOptions`](https://appitool.appibara.com/commands/overview#matchoptions) (`--match-git-url`, `--match-git-branch`, `--match-git-token`, `--match-password`, `--keychain-name`, `--keychain-password`, `--team-id`, `--readonly`)
 - [`NotificationOptions`](https://appitool.appibara.com/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-public-key`)
 - [`ReleaseNotesOptions`](https://appitool.appibara.com/commands/overview#releasenotesoptions) (`--release-notes`, `--notes-from`, `--notes-locale`)
+
+### Released version check (`-d appstore`)
+
+Before building, the App Store flow reads the app's App Store versions. If the marketing version (the project's, or `--app-version`) was already approved — `ACCEPTED`, `PENDING_DEVELOPER_RELEASE`, `PENDING_APPLE_RELEASE`, `PROCESSING_FOR_DISTRIBUTION`, `READY_FOR_DISTRIBUTION`, `REPLACED_WITH_NEW_VERSION` (or the older `READY_FOR_SALE`-style states) — or is lower than an approved version, the flow stops with an error: App Store Connect accepts no new builds for that version. `-d adhoc` and `-d development` are not checked, and `--no-version-check` skips the check.
 
 ### Examples
 
@@ -771,6 +776,9 @@ appitool flow ios -d adhoc --no-silent
 
 # Validate configuration and dry-run build increment
 appitool flow ios -d appstore --dry-run
+
+# Build an explicit version and build number
+appitool flow ios -d appstore --app-version 1.2.0 --build-number 42
 ```
 
 ---
@@ -793,7 +801,10 @@ Executes the automated release flow for Android.
 | `--format <format>` | `aab` for `appstore`; `apk` for `adhoc`/`development` | Packaging format (`aab` or `apk`). `-d appstore` requires `aab` (Google Play rejects APKs); `--format apk` with `appstore` fails validation. |
 | `--flavor <name>` | `ANDROID_FLAVOR` | Gradle product flavor (e.g., `production`, `staging`). Builds `bundle<Flavor>Release` / `assemble<Flavor>Release`, resolves flavor-specific `applicationId` (when `--package-name` is omitted), `versionName`, and `versionCode`, and names the artifact `<Target>_<flavor>_release`. |
 | `--firebase-app-id <id>` | `FIREBASE_ANDROID_APP_ID` | Firebase App ID for Android (used for Ad-Hoc / Firebase distribution). |
+| `--app-version <name>` | project `versionName` | `versionName` to build, e.g. `1.2.0`. Set on every variant output, replacing flavor or build type `versionNameSuffix`. Without it the project's `versionName` is kept as is. |
+| `--build-number <code>` | `max(project, store) + 1` | `versionCode` to build: an integer from `1` to `2100000000`. Skips the automatic increment. When it is not above the latest store `versionCode`, the flow logs it and uses latest + 1 instead. |
 | `--silent` / `--no-silent` | `true` (`--silent`) | Suppress (`--silent`) or show (`--no-silent`) Gradle and Match output. |
+| `--version-check` / `--no-version-check` | `true` (`--version-check`) | With `-d appstore`, stop before building when the `versionName` was already released on production (see [Released versionName check](#released-versionname-check-d-appstore)). `--no-version-check` skips it. |
 | `--attest` | `false` | Sign SLSA build provenance for the `.aab`/`.apk` with Sigstore and write `<artifact>.sigstore.json` (see [Build provenance](#build-provenance-attest)). GitHub Actions only. |
 | `--attest-key <key>` | `APPITOOL_ATTEST_KEY` | With `--attest`, sign with this ECDSA P-256 private key (file path, Base64, or inline PEM as `--attest-key=<pem>`) instead of the GitHub Actions identity; nothing is logged publicly. |
 
@@ -802,6 +813,10 @@ Plus shared option groups:
 - [`MatchStorageOptions`](https://appitool.appibara.com/commands/overview#matchstorageoptions) (`--match-git-url`, `--match-git-branch`, `--match-git-token`, `--match-password`)
 - [`NotificationOptions`](https://appitool.appibara.com/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-public-key`)
 - [`ReleaseNotesOptions`](https://appitool.appibara.com/commands/overview#releasenotesoptions) (`--release-notes`, `--notes-from`, `--notes-locale`)
+
+### Released versionName check (`-d appstore`)
+
+Before building, the Google Play flow reads the app's tracks. If a **production** release with status `completed`, `inProgress`, or `halted` is named after the `versionName` (the project's, or `--app-version`) — as `1.2.0`, or Play Console's default `60 (1.2.0)` — the flow stops with an error. Play itself accepts a reused `versionName`; this check prevents shipping a new build under one already live. Internal and other testing tracks are not checked, and when the tracks cannot be read the flow logs a warning and continues. `-d adhoc` and `-d development` are not checked, and `--no-version-check` skips the check.
 
 ### Examples
 
@@ -817,6 +832,9 @@ appitool flow android -d appstore --flavor production
 
 # Dry-run Android Ad-Hoc flow
 appitool flow android -d adhoc --dry-run
+
+# Build an explicit versionName and versionCode
+appitool flow android -d appstore --app-version 1.2.0 --build-number 60
 ```
 
 ---
@@ -853,7 +871,7 @@ steps:
 Verify with the public key:
 
 ```bash
-appitool verify -f MyApp.ipa --bundle MyApp.ipa.sigstore.json --key attest-key.pub.pem -b com.acme.myapp -d adhoc
+appitool attestation verify -f MyApp.ipa --bundle MyApp.ipa.sigstore.json --key attest-key.pub.pem -b com.acme.myapp -d adhoc
 ```
 
 ```yaml
@@ -864,10 +882,10 @@ steps:
   - run: appitool flow ios -d adhoc --attest
 ```
 
-Check the result with [`appitool verify`](https://appitool.appibara.com/commands/verify):
+Check the result with [`appitool attestation verify`](https://appitool.appibara.com/commands/attestation#appitool-attestation-verify):
 
 ```bash
-appitool verify -f MyApp.ipa --bundle MyApp.ipa.sigstore.json --repo acme/myapp \
+appitool attestation verify -f MyApp.ipa --bundle MyApp.ipa.sigstore.json --repo acme/myapp \
   --signer-workflow acme/myapp/.github/workflows/release.yml -b com.acme.myapp -d adhoc
 ```
 
@@ -1060,7 +1078,7 @@ appitool check android -d appstore --package-name com.example.app
 
 # `appitool match`
 
-Synchronizes, prunes, nukes, or adds encrypted code signing certificates, provisioning profiles, and Android keystores stored in a Git repository. Fully compatible with Fastlane Match V1 (`AES-256-CBC`) and V2 (`AES-256-GCM`) encryption.
+Synchronizes, prunes, nukes, or adds encrypted code signing certificates, provisioning profiles, and Android keystores stored in a Git repository, and creates new Android keystores. Fully compatible with Fastlane Match V1 (`AES-256-CBC`) and V2 (`AES-256-GCM`) encryption.
 
 ## Synopsis
 
@@ -1068,10 +1086,11 @@ Synchronizes, prunes, nukes, or adds encrypted code signing certificates, provis
 appitool match ios [sync] [options]
 appitool match ios nuke [options]
 appitool match ios prune [options]
-appitool match android [options]
+appitool match android [sync] [options]
+appitool match android create [options]
 ```
 
-> `ios` is the `defaultSubcommand` of `match`, and `sync` is the `defaultSubcommand` of `match ios`, so `appitool match -t adhoc` runs `appitool match ios sync -t adhoc`. Actions (`sync`, `nuke`, `prune`) are subcommands; distribution types are always passed with `-t, --type`.
+> `match` has no default platform: always pass `ios` or `android`. `sync` is the `defaultSubcommand` of `match ios` and `match android`, so `appitool match ios -t adhoc` runs `appitool match ios sync -t adhoc` and `appitool match android -k release.keystore` runs `appitool match android sync -k release.keystore`. Actions (`sync`, `nuke`, `prune`, `create`) are subcommands; distribution types are always passed with `-t, --type`.
 
 ---
 
@@ -1157,6 +1176,12 @@ appitool match ios nuke -t development
 
 ## `appitool match android`
 
+Groups the Android keystore actions: `sync` (default) and `create`.
+
+---
+
+## `appitool match android sync`
+
 Syncs an encrypted Android keystore (`.keystore`, `.jks`, `.p12`) from Git storage or encrypts and adds a local keystore + metadata JSON into Git storage.
 
 ### Modes
@@ -1191,6 +1216,58 @@ appitool match android \
 
 # Sync release keystore from Match Git repository
 appitool match android --package-name com.example.app -c release
+```
+
+---
+
+## `appitool match android create`
+
+Creates a new signing keystore and adds it to Match Git storage, without `keytool` or a JDK. The keystore is a PKCS#12 file in the same layout `keytool -genkeypair -storetype PKCS12` writes, so Gradle, `keytool`, and Google Play read it like any other keystore:
+
+- an RSA key (2048 bits by default) and a self-signed SHA-256 certificate with a Subject Key Identifier,
+- the key encrypted with PBES2 (PBKDF2-HMAC-SHA256, AES-256-CBC), the certificate encrypted the same way,
+- an HMAC-SHA256 integrity check.
+
+With PKCS#12 the key password is the keystore password, so there is no `--key-password`.
+
+The keystore and its metadata JSON (alias and password) are encrypted and pushed exactly like `sync -k`, and the keystore is also copied to `~/.appitool/android/keystores/<packageName>.keystore`. `match android sync`, `build android`, and `flow android` then use it with no extra options.
+
+A keystore that already exists in Match for the same package and build type is never replaced: replacing a release key breaks app updates. To replace one on purpose, add it with `match android sync -k <path>`.
+
+### Options & Flags
+
+| Option / Flag | Default / `.env` Fallback | Description |
+|:---|:---|:---|
+| `--package-name <name>` | `GOOGLE_PACKAGE_NAME` or Gradle-resolved | Target Android application package name. |
+| `-c, --configuration <type>` | `release` | Build type (`release` or `debug`). |
+| `--alias <name>` | `ANDROID_KEY_ALIAS`, then `upload` | Key alias inside the keystore. |
+| `--keystore-password <pass>` | `ANDROID_KEYSTORE_PASSWORD`, then a random 32-character password | Keystore password, also the key password. At least 6 characters. A generated password is stored only in the encrypted Match metadata and is never printed. |
+| `--common-name <name>` | package name | Certificate common name (CN). |
+| `--organizational-unit <name>` | — | Certificate organizational unit (OU). |
+| `--organization <name>` | — | Certificate organization (O). |
+| `--locality <name>` | — | Certificate locality or city (L). |
+| `--state <name>` | — | Certificate state or province (ST). |
+| `--country <code>` | — | Certificate two-letter country code (C), e.g. `TR`. |
+| `--validity-days <days>` | `10000` | Certificate validity (about 27 years). Google Play requires upload keys to be valid until at least October 22, 2033. |
+| `--key-size <bits>` | `2048` | RSA key size: `2048`, `3072`, or `4096`. |
+| `-o, --output <path>` | — | Also write the keystore to this path. Never overwrites an existing file. |
+| `--silent` / `--no-silent` | `true` (`--silent`) | Suppress (`--silent`) or show (`--no-silent`) verbose output. |
+
+Plus [`MatchStorageOptions`](https://appitool.appibara.com/commands/overview#matchstorageoptions) (`--match-git-url`, `--match-git-branch`, `--match-git-token`, `--match-password`).
+
+### Examples
+
+```bash
+# Create the release upload key with a generated password
+appitool match android create --package-name com.example.app \
+  --organization "Example Ltd" --country TR
+
+# Create it with your own password and keep a local copy
+appitool match android create --package-name com.example.app \
+  --keystore-password "store_secret" -o ./release.keystore
+
+# Check it with keytool (optional)
+keytool -list -v -keystore ./release.keystore -alias upload
 ```
 
 ---
@@ -2898,7 +2975,7 @@ Checks GitHub Releases (`appibara-ltd/appitool`) for a newer semantic version an
    - **`gh` cross-check (when installed):** if `gh` is found on `PATH` (or in `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin`, `/bin`), also runs `gh attestation verify --bundle … --repo appibara-ltd/appitool --signer-workflow appibara-ltd/appitool/.github/workflows/release.yml`. If `gh` rejects what sigstore-swift accepted, the update is aborted as a disagreement. Without `gh` the cross-check is skipped with a notice.
 6. Extracts `appitool` and atomically swaps the executable (with rollback on failure), then creates or updates the `aptl` symlink next to it (skipping with a warning if a non-symlink file or a symlink to another tool already exists there). Running `self-update` without `--check` also ensures the `aptl` symlink when already up to date and the install directory is writable.
 
-To run the build provenance check on an archive you downloaded yourself, use [`appitool verify`](https://appitool.appibara.com/commands/verify).
+To run the build provenance check on an archive you downloaded yourself, use [`appitool attestation verify`](https://appitool.appibara.com/commands/attestation#appitool-attestation-verify).
 
 > [!TIP]
 > If you hit GitHub API rate limits (e.g., in CI or shared networks), export `GITHUB_TOKEN` (or `GH_TOKEN`) or configure `GITHUB_TOKEN` in `.env`.
@@ -2935,15 +3012,28 @@ appitool self-update --skip-attestation
 
 ---
 
-<!-- source: commands/verify.md -->
+<!-- source: commands/attestation.md -->
 
-# `appitool verify`
+# `appitool attestation`
+
+Verifies build provenance attestations and manages the keys that sign them: the private key that [`flow --attest --attest-key`](https://appitool.appibara.com/commands/flow#signing-with-a-private-key-attest-key) signs with, and the public key that [`attestation verify --key`](#key-signed-attestations) checks against.
+
+## Synopsis
+
+```bash
+appitool attestation verify -f <file> [options]
+appitool attestation keys create [options]
+```
+
+---
+
+## `appitool attestation verify`
 
 Verifies any file's GitHub artifact attestation with [sigstore-swift](https://github.com/appibara-ltd/sigstore-swift). `--repo`, `--signer-workflow`, and `--predicate-type` set which repository, signing workflow, and predicate type the attestation must come from. Their defaults match `appitool`'s own release attestations, so with no options the command checks an `appitool` release archive (e.g. `appitool-darwin-arm64.tar.gz`) the same way [`self-update`](https://appitool.appibara.com/commands/self-update) does before installing.
 
-Unlike `self-update`, `verify` does not cross-check with the GitHub CLI. To cross-check, run `gh attestation verify` yourself (see [Examples](#examples)).
+Unlike `self-update`, `attestation verify` does not cross-check with the GitHub CLI. To cross-check, run `gh attestation verify` yourself (see [Examples](#examples)).
 
-## How It Works
+### How It Works
 
 1. Computes the file's SHA256 digest.
 2. Fetches the attestation bundles for that digest from the repository's public attestations API (`/repos/<repo>/attestations/sha256:<digest>`; no `gh auth login` required for public repositories), or reads them from `--bundle`.
@@ -2961,13 +3051,7 @@ The command exits with a non-zero status when the file has no attestation, no at
 > [!TIP]
 > If you hit GitHub API rate limits, or the repository is private, export `GITHUB_TOKEN` (or `GH_TOKEN`) or configure `GITHUB_TOKEN` in `.env`.
 
-## Synopsis
-
-```bash
-appitool verify -f <file> [options]
-```
-
-## Options
+### Options
 
 | Option | Default | Description |
 |:---|:---|:---|
@@ -2982,11 +3066,11 @@ appitool verify -f <file> [options]
 | `-d, --distribution <method>` | — | Distribution the provenance must name: `adhoc`, `development`, or `appstore`. Needs an appitool build type. |
 | `--key <key>` | — | ECDSA P-256 public key (file path, Base64, or inline PEM as `--key=<pem>`) the attestation must be signed with, as made by `flow --attest --attest-key`. Needs `--bundle`; `--repo` and `--signer-workflow` are not checked. See [Key-signed attestations](#key-signed-attestations). |
 
-## Key-signed attestations
+### Key-signed attestations
 
 `appitool flow --attest --attest-key` signs with a private key instead of a GitHub Actions certificate. Verify those with `--key` and the matching public key: the bundle must be signed by that key, carry an RFC 3161 timestamp that verifies against Sigstore's public trusted root, and be an attestation for the file's sha256 with the `--predicate-type` predicate. These attestations are not stored on GitHub, so `--bundle` is required, and there is no workflow certificate, so `--repo` and `--signer-workflow` do not apply. The provenance options below work the same way.
 
-## Checking what was built
+### Checking what was built
 
 The provenance options check the contents of the SLSA provenance, after its signature and signer have verified:
 
@@ -2996,44 +3080,30 @@ The provenance options check the contents of the SLSA provenance, after its sign
 
 `--bundle-id` and `--package-name` cannot be combined, a `--build-type` must match the one they imply, `--distribution` needs an appitool build type, and these options require the SLSA provenance predicate type. The build types are specified in [appitool iOS build type, v1](https://appitool.appibara.com/buildtypes/ios/v1) and [appitool Android build type, v1](https://appitool.appibara.com/buildtypes/android/v1).
 
-## Examples
+### Examples
 
 ```bash
 # Verify a downloaded appitool release archive
-appitool verify -f ~/Downloads/appitool-darwin-arm64.tar.gz
+appitool attestation verify -f ~/Downloads/appitool-darwin-arm64.tar.gz
 
 # Verify against a bundle file saved with `gh attestation download`
-appitool verify -f appitool-linux-x86_64.tar.gz --bundle sha256:<digest>.jsonl
+appitool attestation verify -f appitool-linux-x86_64.tar.gz --bundle sha256:<digest>.jsonl
 
 # Verify another project's artifact, signed by its build workflow
-appitool verify -f tool.zip --repo octo-org/octo-tool --signer-workflow octo-org/octo-tool/.github/workflows/build.yml
+appitool attestation verify -f tool.zip --repo octo-org/octo-tool --signer-workflow octo-org/octo-tool/.github/workflows/build.yml
 
 # Verify that an IPA was built by appitool for com.acme.myapp, for the App Store, by acme/myapp's CI
-appitool verify -f MyApp.ipa --bundle MyApp.ipa.sigstore.json --repo acme/myapp \
+appitool attestation verify -f MyApp.ipa --bundle MyApp.ipa.sigstore.json --repo acme/myapp \
   --signer-workflow acme/myapp/.github/workflows/release.yml -b com.acme.myapp -d appstore
 
 # Verify a key-signed attestation (flow --attest --attest-key)
-appitool verify -f MyApp.ipa --bundle MyApp.ipa.sigstore.json --key attest-key.pub.pem -b com.acme.myapp -d adhoc
+appitool attestation verify -f MyApp.ipa --bundle MyApp.ipa.sigstore.json --key attest-key.pub.pem -b com.acme.myapp -d adhoc
 
 # Check any other build type
-appitool verify -f tool.zip --repo octo-org/octo-tool --build-type https://actions.github.io/buildtypes/workflow/v1
+appitool attestation verify -f tool.zip --repo octo-org/octo-tool --build-type https://actions.github.io/buildtypes/workflow/v1
 
 # Cross-check an appitool release archive with the GitHub CLI
 gh attestation verify appitool-darwin-arm64.tar.gz --repo appibara-ltd/appitool --signer-workflow appibara-ltd/appitool/.github/workflows/release.yml
-```
-
----
-
-<!-- source: commands/attestation.md -->
-
-# `appitool attestation`
-
-Manages keys for build provenance attestations: the private key that [`flow --attest --attest-key`](https://appitool.appibara.com/commands/flow#signing-with-a-private-key-attest-key) signs with, and the public key that [`verify --key`](https://appitool.appibara.com/commands/verify#key-signed-attestations) checks against.
-
-## Synopsis
-
-```bash
-appitool attestation keys create [options]
 ```
 
 ---
@@ -3066,7 +3136,7 @@ gh secret set APPITOOL_ATTEST_KEY < ./keys/attest-key.pem
 rm ./keys/attest-key.pem
 
 # Verify an attestation signed with it
-appitool verify -f MyApp.ipa --bundle MyApp.ipa.sigstore.json --key ./keys/attest-key.pub.pem -b com.acme.myapp -d adhoc
+appitool attestation verify -f MyApp.ipa --bundle MyApp.ipa.sigstore.json --key ./keys/attest-key.pub.pem -b com.acme.myapp -d adhoc
 ```
 
 ---
@@ -3122,34 +3192,12 @@ appitool skills install --force
 
 ---
 
-<!-- source: commands/status.md -->
-
-# `appitool status`
-
-Displays the CLI tool name, purpose, and compiled version.
-
-## Synopsis
-
-```bash
-appitool status
-```
-
-## Example Output
-
-```text
-Tool: appitool
-Purpose: A unified CLI utility for Apple App Store Connect and Google Play operations.
-Version: 0.11.19
-```
-
----
-
 <!-- source: buildtypes/ios/v1.md -->
 
 # appitool iOS build type, v1
 
 **Build type URI:** `https://appitool.appibara.com/buildtypes/ios/v1`  
-**Status:** Draft. Emitted by [`appitool flow ios --attest`](https://appitool.appibara.com/commands/flow#build-provenance-attest); field names may still change until `v1` is declared stable.  
+**Status:** Stable. Emitted by [`appitool flow ios --attest`](https://appitool.appibara.com/commands/flow#build-provenance-attest); changes follow [Versioning](#versioning).  
 **Predicate type:** [SLSA Provenance v1](https://slsa.dev/spec/v1.0/provenance) (`https://slsa.dev/provenance/v1`)
 
 This build type describes an iOS app archive (`.ipa`) built and exported by [appitool](https://github.com/appibara-ltd/appitool) with `appitool flow ios`. A provenance statement with this `buildType` says: *this IPA was built by appitool, from this source, with these parameters, by this builder.*
@@ -3217,7 +3265,7 @@ The `uri` identifies the appitool release that ran the build. appitool's release
 `runDetails.builder.id` names who ran the build and stands behind the statement. For keyless signing it must match the identity in the Sigstore signing certificate.
 
 - **Your own CI (GitHub Actions):** the workflow that ran appitool, `https://github.com/<owner>/<repo>/.github/workflows/<file>@<ref>`. The signing certificate is issued to that same workflow. This proves which repository's CI built the IPA. "Built with appitool" is that workflow's claim, which you can audit by reading the workflow file at that ref.
-- **Your own CI, signed with a private key (`--attest --attest-key`):** the same `builder.id`, but the bundle carries a public key instead of a certificate, and an RFC 3161 timestamp instead of a transparency log entry. The workflow named in `builder.id` is then the key holder's claim, not something the signature proves; verifiers trust whoever holds the key (`appitool verify --key`).
+- **Your own CI, signed with a private key (`--attest --attest-key`):** the same `builder.id`, but the bundle carries a public key instead of a certificate, and an RFC 3161 timestamp instead of a transparency log entry. The workflow named in `builder.id` is then the key holder's claim, not something the signature proves; verifiers trust whoever holds the key (`appitool attestation verify --key`).
 - **nativeflow build service:** `https://nativeflow.app/builder/v1`. nativeflow builds in an isolated job and signs with its own identity, so the statement is backed by nativeflow rather than by the app's own CI.
 
 `runDetails.metadata` should hold `invocationId` (for GitHub Actions, the run URL with its attempt), `startedOn` and `finishedOn`.
@@ -3287,10 +3335,10 @@ The `uri` identifies the appitool release that ran the build. appitool's release
 
 A [JSON Schema](https://appitool.appibara.com/buildtypes/ios/v1.schema.json) for the external and internal parameters is published next to this page.
 
-1. Verify the attestation with [`appitool verify`](https://appitool.appibara.com/commands/verify), which uses [sigstore-swift](https://github.com/appibara-ltd/sigstore-swift):
+1. Verify the attestation with [`appitool attestation verify`](https://appitool.appibara.com/commands/attestation#appitool-attestation-verify), which uses [sigstore-swift](https://github.com/appibara-ltd/sigstore-swift):
 
 ```bash
-appitool verify -f MyApp.ipa \
+appitool attestation verify -f MyApp.ipa \
   --bundle MyApp.ipa.sigstore.json \
   --repo acme/myapp \
   --signer-workflow acme/myapp/.github/workflows/release.yml \
@@ -3300,7 +3348,7 @@ appitool verify -f MyApp.ipa \
    This checks the Sigstore signature against Sigstore's trusted root, that the statement's subject is the file's sha256, that the predicate type is SLSA provenance v1, and that the signing certificate was issued to the given workflow in the given repository. `-b` also checks that `buildType` is `https://appitool.appibara.com/buildtypes/ios/v1`, and with `-d` that the external parameters name `bundleId` and `distribution`; external parameters this spec does not define are rejected. Without `--bundle`, appitool fetches the attestation from the repository's GitHub attestations instead.
 
 2. Check any other external parameters you care about, such as `source.repository`.
-3. Optionally, check that the appitool version in `resolvedDependencies` is one you trust. appitool's release archives can themselves be verified with `appitool verify -f appitool-<platform>.tar.gz`.
+3. Optionally, check that the appitool version in `resolvedDependencies` is one you trust. appitool's release archives can themselves be verified with `appitool attestation verify -f appitool-<platform>.tar.gz`.
 
 Any Sigstore verifier can check the signature and signer, for example `gh attestation verify MyApp.ipa --bundle MyApp.ipa.sigstore.json --repo acme/myapp --signer-workflow acme/myapp/.github/workflows/release.yml`; check `buildType` and the external parameters yourself afterwards.
 
@@ -3310,13 +3358,14 @@ The App Store re-signs and encrypts apps before delivering them, so for `appstor
 
 ## Versioning
 
-- This page describes `v1`, and its meaning will not change once appitool emits it.
+- This page describes `v1`, which is stable: the meaning of its fields will not change.
 - New optional fields may be added to the internal parameters of `v1`.
 - The external parameters of `v1` are fixed: verifiers should reject external parameters they do not recognise, so adding one requires a new version.
 - Renaming or removing a field, or changing what a field means, requires a new build type at `…/ios/v2`. This page stays online so older attestations can still be read.
 
 ## Changelog
 
+- **v1:** declared stable, with the same fields as the draft.
 - **v1 (draft):** first version.
 
 ---
@@ -3326,7 +3375,7 @@ The App Store re-signs and encrypts apps before delivering them, so for `appstor
 # appitool Android build type, v1
 
 **Build type URI:** `https://appitool.appibara.com/buildtypes/android/v1`  
-**Status:** Draft. Emitted by [`appitool flow android --attest`](https://appitool.appibara.com/commands/flow#build-provenance-attest); field names may still change until `v1` is declared stable.  
+**Status:** Stable. Emitted by [`appitool flow android --attest`](https://appitool.appibara.com/commands/flow#build-provenance-attest); changes follow [Versioning](#versioning).  
 **Predicate type:** [SLSA Provenance v1](https://slsa.dev/spec/v1.0/provenance) (`https://slsa.dev/provenance/v1`)
 
 This build type describes an Android app bundle (`.aab`) or APK (`.apk`) built by [appitool](https://github.com/appibara-ltd/appitool) with `appitool flow android`. A provenance statement with this `buildType` says: *this AAB or APK was built by appitool, from this source, with these parameters, by this builder.*
@@ -3393,7 +3442,7 @@ The `uri` identifies the appitool release that ran the build. appitool's release
 `runDetails.builder.id` names who ran the build and stands behind the statement. For keyless signing it must match the identity in the Sigstore signing certificate.
 
 - **Your own CI (GitHub Actions):** the workflow that ran appitool, `https://github.com/<owner>/<repo>/.github/workflows/<file>@<ref>`. The signing certificate is issued to that same workflow. This proves which repository's CI built the app. "Built with appitool" is that workflow's claim, which you can audit by reading the workflow file at that ref.
-- **Your own CI, signed with a private key (`--attest --attest-key`):** the same `builder.id`, but the bundle carries a public key instead of a certificate, and an RFC 3161 timestamp instead of a transparency log entry. The workflow named in `builder.id` is then the key holder's claim, not something the signature proves; verifiers trust whoever holds the key (`appitool verify --key`).
+- **Your own CI, signed with a private key (`--attest --attest-key`):** the same `builder.id`, but the bundle carries a public key instead of a certificate, and an RFC 3161 timestamp instead of a transparency log entry. The workflow named in `builder.id` is then the key holder's claim, not something the signature proves; verifiers trust whoever holds the key (`appitool attestation verify --key`).
 - **nativeflow build service:** `https://nativeflow.app/builder/v1`. nativeflow builds in an isolated job and signs with its own identity, so the statement is backed by nativeflow rather than by the app's own CI.
 
 `runDetails.metadata` should hold `invocationId` (for GitHub Actions, the run URL with its attempt), `startedOn` and `finishedOn`.
@@ -3463,10 +3512,10 @@ The `uri` identifies the appitool release that ran the build. appitool's release
 
 A [JSON Schema](https://appitool.appibara.com/buildtypes/android/v1.schema.json) for the external and internal parameters is published next to this page.
 
-1. Verify the attestation with [`appitool verify`](https://appitool.appibara.com/commands/verify), which uses [sigstore-swift](https://github.com/appibara-ltd/sigstore-swift):
+1. Verify the attestation with [`appitool attestation verify`](https://appitool.appibara.com/commands/attestation#appitool-attestation-verify), which uses [sigstore-swift](https://github.com/appibara-ltd/sigstore-swift):
 
 ```bash
-appitool verify -f MyApp_production_release.aab \
+appitool attestation verify -f MyApp_production_release.aab \
   --bundle MyApp_production_release.aab.sigstore.json \
   --repo acme/myapp \
   --signer-workflow acme/myapp/.github/workflows/release.yml \
@@ -3476,7 +3525,7 @@ appitool verify -f MyApp_production_release.aab \
    This checks the Sigstore signature against Sigstore's trusted root, that the statement's subject is the file's sha256, that the predicate type is SLSA provenance v1, and that the signing certificate was issued to the given workflow in the given repository. `--package-name` also checks that `buildType` is `https://appitool.appibara.com/buildtypes/android/v1`, and with `-d` that the external parameters name `packageName` and `distribution`; external parameters this spec does not define are rejected. Without `--bundle`, appitool fetches the attestation from the repository's GitHub attestations instead.
 
 2. Check any other external parameters you care about, such as `source.repository`.
-3. Optionally, check that the appitool version in `resolvedDependencies` is one you trust. appitool's release archives can themselves be verified with `appitool verify -f appitool-<platform>.tar.gz`.
+3. Optionally, check that the appitool version in `resolvedDependencies` is one you trust. appitool's release archives can themselves be verified with `appitool attestation verify -f appitool-<platform>.tar.gz`.
 
 Any Sigstore verifier can check the signature and signer, for example `gh attestation verify MyApp_production_release.aab --bundle MyApp_production_release.aab.sigstore.json --repo acme/myapp --signer-workflow acme/myapp/.github/workflows/release.yml`; check `buildType` and the external parameters yourself afterwards.
 
@@ -3486,11 +3535,12 @@ Google Play re-signs and splits the uploaded AAB, so this attestation covers the
 
 ## Versioning
 
-- This page describes `v1`, and its meaning will not change once appitool emits it.
+- This page describes `v1`, which is stable: the meaning of its fields will not change.
 - New optional fields may be added to the internal parameters of `v1`.
 - The external parameters of `v1` are fixed: verifiers should reject external parameters they do not recognise, so adding one requires a new version.
 - Renaming or removing a field, or changing what a field means, requires a new build type at `…/android/v2`. This page stays online so older attestations can still be read.
 
 ## Changelog
 
+- **v1:** declared stable, with the same fields as the draft.
 - **v1 (draft):** first version.

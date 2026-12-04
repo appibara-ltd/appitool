@@ -40,7 +40,7 @@ struct ProvenanceExpectations: Equatable, Sendable {
     /// External parameters that must be present with exactly these string values.
     let externalParameters: [String: String]
 
-    /// Resolves `appitool verify`'s provenance options. Returns `nil` when none is set. `--bundle-id`
+    /// Resolves `appitool attestation verify`'s provenance options. Returns `nil` when none is set. `--bundle-id`
     /// implies the appitool iOS build type and `--package-name` the Android one.
     static func resolve(
         buildType: String?, bundleId: String?, packageName: String?, distribution: String?

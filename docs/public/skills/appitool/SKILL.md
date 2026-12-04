@@ -14,12 +14,12 @@ appitool is a Swift CLI for iOS and Android builds, code signing, and releases, 
    - Index of all pages: https://appitool.appibara.com/llms.txt
    - Everything in one plain-text file: https://appitool.appibara.com/llms-full.txt
    - All commands and shared options: https://appitool.appibara.com/commands/overview
-   - One command: https://appitool.appibara.com/commands/<command>, where `<command>` is one of flow, build, check, match, apple, google, firebase, inspect (local project metadata), clean, notes (release notes from git), kokono (KokoNo push notifications), slack, self-update, verify, attestation (build provenance), skills, status
+   - One command: https://appitool.appibara.com/commands/<command>, where `<command>` is one of flow, build, check (latest store and distribution build info), match, apple, google, firebase, inspect (local project metadata), clean, notes (release notes from git), kokono (KokoNo push notifications), slack, self-update, attestation (verify build provenance, manage signing keys), skills
    - Environment variables and `.env`: https://appitool.appibara.com/guide/configuration
 
 ## Conventions
 
-- Store commands are `<store> <resource> <action>`: `appitool apple users list`, `appitool google metadata upload`. There are no dashed actions such as `list-users`. Some groups are nested deeper (`appitool firebase firestore query`), and `match` has defaults: `appitool match` runs `match ios sync`, and `appitool match android` runs `match android sync`.
+- Store commands are `<store> <resource> <action>`: `appitool apple users list`, `appitool google metadata upload`. There are no dashed actions such as `list-users`. Some groups are nested deeper (`appitool firebase firestore query`), and `match` always needs `ios` or `android`, then defaults to `sync`: `appitool match ios` runs `match ios sync`.
 - Values are options, not positional: `appitool apple metadata upload -f ./store/apple`, not `appitool apple metadata upload ./store/apple`. The one exception is Firestore paths: `appitool firebase firestore get users/alice`.
 - Single-letter options mean the same thing in every command: `-d` distribution, `-p` platform, `-b` bundle-id, `-t` type, `-s` scheme, `-c` configuration, `-l` limit, `-o` output, `-e` email, `-f` file, `-r` roles, `-m` message, `-n` name, `-g` google-key, `-k` keystore, `-w` where (a Firestore query filter such as `-w 'status == active'`). Every other option is long-only, such as `--locale`, `--app-version`, `--package-name`, and `--dry-run`.
 - Credentials and defaults come from environment variables or a `.env` file in the current directory, for example `APPLE_KEY_ID`, `APPLE_ISSUER_ID`, `APPLE_KEY`, `APPLE_BUNDLE_ID`, `GOOGLE_KEY`, `GOOGLE_PACKAGE_NAME`, and `MATCH_PASSWORD`. The configuration page lists them all.

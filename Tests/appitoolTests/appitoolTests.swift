@@ -127,15 +127,10 @@ import ArgumentParser
     #expect(AppitoolPaths.androidArtifactName(target: "MyApp", flavor: "  ", buildType: "Debug") == "MyApp_debug")
 }
 
-@Test func testStatusCommandConfiguration() async throws {
-    #expect(StatusCommand.configuration.commandName == "status")
-    #expect(StatusCommand.configuration.abstract == "Displays the tool name, purpose, and version.")
-    #expect(appitool.configuration.subcommands.contains(where: { $0 == StatusCommand.self }))
-}
-
-@Test func testStatusCommandRun() async throws {
-    let command = try StatusCommand.parse([])
-    try await command.run()
+@Test func testRemovedTopLevelCommandsAreRejected() throws {
+    #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["status"]) }
+    #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["verify", "-f", "a.tar.gz"]) }
+    #expect(try appitool.parseAsRoot(["attestation", "verify", "-f", "a.tar.gz"]) is AttestationVerifyCommand)
 }
 
 @Test func testBuildCommandConfiguration() throws {

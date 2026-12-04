@@ -84,7 +84,7 @@ struct AttestationSigningKey: Keypair {
     }
 
     /// The DER SubjectPublicKeyInfo of an ECDSA P-256 public key given as a file path, a PEM
-    /// "PUBLIC KEY" block, or Base64 of either PEM or DER (`appitool verify --key`).
+    /// "PUBLIC KEY" block, or Base64 of either PEM or DER (`appitool attestation verify --key`).
     static func publicKeySPKI(material: String) throws -> Data {
         let decoded = try decode(material, what: "public key")
         do {

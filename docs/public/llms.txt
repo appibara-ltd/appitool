@@ -2,7 +2,7 @@
 
 > A unified CLI utility and release orchestration engine for Apple App Store Connect, Developer Portal, Google Play Console, Firebase App Distribution/Auth, and Fastlane-compatible Match code signing.
 
-- Current Version: 0.11.19
+- Current Version: 0.11.23
 - Source & Repository: https://github.com/appibara-ltd/appitool
 - Documentation: https://appitool.appibara.com/
 - Full Consolidated Context: [llms-full.txt](https://appitool.appibara.com/llms-full.txt)
@@ -20,7 +20,7 @@
 - [`appitool flow`](https://appitool.appibara.com/commands/flow): Executes the automated 7-stage release orchestration pipeline (setup → prebuild → build → postbuild → prerelease → release → postrelease) with centralized error handling and webhook alerts.
 - [`appitool build`](https://appitool.appibara.com/commands/build): Compiles and packages platform binaries directly without running the full 7-stage flow pipeline.
 - [`appitool check`](https://appitool.appibara.com/commands/check): Verifies store credentials, API connectivity, application registration, and retrieves the latest remote build version and build number.
-- [`appitool match`](https://appitool.appibara.com/commands/match): Synchronizes, prunes, nukes, or adds encrypted code signing certificates, provisioning profiles, and Android keystores stored in a Git repository. Fully compatible with Fastlane Match V1 (AES-256-CBC) and V2 (AES-256-GCM) encryption.
+- [`appitool match`](https://appitool.appibara.com/commands/match): Synchronizes, prunes, nukes, or adds encrypted code signing certificates, provisioning profiles, and Android keystores stored in a Git repository, and creates new Android keystores. Fully compatible with Fastlane Match V1 (AES-256-CBC) and V2 (AES-256-GCM) encryption.
 - [`appitool apple`](https://appitool.appibara.com/commands/apple): Direct management of Apple App Store Connect and Apple Developer Portal resources via the App Store Connect OpenAPI client.
 - [`appitool google`](https://appitool.appibara.com/commands/google): Direct management of Google Play Console store visuals and resources via the Google Play Developer API v3.
 - [`appitool firebase`](https://appitool.appibara.com/commands/firebase): Manages Firebase apps (iOS, Android, web), App Distribution releases and tester groups, Firebase Authentication user accounts, and Cloud Firestore collections and documents.
@@ -30,10 +30,8 @@
 - [`appitool kokono`](https://appitool.appibara.com/commands/kokono): Dispatches a push notification to a KokoNo webhook endpoint (?token=<token>), with optional end-to-end (E2E) encryption.
 - [`appitool slack`](https://appitool.appibara.com/commands/slack): Sends a message to Slack using either an incoming webhook or a bot token. The bold title and message go in the top-level text; a colored attachment (green for success / red for failure) carries the status bar and footer.
 - [`appitool self-update`](https://appitool.appibara.com/commands/self-update): Checks GitHub Releases (appibara-ltd/appitool) for a newer semantic version and upgrades the currently running appitool binary in place after verifying its SHA256 checksum against checksums.txt and its GitHub build provenance attestation (with sigstore-swift, cross-checked with the GitHub CLI gh when it is installed).
-- [`appitool verify`](https://appitool.appibara.com/commands/verify): Verifies any file's GitHub artifact attestation with sigstore-swift. --repo, --signer-workflow, and --predicate-type set which repository, signing workflow, and predicate type the attestation must come from. Their defaults match appitool's own release attestations, so with no options the command checks an appitool release archive (e.g. appitool-darwin-arm64.tar.gz) the same way self-update does before installing.
-- [`appitool attestation`](https://appitool.appibara.com/commands/attestation): Manages keys for build provenance attestations: the private key that flow --attest --attest-key signs with, and the public key that verify --key checks against.
+- [`appitool attestation`](https://appitool.appibara.com/commands/attestation): Verifies build provenance attestations and manages the keys that sign them: the private key that flow --attest --attest-key signs with, and the public key that attestation verify --key checks against.
 - [`appitool skills`](https://appitool.appibara.com/commands/skills): Installs the appitool agent skill: a short SKILL.md (Agent Skills format) that tells coding agents how to use appitool. It points them to appitool <command> -h and to these docs (llms.txt and the command pages) instead of repeating them, so even small, fast models use the right commands, options, and safety steps.
-- [`appitool status`](https://appitool.appibara.com/commands/status): Displays the CLI tool name, purpose, and compiled version.
 
 ## Attestation Build Type: iOS
 

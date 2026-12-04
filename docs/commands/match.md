@@ -12,7 +12,7 @@ appitool match android [sync] [options]
 appitool match android create [options]
 ```
 
-> `ios` is the `defaultSubcommand` of `match`, and `sync` is the `defaultSubcommand` of `match ios` and `match android`, so `appitool match -t adhoc` runs `appitool match ios sync -t adhoc` and `appitool match android -k release.keystore` runs `appitool match android sync -k release.keystore`. Actions (`sync`, `nuke`, `prune`, `create`) are subcommands; distribution types are always passed with `-t, --type`.
+> `match` has no default platform: always pass `ios` or `android`. `sync` is the `defaultSubcommand` of `match ios` and `match android`, so `appitool match ios -t adhoc` runs `appitool match ios sync -t adhoc` and `appitool match android -k release.keystore` runs `appitool match android sync -k release.keystore`. Actions (`sync`, `nuke`, `prune`, `create`) are subcommands; distribution types are always passed with `-t, --type`.
 
 ---
 

@@ -8,9 +8,15 @@ struct CommandStructureTests {
     @Test("apple, google, firebase, and attestation use <resource> <action> without dashed action names")
     func resourceActionStructure() {
         let multiWordResources: Set<String> = ["signing-certs"]
+        // `attestation verify` acts on a file, not on a resource, so it is a direct action.
+        let directActions: Set<String> = ["verify"]
         for root in [AppleCommand.self, GoogleCommand.self, FirebaseCommand.self, AttestationCommand.self] as [any ParsableCommand.Type] {
             for resource in root.configuration.subcommands {
                 let resourceName = resource._commandName
+                if root == AttestationCommand.self, directActions.contains(resourceName) {
+                    #expect(resource.configuration.subcommands.isEmpty, "\(resourceName) is an action, not a resource")
+                    continue
+                }
                 #expect(!resourceName.contains("-") || multiWordResources.contains(resourceName), "\(resourceName) looks like a dashed action")
                 #expect(!resource.configuration.subcommands.isEmpty, "\(resourceName) must group actions as subcommands")
                 for action in resource.configuration.subcommands {

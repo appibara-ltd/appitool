@@ -527,22 +527,22 @@ struct VerifyWithKeyTests {
         }
     }
 
-    @Test("verify --key needs --bundle, excludes --signer-workflow, and rejects unreadable keys")
+    @Test("attestation verify --key needs --bundle, excludes --signer-workflow, and rejects unreadable keys")
     func options() async throws {
         let pem = P256.Signing.PrivateKey().publicKey.pemRepresentation
-        #expect(throws: (any Error).self) { try CmdStub.parse(["verify", "-f", "a.ipa", "--key=\(pem)"], as: VerifyCommand.self) }
+        #expect(throws: (any Error).self) { try CmdStub.parse(["attestation", "verify", "-f", "a.ipa", "--key=\(pem)"], as: AttestationVerifyCommand.self) }
         #expect(throws: (any Error).self) {
-            try CmdStub.parse(["verify", "-f", "a.ipa", "--key=\(pem)", "--bundle", "b.json",
-                               "--signer-workflow", "o/r/.github/workflows/release.yml"], as: VerifyCommand.self)
+            try CmdStub.parse(["attestation", "verify", "-f", "a.ipa", "--key=\(pem)", "--bundle", "b.json",
+                               "--signer-workflow", "o/r/.github/workflows/release.yml"], as: AttestationVerifyCommand.self)
         }
-        let cmd: VerifyCommand = try CmdStub.parse(["verify", "-f", "a.ipa", "--key=\(pem)", "--bundle", "b.json", "-b", "com.acme.myapp"])
+        let cmd: AttestationVerifyCommand = try CmdStub.parse(["attestation", "verify", "-f", "a.ipa", "--key=\(pem)", "--bundle", "b.json", "-b", "com.acme.myapp"])
         #expect(cmd.key == pem)
 
         let dir = try TestFiles.makeTempDir("appitool-verify-key")
         defer { try? FileManager.default.removeItem(at: dir) }
         let file = dir.appendingPathComponent("a.ipa")
         try Data("ipa".utf8).write(to: file)
-        let bad: VerifyCommand = try CmdStub.parse(["verify", "-f", file.path, "--key", "not a key", "--bundle", file.path])
+        let bad: AttestationVerifyCommand = try CmdStub.parse(["attestation", "verify", "-f", file.path, "--key", "not a key", "--bundle", file.path])
         await #expect(throws: CommandError.self) { try await bad.execute() }
     }
 }

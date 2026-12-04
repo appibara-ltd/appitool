@@ -64,10 +64,8 @@ const sections = [
       'kokono.md',
       'slack.md',
       'self-update.md',
-      'verify.md',
       'attestation.md',
       'skills.md',
-      'status.md',
     ],
   },
   {

@@ -9,7 +9,6 @@ struct MatchCommand: AsyncParsableCommand {
         subcommands: [
             MatchIOSCommand.self,
             MatchAndroidCommand.self,
-        ],
-        defaultSubcommand: MatchIOSCommand.self
+        ]
     )
 }

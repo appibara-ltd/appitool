@@ -8,7 +8,7 @@ import Rainbow
 /// `--signer-workflow`, and `--predicate-type` default to appitool's release attestations.
 /// `--build-type`, `--bundle-id`, `--package-name`, and `--distribution` also check what the SLSA
 /// provenance says (`ProvenanceExpectations`), e.g. that an IPA was built by appitool.
-struct VerifyCommand: BaseCommand {
+struct AttestationVerifyCommand: BaseCommand {
     static let configuration = CommandConfiguration(
         commandName: "verify",
         abstract: "Verify a file's GitHub artifact attestation (repository, workflow, and predicate type default to appitool's releases)."
@@ -125,7 +125,7 @@ struct VerifyCommand: BaseCommand {
         }
 
         do {
-            // Without gh, `verify` never writes to the work directory.
+            // Without gh, `attestation verify` never writes to the work directory.
             _ = try await verifier.verify(artifact: artifact, sha256: sha256, workDirectory: FileManager.default.temporaryDirectory, bundles: bundles)
         } catch {
             throw CommandError(error.localizedDescription)

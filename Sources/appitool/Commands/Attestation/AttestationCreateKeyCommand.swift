@@ -2,12 +2,12 @@ import ArgumentParser
 import Foundation
 import Rainbow
 
-/// Creates an ECDSA P-256 key pair for `flow --attest --attest-key` and `verify --key`, with
+/// Creates an ECDSA P-256 key pair for `flow --attest --attest-key` and `attestation verify --key`, with
 /// swift-crypto (no OpenSSL): `<name>.pem` (private, mode 0600) and `<name>.pub.pem` (public).
 struct AttestationCreateKeyCommand: BaseCommand {
     static let configuration = CommandConfiguration(
         commandName: "create",
-        abstract: "Create an ECDSA P-256 key pair for flow --attest --attest-key (private key) and verify --key (public key)."
+        abstract: "Create an ECDSA P-256 key pair for flow --attest --attest-key (private key) and attestation verify --key (public key)."
     )
 
     @Option(name: .shortAndLong, help: "Directory to write the key files to (created if missing). Defaults to the current directory.")
@@ -56,7 +56,7 @@ struct AttestationCreateKeyCommand: BaseCommand {
         Log("Next steps:".bold)
         Log("   • Store the private key as a CI secret, e.g. gh secret set APPITOOL_ATTEST_KEY < \(files.privateKey.path)".dim)
         Log("   • Sign: give the workflow step `env: APPITOOL_ATTEST_KEY: ${{ secrets.APPITOOL_ATTEST_KEY }}` and run appitool flow ios --attest".dim)
-        Log("   • Verify: appitool verify -f <artifact> --bundle <artifact>.sigstore.json --key \(files.publicKey.path)".dim)
+        Log("   • Verify: appitool attestation verify -f <artifact> --bundle <artifact>.sigstore.json --key \(files.publicKey.path)".dim)
     }
 
     /// Writes `data` with `permissions`, replacing any existing file, so the private key is never

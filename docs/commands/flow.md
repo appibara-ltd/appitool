@@ -156,7 +156,7 @@ steps:
 Verify with the public key:
 
 ```bash
-appitool verify -f MyApp.ipa --bundle MyApp.ipa.sigstore.json --key attest-key.pub.pem -b com.acme.myapp -d adhoc
+appitool attestation verify -f MyApp.ipa --bundle MyApp.ipa.sigstore.json --key attest-key.pub.pem -b com.acme.myapp -d adhoc
 ```
 
 ```yaml
@@ -167,10 +167,10 @@ steps:
   - run: appitool flow ios -d adhoc --attest
 ```
 
-Check the result with [`appitool verify`](/commands/verify):
+Check the result with [`appitool attestation verify`](/commands/attestation#appitool-attestation-verify):
 
 ```bash
-appitool verify -f MyApp.ipa --bundle MyApp.ipa.sigstore.json --repo acme/myapp \
+appitool attestation verify -f MyApp.ipa --bundle MyApp.ipa.sigstore.json --repo acme/myapp \
   --signer-workflow acme/myapp/.github/workflows/release.yml -b com.acme.myapp -d adhoc
 ```
 

@@ -6,9 +6,8 @@ struct appitool: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "appitool",
         abstract: "A unified CLI utility for Apple App Store Connect and Google Play operations.",
-        version: "0.11.22",
+        version: "0.11.23",
         subcommands: [
-            StatusCommand.self,
             BuildCommand.self,
             CleanCommand.self,
             CheckCommand.self,
@@ -16,7 +15,6 @@ struct appitool: AsyncParsableCommand {
             KokonoCommand.self,
             SlackCommand.self,
             SelfUpdateCommand.self,
-            VerifyCommand.self,
             AttestationCommand.self,
             MatchCommand.self,
             AppleCommand.self,
