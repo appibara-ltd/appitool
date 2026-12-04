@@ -4,103 +4,85 @@ on:
   push:
     tags:
       - 'v*'
+  # Re-run a release for an existing tag, e.g. after a failed build.
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build and publish (e.g. v0.11.23).
+        required: true
+        type: string
 
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  SWIFT_VERSION: "6.4.3"
+  STATIC_SDK_SHA256: 529e6982974de78793c8348c1459105a772f54b464a51edf074e5b9c4bfe7c73
 
 jobs:
-  # Release gate, step 1: reuse the Tests run that the push to main already started for this commit
-  # (waiting for it if it is still running) instead of testing the same commit twice.
-  # Success → builds start. Failure → release stops. No usable run → the `test` job runs the tests here.
-  check-tests:
-    name: Check Tests
+  # Resolves the tag (pushed tag, or the workflow_dispatch input) and checks it matches the CLI version,
+  # so a release never ships a binary that reports a different version than its tag.
+  prepare:
+    name: Check Tag and Version
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      actions: read
     outputs:
-      run-tests: ${{ steps.check.outputs.run-tests }}
+      tag: ${{ steps.version.outputs.tag }}
+      ref: ${{ steps.version.outputs.ref }}
     steps:
-      - name: Find Tests Run for This Commit
-        id: check
+      - name: Checkout Tag
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+
+      - name: Compare Tag with CLI Version
+        id: version
         env:
-          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-
-          find_run() {
-            gh run list --repo "$GITHUB_REPOSITORY" --workflow tests.yml --branch main --event push \
-              --commit "$GITHUB_SHA" --limit 1 --json databaseId,status,conclusion \
-              --jq '.[0] | select(.) | "\(.databaseId) \(.status) \(.conclusion)"'
-          }
-
-          # The main push run can appear a few seconds after the tag push started this workflow.
-          RUN=""
-          for _ in 1 2 3 4 5 6; do
-            RUN="$(find_run)"
-            [ -n "$RUN" ] && break
-            sleep 10
-          done
-
-          if [ -z "$RUN" ]; then
-            echo "No Tests run on main for $GITHUB_SHA; tests will run in this workflow."
-            echo "run-tests=true" >> "$GITHUB_OUTPUT"
-            exit 0
+          VERSION="$(sed -n 's/^ *version: "\(.*\)",$/\1/p' Sources/appitool/appitool.swift)"
+          if [ -z "$VERSION" ]; then
+            echo "::error file=Sources/appitool/appitool.swift::Could not read version: from the appitool command configuration."
+            exit 1
           fi
-
-          read -r RUN_ID STATUS CONCLUSION <<< "$RUN"
-          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"
-          echo "Found Tests run: $RUN_URL ($STATUS)"
-
-          if [ "$STATUS" != "completed" ]; then
-            echo "Waiting for it to finish..."
-            gh run watch "$RUN_ID" --repo "$GITHUB_REPOSITORY" --interval 15 > /dev/null
-            CONCLUSION="$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json conclusion --jq .conclusion)"
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "::error::Tag $TAG does not match the CLI version $VERSION in Sources/appitool/appitool.swift (expected tag v$VERSION)."
+            exit 1
           fi
+          echo "Releasing $TAG (CLI version $VERSION)."
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "ref=refs/tags/$TAG" >> "$GITHUB_OUTPUT"
 
-          case "$CONCLUSION" in
-            success)
-              echo "Tests passed on main for $GITHUB_SHA; skipping the duplicate run."
-              echo "run-tests=false" >> "$GITHUB_OUTPUT"
-              ;;
-            failure)
-              echo "::error::Tests failed on main for $GITHUB_SHA: $RUN_URL"
-              exit 1
-              ;;
-            *)
-              # e.g. cancelled because a newer commit was pushed to main.
-              echo "Tests run ended as '$CONCLUSION'; tests will run in this workflow."
-              echo "run-tests=true" >> "$GITHUB_OUTPUT"
-              ;;
-          esac
-
-  # Release gate, step 2 (fallback): runs the shared test workflow (tests + Codecov upload).
+  # Release gate: the full test suite on the tagged commit. Coverage is not uploaded, so a Codecov
+  # outage cannot block a release.
   test:
     name: Tests
-    needs: check-tests
-    if: needs.check-tests.outputs.run-tests == 'true'
+    needs: prepare
     uses: ./.github/workflows/tests.yml
+    with:
+      ref: ${{ needs.prepare.outputs.ref }}
+      coverage: false
     secrets: inherit
 
   build-macos:
     name: Build macOS (arm64)
-    needs: [check-tests, test]
-    if: ${{ !cancelled() && needs.check-tests.result == 'success' && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
+    needs: [prepare, test]
     runs-on: macos-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
 
-      - name: Setup Swift 6.4.3
+      - name: Setup Swift ${{ env.SWIFT_VERSION }}
         uses: swift-actions/setup-swift@v3
         with:
-          swift-version: "6.4.3"
+          swift-version: ${{ env.SWIFT_VERSION }}
 
       - name: Build and Package (Apple Silicon arm64)
         run: |
@@ -108,8 +90,6 @@ jobs:
           BIN_PATH="$(swift build -c release -Xswiftc -target -Xswiftc arm64-apple-macosx26.0 --show-bin-path)/appitool"
           strip -rSTx "$BIN_PATH"
           codesign --force --sign - "$BIN_PATH"
-
-          # Create tar.gz archive
           GZIP=-9 tar -czf appitool-darwin-arm64.tar.gz -C "$(dirname "$BIN_PATH")" appitool
 
       - name: Upload macOS Artifact
@@ -120,108 +100,52 @@ jobs:
           retention-days: 1
 
   build-linux:
-    name: Build Linux (x86_64)
-    needs: [check-tests, test]
-    if: ${{ !cancelled() && needs.check-tests.result == 'success' && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
-    runs-on: ubuntu-24.04
+    name: Build Linux (${{ matrix.arch }})
+    needs: [prepare, test]
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
 
-      - name: Setup Swift 6.4.3
-        run: |
-          sudo apt-get update && sudo apt-get install -y binutils libc6-dev libcurl4-openssl-dev libedit2 libgcc-13-dev libncurses-dev libpython3-dev libsqlite3-0 libstdc++-13-dev libxml2-dev libz3-dev pkg-config tzdata zlib1g-dev
-          curl -fsSL https://download.swift.org/swift-6.4.3-release/ubuntu2404/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE-ubuntu24.04.tar.gz -o swift.tar.gz
-          sudo mkdir -p /opt/swift-6.4.3
-          sudo tar -xzf swift.tar.gz -C /opt/swift-6.4.3 --strip-components=1
-          rm -f swift.tar.gz
-          echo "/opt/swift-6.4.3/usr/bin" >> "$GITHUB_PATH"
-
-      - name: Install Static Linux SDK
-        run: |
-          curl -fsSL https://download.swift.org/swift-6.4.3-release/static-sdk/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE_static-linux-0.1.0.artifactbundle.tar.gz -o static-linux-sdk.artifactbundle.tar.gz
-          echo "529e6982974de78793c8348c1459105a772f54b464a51edf074e5b9c4bfe7c73  static-linux-sdk.artifactbundle.tar.gz" | sha256sum -c -
-          swift sdk install static-linux-sdk.artifactbundle.tar.gz
-          rm -f static-linux-sdk.artifactbundle.tar.gz
-
-      - name: Build and Package (Linux x86_64)
-        run: |
-          swift package resolve
-          chmod -R u+w .build/checkouts/PathKit .build/checkouts/XcodeProj
-          sed -i 's/Glibc/Musl/g; s/GLOB_BRACE/0/g' .build/checkouts/PathKit/Sources/PathKit.swift
-          sed -i 's/Glibc/Musl/g; s/GLOB_BRACE/0/g' .build/checkouts/XcodeProj/Sources/XcodeProj/Extensions/Path+Extras.swift
-          sed -i '1i import Musl' .build/checkouts/XcodeProj/Sources/XcodeProj/Extensions/Path+Extras.swift
-
-          swift build -c release --swift-sdk x86_64-swift-linux-musl
-          BIN_PATH="$(swift build -c release --swift-sdk x86_64-swift-linux-musl --show-bin-path)/appitool"
-          strip -s "$BIN_PATH"
-
-          # Create tar.gz archive
-          GZIP=-9 tar -czf appitool-linux-x86_64.tar.gz -C "$(dirname "$BIN_PATH")" appitool
+      - name: Build Static Linux Binary
+        id: build
+        uses: ./.github/actions/build-linux
+        with:
+          arch: ${{ matrix.arch }}
+          swift-version: ${{ env.SWIFT_VERSION }}
+          static-sdk-sha256: ${{ env.STATIC_SDK_SHA256 }}
 
       - name: Upload Linux Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: appitool-linux-x86_64
-          path: appitool-linux-x86_64.tar.gz
-          retention-days: 1
-
-  build-linux-arm64:
-    name: Build Linux (arm64)
-    needs: [check-tests, test]
-    if: ${{ !cancelled() && needs.check-tests.result == 'success' && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
-    runs-on: ubuntu-24.04-arm
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v7
-
-      - name: Setup Swift 6.4.3
-        run: |
-          sudo apt-get update && sudo apt-get install -y binutils libc6-dev libcurl4-openssl-dev libedit2 libgcc-13-dev libncurses-dev libpython3-dev libsqlite3-0 libstdc++-13-dev libxml2-dev libz3-dev pkg-config tzdata zlib1g-dev
-          curl -fsSL https://download.swift.org/swift-6.4.3-release/ubuntu2404-aarch64/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE-ubuntu24.04-aarch64.tar.gz -o swift.tar.gz
-          sudo mkdir -p /opt/swift-6.4.3
-          sudo tar -xzf swift.tar.gz -C /opt/swift-6.4.3 --strip-components=1
-          rm -f swift.tar.gz
-          echo "/opt/swift-6.4.3/usr/bin" >> "$GITHUB_PATH"
-
-      - name: Install Static Linux SDK
-        run: |
-          curl -fsSL https://download.swift.org/swift-6.4.3-release/static-sdk/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE_static-linux-0.1.0.artifactbundle.tar.gz -o static-linux-sdk.artifactbundle.tar.gz
-          echo "529e6982974de78793c8348c1459105a772f54b464a51edf074e5b9c4bfe7c73  static-linux-sdk.artifactbundle.tar.gz" | sha256sum -c -
-          swift sdk install static-linux-sdk.artifactbundle.tar.gz
-          rm -f static-linux-sdk.artifactbundle.tar.gz
-
-      - name: Build and Package (Linux arm64)
-        run: |
-          swift package resolve
-          chmod -R u+w .build/checkouts/PathKit .build/checkouts/XcodeProj
-          sed -i 's/Glibc/Musl/g; s/GLOB_BRACE/0/g' .build/checkouts/PathKit/Sources/PathKit.swift
-          sed -i 's/Glibc/Musl/g; s/GLOB_BRACE/0/g' .build/checkouts/XcodeProj/Sources/XcodeProj/Extensions/Path+Extras.swift
-          sed -i '1i import Musl' .build/checkouts/XcodeProj/Sources/XcodeProj/Extensions/Path+Extras.swift
-
-          swift build -c release --swift-sdk aarch64-swift-linux-musl
-          BIN_PATH="$(swift build -c release --swift-sdk aarch64-swift-linux-musl --show-bin-path)/appitool"
-          strip -s "$BIN_PATH"
-
-          # Create tar.gz archive
-          GZIP=-9 tar -czf appitool-linux-arm64.tar.gz -C "$(dirname "$BIN_PATH")" appitool
-
-      - name: Upload Linux ARM64 Artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: appitool-linux-arm64
-          path: appitool-linux-arm64.tar.gz
+          name: ${{ steps.build.outputs.archive }}
+          path: ${{ steps.build.outputs.archive }}
           retention-days: 1
 
   publish-release:
     name: Publish GitHub Release
-    needs: [build-macos, build-linux, build-linux-arm64]
-    # Explicit condition: the skipped `test` job would otherwise skip this job too.
-    if: ${{ !cancelled() && needs.build-macos.result == 'success' && needs.build-linux.result == 'success' && needs.build-linux-arm64.result == 'success' }}
+    needs: [prepare, build-macos, build-linux]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
 
       - name: Download All Artifacts
         uses: actions/download-artifact@v8
@@ -235,6 +159,7 @@ jobs:
       # Required: `self-update` always verifies this attestation (sigstore-swift, cross-checked with
       # `gh` when installed), `appitool attestation verify` checks it with sigstore-swift, and install.sh verifies
       # it with `gh` when installed, so a release must never be published without one.
+      # It must stay in this workflow: the attestation is signed as release.yml.
       - name: Generate Artifact Attestation
         uses: actions/attest-build-provenance@v4
         with:
@@ -244,12 +169,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${{ github.ref_name }}" \
+          gh release create "$TAG" \
             appitool-darwin-arm64.tar.gz \
             appitool-linux-x86_64.tar.gz \
             appitool-linux-arm64.tar.gz \
             checksums.txt \
-            --title "${{ github.ref_name }}" \
+            --verify-tag \
+            --title "$TAG" \
             --generate-notes
 
       - name: Install appitool
@@ -257,7 +183,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           bash ./install.sh
-          echo "$HOME/.local/bin" >> $GITHUB_PATH
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Send KokoNo Release Notification
         env:
@@ -268,4 +194,4 @@ jobs:
             echo "KOKONO_URL is not set, skipping notification."
             exit 0
           fi
-          appitool kokono --title "appitool" --message "🚀 appitool ${{ github.ref_name }} has been released!"
+          appitool kokono --title "appitool" --message "🚀 appitool $TAG has been released!"

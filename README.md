@@ -2,7 +2,7 @@
   <img src="banner.png" alt="appitool" width="100%" />
 </p>
 
-A unified CLI utility and release orchestration engine for Apple App Store Connect, Apple Developer Portal, Google Play Console, Firebase App Distribution, Firebase Authentication, and Git-backed code signing.
+A unified CLI and release orchestration engine for Apple App Store Connect, Apple Developer Portal, Google Play Console, Firebase (App Distribution, Authentication, Cloud Firestore), and Git-backed code signing.
 
 [![Swift](https://img.shields.io/badge/Swift-6.4-orange.svg?style=flat)](https://swift.org)
 [![Platform](https://img.shields.io/badge/Platform-macOS%2026%2B%20%7C%20Linux-blue.svg?style=flat)](https://apple.com)
@@ -10,177 +10,175 @@ A unified CLI utility and release orchestration engine for Apple App Store Conne
 [![Docs](https://img.shields.io/badge/Docs-appitool.appibara.com-0891b2.svg?style=flat)](https://appitool.appibara.com/)
 [![codecov](https://codecov.io/gh/appibara-ltd/appitool/graph/badge.svg?token=Y70RV2TEC9)](https://codecov.io/gh/appibara-ltd/appitool)
 
+Full documentation: **[appitool.appibara.com](https://appitool.appibara.com/)** (also as [`llms.txt`](https://appitool.appibara.com/llms.txt) for AI agents).
+
 ---
 
 ## Features
 
-- **Standardized Release Lifecycle:** Opinionated 7-stage automated pipeline (`setup` ➔ `prebuild` ➔ `build` ➔ `postbuild` ➔ `prerelease` ➔ `release` ➔ `postrelease`).
-- **Unified Store API Client:** OpenAPI-generated clients for Apple App Store Connect and Google Play Developer APIs.
-- **Multi-Track Distribution:** Deploy seamlessly to TestFlight, App Store, Google Play (Internal, Alpha, Beta, Production), and Firebase App Distribution.
-- **Smart Notifications:** Real-time webhook dispatches to Slack and KokoNo with end-to-end (E2E) encryption support.
-- **Git-Backed Code Signing (`match`):** Encrypted sync of iOS certificates/profiles and Android keystores via a private Git repository.
-- **Store & Firebase Management:** Manage App Store Connect identifiers, capabilities, profiles, certificates, devices, team users, and screenshots; Google Play Console store screenshots and graphics; plus Firebase App Distribution releases/groups, Auth users, and Cloud Firestore.
-- **Release Notes:** Categorized Markdown release notes generated from Git conventional commits.
-- **Built-in Self-Update:** Upgrade the CLI in-place on demand via `appitool self-update` with SHA256 checksum and GitHub build provenance verification (sigstore-swift, cross-checked with `gh` when installed).
-- **Dry-Run Mode:** Validate configurations, credentials, and stage workflows without triggering builds or mutating remote state.
-- **CI Mode Guard (`--ci` / `--no-ci`):** Automatically detects CI environments (`CI`, `GITHUB_ACTIONS`, `GITLAB_CI`, etc.) and skips destructive commands (`* delete`, `* prune`, `devices disable`, `invitations cancel`, `users revoke`, `match ios nuke/prune`) as a safe no-op (exit code `0`).
+- **Release pipeline (`flow`):** a 7-stage pipeline (`setup` ➔ `prebuild` ➔ `build` ➔ `postbuild` ➔ `prerelease` ➔ `release` ➔ `postrelease`) for iOS and Android, with automatic build number increments, optional `--app-version` / `--build-number` overrides, and a check that stops App Store releases of an already released version.
+- **Distribution:** TestFlight / App Store Connect, the Google Play internal track, and Firebase App Distribution.
+- **Git-backed code signing (`match`):** encrypted sync of iOS certificates and profiles and Android keystores through a private Git repository (Fastlane Match V1/V2 compatible), plus Android keystore creation without `keytool`.
+- **Store and Firebase management:** App Store Connect apps, versions, identifiers, capabilities, profiles, certificates, devices, users, invitations, store assets, and listing metadata; Google Play store assets, listing text, users, and invitations; Firebase apps, App Distribution releases and groups, Auth users, and Cloud Firestore.
+- **Build provenance:** `flow --attest` signs SLSA provenance for the built artifact with Sigstore (keyless in GitHub Actions, or with your own key), and `attestation verify` checks it.
+- **Notifications:** Slack (webhook or bot token) and KokoNo, with optional end-to-end encryption.
+- **Release notes:** categorized Markdown notes from Git conventional commits.
+- **Self-update:** `self-update` upgrades the binary in place after SHA256 and build provenance checks (sigstore-swift, cross-checked with `gh` when installed).
+- **Dry runs:** `--dry-run` shows what would happen without building or changing remote state.
+- **CI guard (`--ci` / `--no-ci`):** in CI (`CI`, `GITHUB_ACTIONS`, `GITLAB_CI`, ...), destructive commands (`* delete`, `* prune`, `devices disable`, `invitations cancel`, `users revoke`, `match ios nuke/prune`) are skipped as a no-op with exit code `0`.
+- **Agent skill:** `skills install` adds a short `SKILL.md` so coding agents (Claude Code, Codex, Cursor, ...) use appitool correctly.
 
 ---
 
 ## Installation
 
-### One-Line Quick Install (macOS Apple Silicon, Linux x86_64 / arm64)
+### Quick install (macOS Apple Silicon, Linux x86_64 / arm64)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/appibara-ltd/appitool/main/install.sh | bash
 ```
 
-> **GitHub API Rate Limits (Optional):** In CI or shared networks, pass `GITHUB_TOKEN` (or `GH_TOKEN`) to avoid unauthenticated API rate limits:
+The installer puts the binary in `/usr/local/bin` (or `~/.local/bin` when that is not writable), adds an `aptl` symlink next to it, and makes sure it is on your `$PATH`.
+
+> **GitHub API rate limits:** in CI or on shared networks, pass `GITHUB_TOKEN` (or `GH_TOKEN`):
 > ```bash
 > curl -fsSL https://raw.githubusercontent.com/appibara-ltd/appitool/main/install.sh | GITHUB_TOKEN=$(gh auth token) bash
 > ```
 
-The installer automatically places the executable in `/usr/local/bin` (or `~/.local/bin`), creates an `aptl` symlink next to it, and ensures it is available in your shell `$PATH`.
+Check the installation:
 
-### Build from Source
+```bash
+appitool --version
+```
 
-Requirements: Swift 6.4+
+### Build from source
+
+Requirements: Swift 6.4+ (macOS 26+ or Linux).
 
 ```bash
 git clone https://github.com/appibara-ltd/appitool.git
 cd appitool
-
-# Build optimized release binary
-swift build -c release
-strip .build/release/appitool
-
-# Optional: Link to your PATH
+swift build -c release && strip .build/release/appitool
 ln -sf "$(pwd)/.build/release/appitool" /usr/local/bin/appitool
 ```
 
----
-
-## Self-Update
-
-Keep `appitool` up to date with the latest release directly from your terminal:
+### Updating
 
 ```bash
-# Check if an update is available without installing
-appitool self-update --check
+appitool self-update --check   # only check for a newer release
+appitool self-update           # upgrade to the latest release
+appitool self-update --force   # reinstall the latest release
 
-# Upgrade to the latest release
-appitool self-update
-
-# Force re-installation
-appitool self-update --force
-
-# Verify the build provenance of a downloaded release archive
+# Verify the build provenance of a release archive you downloaded yourself
 appitool attestation verify -f appitool-darwin-arm64.tar.gz
 ```
 
 ---
 
-## Quick Start & Configuration
+## Configuration
 
-`appitool` resolves credentials and options in the following priority order:
-1. **Explicit CLI Flags** (e.g., `-b, --bundle-id`, `-d, --distribution`)
-2. **Environment Variables** (from shell environment)
-3. **`.env` File** (in the current working directory)
+Options are resolved in this order:
 
-Copy the template configuration file to get started:
+1. Command-line options (e.g. `-b, --bundle-id`, `-d, --distribution`)
+2. Environment variables
+3. A `.env` file in the current directory
+
+Start from the template:
 
 ```bash
 cp .env.example .env
 ```
 
-### Essential `.env` Variables
+The most used variables:
 
 ```ini
-# --- Apple App Store Connect ---
+# Apple App Store Connect
 APPLE_KEY_ID=2X9R4HXF34
 APPLE_ISSUER_ID=57246542-96fe-1a63-e053-0824d011072a
 APPLE_KEY=./AuthKey_2X9R4HXF34.p8
 APPLE_BUNDLE_ID=com.example.app
 
-# --- Google Play Developer API ---
+# Google Play / Firebase service account
 GOOGLE_KEY=./service-account.json
 GOOGLE_PACKAGE_NAME=com.example.app
 
-# --- Firebase App Distribution (AdHoc) ---
+# Firebase App Distribution (adhoc)
 FIREBASE_IOS_APP_ID=1:1234567890:ios:abcdef1234567890
 FIREBASE_ANDROID_APP_ID=1:1234567890:android:abcdef1234567890
 
-# --- Notifications ---
+# Match code signing
+MATCH_GIT_URL=git@github.com:example/certificates.git
+MATCH_PASSWORD=your_match_password
+
+# Notifications
 SLACK_URL=https://hooks.slack.com/services/...
 KOKONO_URL=https://kokono.me/notify?token=...
 KOKONO_E2E_PUBLIC_KEY=your_optional_public_key
 ```
 
+Every variable is listed in [`.env.example`](.env.example) and the [configuration guide](https://appitool.appibara.com/guide/configuration).
+
 ---
 
-## Commands & Usage
+## Commands
 
-Run `appitool --help` or `appitool <command> --help` to inspect live options. Full reference: [`docs/commands/`](docs/commands/overview.md).
+Run `appitool -h` or `appitool <command> [<subcommand> ...] -h` for the live options of your installed version. Full reference: [Command overview](https://appitool.appibara.com/commands/overview).
 
-| Command | Subcommands | Description |
+| Command | Subcommands / resources | Description |
 |:---|:---|:---|
-| `flow` | `ios`, `android` | Runs the automated 7-stage release orchestration pipeline. |
-| `build` | `ios`, `android` | Compiles and packages iOS (`.xcarchive`/`.ipa`) and Android (`.aab`/`.apk`) artifacts. |
-| `check` | `ios`, `android` | Queries remote store/distribution metadata and latest build numbers. |
-| `match` | `ios`, `android` | Syncs, prunes, nukes, or adds Git-encrypted certificates, profiles, and keystores. |
-| `apple` | `apps`, `versions`, `identifiers`, `capabilities`, `profiles`, `certificates`, `devices`, `users`, `invitations`, `assets`, `metadata` | Manages App Store Connect & Developer Portal apps and versions, identifiers, capabilities, profiles, certificates, devices, team users, invitations, store assets (screenshots, product page header, search results), and listing metadata. |
-| `google` | `apps`, `signing-certs`, `users`, `invitations`, `assets`, `metadata` | Lists accessible apps and signing certificate fingerprints, and manages Google Play Console store visuals and screenshots (`list`, `upload`, `download`, `delete`, `types`), store listing text (`list`, `download`, `upload`), and Play Console users, invitations, and per-app access. |
-| `firebase` | `apps`, `fingerprints`, `releases`, `groups`, `users`, `firestore` | Manages Firebase apps (list, add, delete, sync signing fingerprints), App Distribution releases/groups, Firebase Auth users, and Cloud Firestore. |
-| `inspect` | — | Inspects local iOS and Android identifiers, versions, build numbers, and flavors (supports `--json`). |
-| `clean` | — | Cleans cached build outputs, Xcode DerivedData, and (with `--assets`) downloaded store assets under `~/.appitool`. |
-| `notes` | — | Generates categorized Markdown release notes from Git conventional commits. |
-| `kokono` | — | Sends push notifications to KokoNo webhooks (plain or E2E encrypted). |
-| `self-update` | — | Checks GitHub Releases and updates the binary with SHA256 and build provenance verification. |
-| `attestation` | `verify`, `keys create` | `verify` checks any file's GitHub artifact attestation with sigstore-swift (`--repo` / `--signer-workflow` / `--predicate-type` default to appitool's release attestations, `--build-type` / `-b` / `--package-name` / `-d` check what the SLSA provenance says was built, and `--key` verifies key-signed attestations). `keys create` makes an ECDSA P-256 key pair for `flow --attest --attest-key` (private key) and `attestation verify --key` (public key), without OpenSSL. |
+| `flow` | `ios`, `android` | Runs the 7-stage release pipeline. |
+| `build` | `ios`, `android` | Builds iOS (`.xcarchive` / `.ipa`) and Android (`.aab` / `.apk`) artifacts. |
+| `check` | `ios`, `android` | Shows app info and the latest build number from App Store Connect, Google Play, or Firebase. |
+| `match` | `ios`, `android` | Syncs, prunes, nukes, or adds Git-encrypted certificates, profiles, and keystores, and creates Android keystores. |
+| `apple` | `apps`, `versions`, `identifiers`, `capabilities`, `profiles`, `certificates`, `devices`, `users`, `invitations`, `assets`, `metadata`, `categories` | Manages App Store Connect and the Developer Portal. |
+| `google` | `apps`, `signing-certs`, `users`, `invitations`, `assets`, `metadata` | Manages Google Play Console apps, signing certificates, users, invitations, store assets, and listing text. |
+| `firebase` | `apps`, `fingerprints`, `releases`, `groups`, `users`, `firestore` | Manages Firebase apps, App Distribution, Auth users, and Cloud Firestore. |
+| `inspect` | — | Shows local iOS and Android identifiers, versions, build numbers, and flavors (`--json` available). |
+| `clean` | — | Removes cached builds, Xcode DerivedData, and downloaded store assets under `~/.appitool`. |
+| `notes` | — | Generates release notes from Git conventional commits. |
+| `slack` | — | Sends a Slack message through a webhook or a bot token. |
+| `kokono` | — | Sends a KokoNo push notification (optionally E2E encrypted). |
+| `self-update` | — | Updates the appitool binary. |
+| `attestation` | `verify`, `keys create` | Verifies build provenance attestations and creates signing keys for them. |
+| `skills` | `install` | Installs the appitool agent skill. |
 
-Distribution values for `-d, --distribution` (`flow`, `build`, `check`): `appstore`, `adhoc`, `development`.
+Store commands follow `appitool <store> <resource> <action>`, e.g. `appitool apple users list`. Values are always options, except Firestore paths (`appitool firebase firestore get users/alice`). `-d, --distribution` takes `appstore`, `adhoc`, or `development`.
 
 ### `flow`
 
-Automated release pipeline that runs all 7 stages sequentially.
-
 ```bash
-# Run release flow for iOS (TestFlight / App Store)
+# iOS to TestFlight / App Store Connect
 appitool flow ios -d appstore
 
-# Run release flow for Android (Ad-Hoc via Firebase)
+# Android to Firebase App Distribution
 appitool flow android -d adhoc
 
-# Dry run: Validate configuration and simulate execution without mutations
+# Set the version and build number yourself
+appitool flow ios -d appstore --app-version 1.2.0 --build-number 42
+
+# Show what would happen without building or uploading
 appitool flow ios --dry-run
 ```
 
-#### Pipeline Stages
-
-| Stage | Name | Description |
+| Stage | Name | What it does |
 |:---:|:---|:---|
-| **01** | `setup` | Validates environment, tooling availability, and store credentials. |
-| **02** | `prebuild` | Fetches latest remote build number and increments project versioning (`+1`). |
-| **03** | `build` | Runs compiler builds (`xcodebuild` for iOS, `gradlew` for Android). |
-| **04** | `postbuild` | Validates build artifacts integrity and extracts binary metadata. |
-| **05** | `prerelease` | Prepares changelogs, dSYM/mapping symbol packages, and release notes. |
-| **06** | `release` | Uploads binary to TestFlight, Google Play tracks, or Firebase. |
-| **07** | `postrelease` | Dispatches success alerts (Slack, KokoNo) and prints execution summary. |
+| 1 | `setup` | Reads the project, resolves the bundle ID / package name, syncs signing assets, fetches the latest store build number, and (with `-d appstore`) checks the version was not already released. |
+| 2 | `prebuild` | Sets the next build number (`max(store, project) + 1`, or `--build-number`) and prepares signing. |
+| 3 | `build` | Runs `xcodebuild` or Gradle and records the artifacts. |
+| 4 | `postbuild` | Checks the artifact and, with `--attest`, signs its build provenance. |
+| 5 | `prerelease` | Generates store release notes from Git history (or `--release-notes`). |
+| 6 | `release` | Uploads to App Store Connect / TestFlight, the Google Play internal track, or Firebase App Distribution. |
+| 7 | `postrelease` | Pushes the release tag and sends Slack / KokoNo notifications. |
 
-For detailed architectural specifications, see [Flow Architecture](docs/guide/flow-architecture.md).
+See [Flow architecture](https://appitool.appibara.com/guide/flow-architecture) for details.
 
-### `check`
-
-```bash
-appitool check ios -b com.example.app
-appitool check android --package-name com.example.app
-```
-
-### `build`
+### `check` / `build`
 
 ```bash
+appitool check ios -d appstore -b com.example.app
+appitool check android -d appstore --package-name com.example.app
 appitool build ios -d appstore
-appitool build android --package-name com.example.app -d appstore
+appitool build android -d appstore --package-name com.example.app
 ```
 
 ### `match`
@@ -190,70 +188,52 @@ appitool match ios -t appstore
 appitool match ios -t adhoc --readonly --identifiers "com.example.app,com.example.app.widget"
 appitool match ios prune --all
 appitool match ios nuke -t development
-appitool match android
+appitool match android                           # download the stored keystore
+appitool match android -k ./release.keystore     # add an existing keystore
+appitool match android create --common-name "Example Ltd" -o ./release.keystore
 ```
 
-See [Code Signing (Match)](docs/guide/code-signing-match.md).
+See [Code signing (Match)](https://appitool.appibara.com/guide/code-signing-match).
 
 ### `apple` / `google` / `firebase`
 
 ```bash
 appitool apple apps list -b com.example.app
-appitool apple identifiers delete -b com.example.app
 appitool apple assets upload -b com.example.app --locale en-US -t iphone-67 -f ./screenshots/ios/en-US/
 appitool google assets upload --package-name com.example.app --locale en-US -t phone -f ./screenshots/android/en-US/
-appitool firebase releases list --platform ios -l 10
-appitool firebase groups create --alias qa-team -n "QA Team"
+appitool firebase releases list -p ios -l 10
+appitool firebase firestore query users -w 'status == active'
 ```
 
-### `inspect` / `clean` / `notes`
+### Other commands
 
 ```bash
 appitool inspect -p ios -c Release --json
 appitool clean --derived-data --dry-run
 appitool notes --from v0.8.0 --to v0.9.0 -o CHANGELOG_DRAFT.md
-```
-
-### `kokono`
-
-```bash
-appitool kokono -m "Build completed successfully."
+appitool slack -m "Build completed successfully."
 appitool kokono -m "Confidential deployment completed." --e2e "your_public_key"
-```
-
-### Version
-
-```bash
-appitool --version
+appitool skills install
 ```
 
 ---
 
-## Testing & Coverage
+## Development
 
-The test suite (555 tests, Swift Testing) runs fully offline: App Store Connect, Google Play, and Firebase calls are answered by in-process HTTP stubs (`Tests/appitoolTests/Support/HTTPStubs.swift`), and filesystem work happens in temporary directories.
+The test suite (Swift Testing) runs fully offline: App Store Connect, Google Play, and Firebase calls are answered by in-process HTTP stubs (`Tests/appitoolTests/Support/HTTPStubs.swift`), and file work happens in temporary directories.
 
 ```bash
 swift test --enable-code-coverage
 node scripts/coverage.mjs "$(swift test --show-codecov-path)" --markdown
 ```
 
-CI (`.github/workflows/tests.yml`) runs the suite on every push to `main` and every pull request, and uploads an LCOV report to [Codecov](https://codecov.io/gh/appibara-ltd/appitool) (per-module components in `codecov.yml`).
+Coverage per module is on [Codecov](https://codecov.io/gh/appibara-ltd/appitool) (components in `codecov.yml`). Code that drives real system tools or user state is intentionally not unit-tested: the macOS keychain, `xcodebuild` / Gradle builds, Match Git clones under `~/.appitool`, provisioning profile installation, and `self-update` binary replacement.
 
-Line coverage of hand-written sources (generated OpenAPI clients excluded):
+### CI
 
-| Module | Lines | Covered | Coverage |
-|:---|---:|---:|---:|
-| `AppleServices` | 4097 | 3511 | 85.7% |
-| `GoogleServices` | 2919 | 2700 | 92.5% |
-| `appitool/Commands` | 7592 | 5979 | 78.8% |
-| `appitool/Core` | 2165 | 2094 | 96.7% |
-| `appitool/Flow` | 1622 | 1120 | 69.1% |
-| `appitool/Match` | 1888 | 859 | 45.5% |
-| `appitool/Tasks` | 5947 | 5270 | 88.6% |
-| **Total** | **26230** | **21533** | **82.1%** |
-
-The remaining gaps are code paths that drive real system tools or user state and are intentionally not exercised by unit tests: the macOS keychain (`security`), `openssl` PKCS#12 export, `xcodebuild` / Gradle builds, Match Git clones under `~/.appitool`, provisioning-profile installation into `~/Library`, and `self-update` binary replacement.
+- **Tests** (`.github/workflows/tests.yml`) run on every pull request and on demand (**Run workflow**, or `gh workflow run tests.yml --ref main`). They upload coverage to Codecov and check that the static Linux (x86_64) binary still builds.
+- **Releases** (`.github/workflows/release.yml`) start from a `v*` tag, or from **Run workflow** with an existing tag. The tag must match `version:` in `Sources/appitool/appitool.swift`. The release reruns the tests on the tagged commit (without Codecov), builds macOS arm64 and Linux x86_64 / arm64, attests the archives, and publishes the GitHub release.
+- **Dependencies** (`.github/workflows/dependencies.yml`) run weekly, update Swift packages, and open a pull request when the tests pass.
 
 ---
 

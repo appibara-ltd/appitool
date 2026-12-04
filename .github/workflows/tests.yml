@@ -1,43 +1,58 @@
 name: Tests
 
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
   # Called by release.yml as the release gate.
   workflow_call:
+    inputs:
+      ref:
+        description: Git ref to test (defaults to the caller's ref).
+        type: string
+        default: ''
+      coverage:
+        description: Upload coverage to Codecov. The release gate turns it off so a Codecov outage cannot block a release.
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 concurrency:
-  # github.workflow is the caller's name when called from release.yml, so a release run never cancels (or is cancelled by) a push run.
-  group: tests-${{ github.workflow }}-${{ github.ref }}
+  # github.workflow is the caller's name when called from release.yml, so a release run never cancels (or is cancelled by) a PR or manual run.
+  group: tests-${{ github.workflow }}-${{ inputs.ref || github.ref }}
   cancel-in-progress: true
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  SWIFT_VERSION: "6.4.3"
+  STATIC_SDK_SHA256: 529e6982974de78793c8348c1459105a772f54b464a51edf074e5b9c4bfe7c73
 
 jobs:
   test:
     name: Run tests and upload coverage
     runs-on: macos-latest
+    env:
+      # `inputs` is empty for pull_request and workflow_dispatch, so coverage is on there.
+      # Compared as a string: in expressions null == false (both coerce to 0).
+      UPLOAD_COVERAGE: ${{ format('{0}', inputs.coverage) != 'false' }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.ref }}
           fetch-depth: 2
 
-      - name: Setup Swift 6.4.3
+      - name: Setup Swift ${{ env.SWIFT_VERSION }}
         uses: swift-actions/setup-swift@v3
         with:
-          swift-version: "6.4.3"
+          swift-version: ${{ env.SWIFT_VERSION }}
 
       - name: Run Tests with Coverage
         run: swift test --enable-code-coverage
 
       - name: Export LCOV Report
+        if: env.UPLOAD_COVERAGE == 'true'
         run: |
           CODECOV_DIR="$(dirname "$(swift test --enable-code-coverage --show-codecov-path)")"
           TEST_BIN="$(find "$(dirname "$CODECOV_DIR")" -maxdepth 4 -path '*.xctest/Contents/MacOS/*' -type f | head -1)"
@@ -53,6 +68,7 @@ jobs:
           node scripts/coverage.mjs "$CODECOV_DIR/appitool.json" --markdown >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Results to Codecov
+        if: env.UPLOAD_COVERAGE == 'true'
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -60,3 +76,21 @@ jobs:
           files: coverage.lcov
           disable_search: true
           fail_ci_if_error: true
+
+  # Catches breakage of the static Linux build (e.g. a dependency update the musl patches no longer fit)
+  # before release time. One architecture is enough: both share the same sources and patches.
+  build-linux:
+    name: Build Linux (x86_64)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Build Static Linux Binary
+        uses: ./.github/actions/build-linux
+        with:
+          arch: x86_64
+          swift-version: ${{ env.SWIFT_VERSION }}
+          static-sdk-sha256: ${{ env.STATIC_SDK_SHA256 }}
