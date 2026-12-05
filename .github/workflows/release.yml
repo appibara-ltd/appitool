@@ -23,6 +23,7 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   SWIFT_VERSION: "6.4.3"
   STATIC_SDK_SHA256: 529e6982974de78793c8348c1459105a772f54b464a51edf074e5b9c4bfe7c73
+  WASM_SDK_SHA256: 5f24408dc9737ce4cb23b7e3ed4306cabfa02cc02f22ab260b14579b955d4b12
 
 jobs:
   # Resolves the tag (pushed tag, or the workflow_dispatch input) and checks it matches the CLI version,
@@ -133,9 +134,55 @@ jobs:
           path: ${{ steps.build.outputs.archive }}
           retention-days: 1
 
+  # MarketingRenderer as a WebAssembly module with JavaScript glue (browsers and Node.js).
+  build-wasm:
+    name: Build Marketing WebAssembly
+    needs: [prepare, test]
+    runs-on: ubuntu-24.04
+    # Keep the tag in sync with SWIFT_VERSION: the Wasm SDK must match the toolchain exactly.
+    container: swift:6.4.3-noble
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+
+      - name: Install Tools and Swift SDK for WebAssembly
+        run: |
+          set -euo pipefail
+          # binaryen: wasm-opt (size); DejaVu: a font for the smoke test.
+          apt-get update && apt-get install -y --no-install-recommends curl ca-certificates binaryen fonts-dejavu-core
+          curl -fsSL "https://download.swift.org/swift-${SWIFT_VERSION}-release/wasm-sdk/swift-${SWIFT_VERSION}-RELEASE/swift-${SWIFT_VERSION}-RELEASE_wasm.artifactbundle.tar.gz" -o wasm-sdk.artifactbundle.tar.gz
+          echo "${WASM_SDK_SHA256}  wasm-sdk.artifactbundle.tar.gz" | sha256sum -c -
+          swift sdk install wasm-sdk.artifactbundle.tar.gz
+          rm -f wasm-sdk.artifactbundle.tar.gz
+
+      - name: Build and Package
+        run: bash scripts/build-marketing-wasm.sh "${TAG#v}" dist
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Smoke Test in Node.js
+        run: |
+          set -euo pipefail
+          (cd dist/appitool-marketing && npm install --no-audit --no-fund)
+          node scripts/marketing-wasm-smoke.mjs dist/appitool-marketing /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+
+      - name: Upload WebAssembly Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: appitool-marketing-wasm
+          path: dist/appitool-marketing-wasm.tar.gz
+          retention-days: 1
+
   publish-release:
     name: Publish GitHub Release
-    needs: [prepare, build-macos, build-linux]
+    needs: [prepare, build-macos, build-linux, build-wasm]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -156,7 +203,7 @@ jobs:
 
       - name: Generate Checksums
         run: |
-          sha256sum appitool-darwin-arm64.tar.gz appitool-linux-x86_64.tar.gz appitool-linux-arm64.tar.gz > checksums.txt
+          sha256sum appitool-darwin-arm64.tar.gz appitool-linux-x86_64.tar.gz appitool-linux-arm64.tar.gz appitool-marketing-wasm.tar.gz > checksums.txt
 
       # Required: `self-update` always verifies this attestation (sigstore-swift, cross-checked with
       # `gh` when installed), `appitool attestation verify` checks it with sigstore-swift, and install.sh verifies
@@ -175,6 +222,7 @@ jobs:
             appitool-darwin-arm64.tar.gz \
             appitool-linux-x86_64.tar.gz \
             appitool-linux-arm64.tar.gz \
+            appitool-marketing-wasm.tar.gz \
             checksums.txt \
             --verify-tag \
             --title "$TAG" \

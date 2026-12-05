@@ -1,4 +1,10 @@
+#if os(WASI)
+// FoundationEssentials has no ICU: it keeps the WebAssembly module tens of MB smaller.
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// Collects outlines (in canvas pixels, y down) and rasterizes them into antialiased
 /// coverage with the nonzero-style accumulation method (signed area per pixel, then a

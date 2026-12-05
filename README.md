@@ -234,15 +234,16 @@ node scripts/coverage.mjs "$(swift test --show-codecov-path)" --markdown
 
 ### Linux (Docker)
 
-`Docker/Dockerfile` builds the image CI uses (`swift:6.4.3-noble`) plus the Static Linux SDK. Build products stay in the `appitool-linux-build` Docker volume, never in the macOS `.build`.
+`Docker/Dockerfile` builds the image CI uses (`swift:6.4.3-noble`) plus the Static Linux SDK, the Swift SDK for WebAssembly and binaryen. Build products stay in the `appitool-linux-build` Docker volume, never in the macOS `.build`.
 
 ```bash
 docker build -t appitool-linux Docker
 docker run --rm -v "$PWD":/src -v appitool-linux-build:/build appitool-linux test
 docker run --rm -v "$PWD":/src -v appitool-linux-build:/build appitool-linux build
+docker run --rm -v "$PWD":/src -v appitool-linux-build:/build appitool-linux wasm
 ```
 
-`test` runs `swift test` (pass options after it, e.g. `test --filter MarketingRendererTests`); `build` makes the static musl release binary exactly like CI (same `scripts/patch-musl.sh`) and copies it to `.build/linux/appitool-<arch>`. The image and the build volume take several GB of disk; `docker volume rm appitool-linux-build` frees the build products.
+`test` runs `swift test` (pass options after it, e.g. `test --filter MarketingRendererTests`); `build` makes the static musl release binary exactly like CI (same `scripts/patch-musl.sh`) and copies it to `.build/linux/appitool-<arch>`; `wasm` builds the marketing renderer's WebAssembly package like the release (`scripts/build-marketing-wasm.sh`) into `.build/marketing-wasm`. The image and the build volume take several GB of disk; `docker volume rm appitool-linux-build` frees the build products.
 
 Coverage per module is on [Codecov](https://codecov.io/gh/appibara-ltd/appitool) (components in `codecov.yml`). Code that drives real system tools or user state is intentionally not unit-tested: the macOS keychain, `xcodebuild` / Gradle builds, Match Git clones under `~/.appitool`, provisioning profile installation, and `self-update` binary replacement.
 

@@ -1,4 +1,10 @@
+#if os(WASI)
+// FoundationEssentials has no ICU: it keeps the WebAssembly module tens of MB smaller.
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// Pretty-prints an Encodable with keys in a fixed, human-friendly order (keys not in
 /// the order list follow alphabetically) and numbers in their shortest form (1.08, not
@@ -6,12 +12,21 @@ import Foundation
 enum OrderedJSON {
     /// `keyOrder` applies everywhere; `overrides` replaces it inside objects stored under a given key.
     static func encode<T: Encodable>(_ value: T, keyOrder: [String], overrides: [String: [String]] = [:]) throws -> Data {
+        #if os(WASI)
+        // No JSONSerialization in FoundationEssentials: sorted keys instead of the documented order.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return try encoder.encode(value) + Data("\n".utf8)
+        #else
         let data = try JSONEncoder().encode(value)
         let object = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
         var output = ""
         try write(object, indent: 0, keyOrder: keyOrder, overrides: overrides, into: &output)
         return Data((output + "\n").utf8)
+        #endif
     }
+
+    #if !os(WASI)
 
     private static func write(_ value: Any, indent: Int, keyOrder: [String], overrides: [String: [String]], into output: inout String) throws {
         let pad = String(repeating: "  ", count: indent)
@@ -62,4 +77,5 @@ enum OrderedJSON {
     private static func isBoolean(_ number: NSNumber) -> Bool {
         String(cString: number.objCType) == "c"
     }
+#endif
 }

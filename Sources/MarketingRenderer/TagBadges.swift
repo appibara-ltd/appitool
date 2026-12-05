@@ -1,4 +1,10 @@
+#if os(WASI)
+// FoundationEssentials has no ICU: it keeps the WebAssembly module tens of MB smaller.
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// The two laurel branch images.
 struct LaurelArt {

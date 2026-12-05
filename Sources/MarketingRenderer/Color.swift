@@ -1,4 +1,10 @@
+#if os(WASI)
+// FoundationEssentials has no ICU: it keeps the WebAssembly module tens of MB smaller.
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// An opaque sRGB color.
 public struct RGBColor: Equatable, Sendable, CustomStringConvertible {
@@ -32,7 +38,10 @@ public struct RGBColor: Equatable, Sendable, CustomStringConvertible {
     }
 
     public var description: String {
-        String(format: "#%02X%02X%02X", Int((red * 255).rounded()), Int((green * 255).rounded()), Int((blue * 255).rounded()))
+        "#" + [red, green, blue].map { component in
+            let hex = String(Int((component * 255).rounded()), radix: 16, uppercase: true)
+            return hex.count < 2 ? "0" + hex : hex
+        }.joined()
     }
 
     /// WCAG relative luminance (0 = black, 1 = white).

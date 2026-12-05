@@ -1,4 +1,10 @@
+#if os(WASI)
+// FoundationEssentials has no ICU: it keeps the WebAssembly module tens of MB smaller.
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// Loads images from any of the supported sources:
 /// http(s) URL, `data:` URL, `file://` URL, file path (absolute, `~` or relative) or raw base64.

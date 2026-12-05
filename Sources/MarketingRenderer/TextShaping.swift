@@ -1,5 +1,11 @@
 import CHarfBuzz
+#if os(WASI)
+// FoundationEssentials has no ICU: it keeps the WebAssembly module tens of MB smaller.
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// One glyph placed on a line: `x` from the line's left edge, `y` from the baseline (down).
 struct PlacedGlyph {

@@ -1,11 +1,19 @@
 import CHarfBuzz
+#if os(WASI)
+// FoundationEssentials has no ICU: it keeps the WebAssembly module tens of MB smaller.
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 #if canImport(Darwin)
 import Darwin
 #elseif canImport(Glibc)
 import Glibc
 #elseif canImport(Musl)
 import Musl
+#elseif canImport(WASILibc)
+import WASILibc
 #endif
 
 /// OpenType tag as HarfBuzz uses it (the C `HB_TAG` macro).
@@ -31,7 +39,8 @@ final class FontFace: @unchecked Sendable {
     let hasColorGlyphs: Bool
 
     convenience init(data: Data, source: String) throws {
-        guard !data.isEmpty, data.count <= Int(UInt32.max) else { throw MarketingRenderError.invalidFont(source) }
+        // UInt32(exactly:) instead of Int(UInt32.max), which traps where Int is 32-bit (wasm32).
+        guard !data.isEmpty, UInt32(exactly: data.count) != nil else { throw MarketingRenderError.invalidFont(source) }
         let blob = data.withUnsafeBytes { bytes in
             hb_blob_create(
                 bytes.baseAddress?.assumingMemoryBound(to: CChar.self), UInt32(bytes.count),
@@ -45,6 +54,13 @@ final class FontFace: @unchecked Sendable {
     /// Maps a font file into memory instead of reading it (Apple Color Emoji is ~190 MB).
     /// The mapping is never released, so use it only for faces kept for the whole process.
     convenience init(mappingFile path: String) throws {
+        #if os(WASI)
+        // WASI has no mmap: read the file instead (there are no system fonts to map there anyway).
+        guard let data = FileManager.default.contents(atPath: path), !data.isEmpty else {
+            throw MarketingRenderError.fontNotFound(path)
+        }
+        try self.init(data: data, source: path)
+        #else
         let descriptor = open(path, O_RDONLY)
         guard descriptor >= 0 else { throw MarketingRenderError.fontNotFound(path) }
         defer { close(descriptor) }
@@ -64,6 +80,7 @@ final class FontFace: @unchecked Sendable {
             munmap(address, size)
             throw error
         }
+        #endif
     }
 
     private init(blob: OpaquePointer?, source: String) throws {

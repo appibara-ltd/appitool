@@ -1,4 +1,10 @@
+#if os(WASI)
+// FoundationEssentials has no ICU: it keeps the WebAssembly module tens of MB smaller.
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 // A small, platform-independent raster engine: 8-bit premultiplied RGBA images,
 // affine image drawing with good resampling, masks, layers and coverage fills.

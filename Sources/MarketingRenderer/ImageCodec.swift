@@ -1,5 +1,11 @@
 import CStb
+#if os(WASI)
+// FoundationEssentials has no ICU: it keeps the WebAssembly module tens of MB smaller.
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// PNG/JPEG decoding and JPEG/PNG encoding with the vendored stb libraries.
 enum ImageCodec {
@@ -13,7 +19,9 @@ enum ImageCodec {
         guard let size = dimensions(of: data) else {
             throw MarketingRenderError.imageDecodeFailed(source)
         }
-        guard size.width * size.height <= RenderLimits.maxImagePixels else {
+        // Overflow counts as too large: width * height can exceed Int where it is 32-bit (wasm32).
+        let pixels = size.width.multipliedReportingOverflow(by: size.height)
+        guard !pixels.overflow, pixels.partialValue <= RenderLimits.maxImagePixels else {
             throw MarketingRenderError.imageTooLarge(source: source, width: size.width, height: size.height)
         }
         var width: Int32 = 0, height: Int32 = 0, channels: Int32 = 0

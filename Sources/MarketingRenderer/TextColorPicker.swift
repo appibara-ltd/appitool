@@ -1,4 +1,10 @@
+#if os(WASI)
+// FoundationEssentials has no ICU: it keeps the WebAssembly module tens of MB smaller.
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// Picks the text color (dark gray or white) that reads best over the pixels actually
 /// behind the text: background color, background image and screenshot together.

@@ -3151,6 +3151,45 @@ Output is sRGB. Images with an embedded color profile (PNG `iCCP` or JPEG `APP2 
 
 Without `--text-color`, each text (header, tags, footer) gets its own color: the pixels right behind it (background color, background image and screenshots together) are read, and dark gray (`#333333`) or white is picked, whichever has the higher contrast over the worst 5% of them. On a plain background this matches picking by the background color. If neither reaches a contrast of 3.0 (the WCAG large-text threshold), a low-contrast warning is printed.
 
+## WebAssembly
+
+The renderer also ships as a WebAssembly module with a JavaScript API, for browsers and Node.js: every [GitHub release](https://github.com/appibara-ltd/appitool/releases) has `appitool-marketing-wasm.tar.gz` (about 3 MB; the module is about 10 MB uncompressed). It unpacks to an `appitool-marketing` folder with the `.wasm` file, the JavaScript glue and TypeScript types. Like the binaries, it is listed in `checksums.txt` and has a GitHub build provenance attestation.
+
+Loading the module sets `globalThis.appitoolMarketing`:
+
+| Function | Returns |
+|:---|:---|
+| `render(layout, content, options?)` | `Promise<{ jpeg: Uint8Array, warnings: string[], textColors: Record<string, string> }>` |
+| `schema(type?)` | `{ document, path, type, description }[]` for `"layout"`, `"content"` or both (the same fields as `appitool marketing schema`) |
+
+- `layout` and `content` are JSON strings, the same formats as the files above.
+- `options.font` (required, since there is no system font) and `options.fallbackFonts` take a `Uint8Array`, a `data:` URL or base64. Add a color emoji font to `fallbackFonts` for emoji.
+- `options.files` maps image paths in the content (screenshots, background, bezel, laurels) to `Uint8Array`s. Images can also be `data:` URLs or base64 in the content itself. The module has no network or file access, so URLs and plain paths can't be loaded.
+- `options.textColor`, `options.quality` (0–1, default 0.9) and `options.rightToLeft` work like `--text-color`, `--quality` and `--rtl`.
+
+```js
+import { init } from "./appitool-marketing/index.js";
+
+await init();
+const { jpeg, warnings } = await globalThis.appitoolMarketing.render(layoutJSON, contentJSON, {
+  font: new Uint8Array(await (await fetch("Roboto.ttf")).arrayBuffer()),
+  files: { "screenshot.png": screenshotBytes },
+});
+```
+
+In Node.js, import `instantiate` from `appitool-marketing/instantiate.js` and `defaultNodeSetup` from `appitool-marketing/platforms/node.js`, then call `await instantiate(await defaultNodeSetup())`. Run `npm install` in the package folder first: the glue depends on `@bjorn3/browser_wasi_shim` (bundlers resolve it the same way). `scripts/marketing-wasm-smoke.mjs` is a complete Node.js example.
+
+### Building it
+
+The package is the `MarketingRendererWeb` target, built with [JavaScriptKit](https://github.com/swiftwasm/JavaScriptKit)'s PackageToJS plugin. It needs the swift.org toolchain (Xcode's Swift can't target WebAssembly), the Swift SDK for WebAssembly of exactly the same version, and [`wasm-opt`](https://github.com/WebAssembly/binaryen) (binaryen), which strips debug info and optimizes for size:
+
+```bash
+swift sdk install https://download.swift.org/swift-6.4.3-release/wasm-sdk/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE_wasm.artifactbundle.tar.gz --checksum 5f24408dc9737ce4cb23b7e3ed4306cabfa02cc02f22ab260b14579b955d4b12
+bash scripts/build-marketing-wasm.sh <version>
+```
+
+The script writes `.build/marketing-wasm/appitool-marketing` and `appitool-marketing-wasm.tar.gz`, the same as the release. The Docker image's `wasm` command runs it on Linux. On WebAssembly the renderer uses FoundationEssentials instead of Foundation, which leaves out ICU and keeps the module tens of MB smaller.
+
 ## Vendored libraries
 
 | Library | Version | Used for | License |

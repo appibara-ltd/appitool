@@ -1,4 +1,10 @@
+#if os(WASI)
+// FoundationEssentials has no ICU: it keeps the WebAssembly module tens of MB smaller.
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 public enum MarketingRenderError: Error, Equatable, CustomStringConvertible, LocalizedError {
     case layoutNotFound(String)

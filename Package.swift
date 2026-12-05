@@ -37,6 +37,8 @@ let package = Package(
         .package(url: "https://github.com/swiftlang/swift-subprocess.git", from: "1.0.2"),
         .package(url: "https://github.com/apple/swift-system.git", from: "1.9.0"),
         .package(url: "https://github.com/appibara-ltd/sigstore-swift.git", .upToNextMinor(from: "0.4.0")),
+        // Only for MarketingRendererWeb on WebAssembly; the appitool binary doesn't link it.
+        .package(url: "https://github.com/swiftwasm/JavaScriptKit.git", .upToNextMinor(from: "0.64.0")),
     ],
     targets: [
         // Apple App Store Connect API (library target with generator plugin)
@@ -179,7 +181,23 @@ let package = Package(
             exclude: ["src", "COPYING"],
             sources: ["harfbuzz-build.cc"],
             publicHeadersPath: "include",
-            cxxSettings: [.headerSearchPath("src")]
+            cxxSettings: [
+                .headerSearchPath("src"),
+                // WebAssembly (wasip1) has no threads: build HarfBuzz single-threaded there.
+                .define("HB_NO_MT", .when(platforms: [.wasi])),
+            ]
+        ),
+        // MarketingRenderer as a JavaScript API (WebAssembly). Build it with
+        // `swift package --swift-sdk <wasm sdk> js --product MarketingRendererWeb -c release`;
+        // on other platforms it is an empty program.
+        .executableTarget(
+            name: "MarketingRendererWeb",
+            dependencies: [
+                "MarketingRenderer",
+                .product(name: "JavaScriptKit", package: "JavaScriptKit", condition: .when(platforms: [.wasi])),
+                .product(name: "JavaScriptEventLoop", package: "JavaScriptKit", condition: .when(platforms: [.wasi])),
+            ],
+            swiftSettings: defaultSwiftSettings
         ),
         // PNG/JPEG decoding and JPEG/PNG encoding (vendored stb, C).
         .target(

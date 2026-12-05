@@ -1,4 +1,10 @@
+#if os(WASI)
+// FoundationEssentials has no ICU: it keeps the WebAssembly module tens of MB smaller.
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// A field reference for the layout and content JSON: every key path with its JSON type
 /// and the rules the renderer applies. `MarketingRendererTests` checks that these paths
@@ -57,11 +63,16 @@ public enum MarketingSchema {
         let typeWidth = fields.map(\.type.count).max() ?? 0
         var lines = [summary(for: document), ""]
         for field in fields {
-            let path = field.path.padding(toLength: pathWidth, withPad: " ", startingAt: 0)
-            let type = field.type.padding(toLength: typeWidth, withPad: " ", startingAt: 0)
+            let path = padded(field.path, to: pathWidth)
+            let type = padded(field.type, to: typeWidth)
             lines.append("\(path)  \(type)  \(field.description)")
         }
         return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// `text` followed by spaces up to `width` characters.
+    private static func padded(_ text: String, to width: Int) -> String {
+        text + String(repeating: " ", count: max(0, width - text.count))
     }
 
     // MARK: - Values

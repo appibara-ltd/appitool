@@ -1,5 +1,11 @@
 import CStb
+#if os(WASI)
+// FoundationEssentials has no ICU: it keeps the WebAssembly module tens of MB smaller.
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// Converts images with an embedded ICC color profile (e.g. Display P3 screenshots from
 /// iPhones and Macs) to sRGB, the color space the canvas and the JPEG output use.

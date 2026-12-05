@@ -1,4 +1,10 @@
+#if os(WASI)
+// FoundationEssentials has no ICU: it keeps the WebAssembly module tens of MB smaller.
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
@@ -51,7 +57,7 @@ enum ResourceLoader {
     /// Resolves a plain path: `~` is expanded, relative paths are resolved against
     /// `baseDirectory` (if given) and then the current directory.
     static func fileURL(for path: String, baseDirectory: URL?) -> URL? {
-        let expanded = (path as NSString).expandingTildeInPath
+        let expanded = expandingTilde(path)
         var candidates: [URL] = []
         if expanded.hasPrefix("/") {
             candidates.append(URL(fileURLWithPath: expanded))
@@ -63,11 +69,20 @@ enum ResourceLoader {
     }
 
     private static func isFile(_ url: URL) -> Bool {
+        #if os(WASI)
+        var isDirectory = false
+        return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) && !isDirectory
+        #else
         var isDirectory: ObjCBool = false
         return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) && !isDirectory.boolValue
+        #endif
     }
 
     private static func download(_ source: String) async throws -> Data {
+        #if os(WASI)
+        // No URLSession on WASI: the host (e.g. the browser) fetches files and passes them as data: URLs or base64.
+        throw MarketingRenderError.downloadFailed(url: source, reason: "downloads are not available on WebAssembly; pass the file as a data: URL or base64")
+        #else
         guard let url = URL(string: source) else {
             throw MarketingRenderError.downloadFailed(url: source, reason: "invalid URL")
         }
@@ -84,5 +99,6 @@ enum ResourceLoader {
         } catch {
             throw MarketingRenderError.downloadFailed(url: source, reason: error.localizedDescription)
         }
+        #endif
     }
 }

@@ -9,6 +9,8 @@
 #   test [swift test options]   Run the test suite (glibc), e.g. `test --filter MarketingRendererTests`.
 #   build                       Build the static (musl) release binary like CI and copy it to
 #                               .build/linux/appitool-<arch> in the repository.
+#   wasm                        Build the marketing renderer's WebAssembly package like CI
+#                               (scripts/build-marketing-wasm.sh) into .build/marketing-wasm.
 #   shell                       Open a shell in the container.
 set -euo pipefail
 
@@ -33,11 +35,16 @@ case "$command" in
     cp "$BIN_PATH" ".build/linux/appitool-${ARCH}"
     echo "Static binary: .build/linux/appitool-${ARCH} ($(du -h "$BIN_PATH" | cut -f1))"
     ;;
+  wasm)
+    swift --version
+    VERSION="$(sed -n 's/^ *version: "\(.*\)",$/\1/p' Sources/appitool/appitool.swift)"
+    bash scripts/build-marketing-wasm.sh "$VERSION" .build/marketing-wasm /build/wasm
+    ;;
   shell)
     exec bash "$@"
     ;;
   *)
-    echo "Unknown command '$command'. Use test, build or shell." >&2
+    echo "Unknown command '$command'. Use test, build, wasm or shell." >&2
     exit 64
     ;;
 esac

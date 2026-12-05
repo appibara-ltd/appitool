@@ -1,4 +1,10 @@
+#if os(WASI)
+// FoundationEssentials has no ICU: it keeps the WebAssembly module tens of MB smaller.
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 public struct RenderOptions: Sendable {
     /// Font file: path, `file://` or http(s) URL, `data:` URL or base64 (TrueType or
@@ -63,7 +69,8 @@ public enum RenderWarning: Equatable, Sendable, CustomStringConvertible {
         case .unusualAspectRatio(let width, let height):
             return "Size \(width)x\(height) has a very different aspect ratio from the layout canvas; the layout may look off."
         case .lowContrast(let field, let contrast):
-            return String(format: "%@ may be hard to read: best contrast over the area behind it is %.1f (3.0 recommended). Use a calmer background area or --text-color.", field, contrast)
+            let rounded = (contrast * 10).rounded() / 10
+            return "\(field) may be hard to read: best contrast over the area behind it is \(rounded) (3.0 recommended). Use a calmer background area or --text-color."
         case .imagesDropped(let slots, let total):
             return "The content has \(total) images but the layout has only \(slots) image slots; the rest were not drawn."
         case .fontWeightUnsupported(let weights):

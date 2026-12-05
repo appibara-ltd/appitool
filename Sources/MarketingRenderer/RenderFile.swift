@@ -1,4 +1,10 @@
+#if os(WASI)
+// FoundationEssentials has no ICU: it keeps the WebAssembly module tens of MB smaller.
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 public struct RenderFileResult: Sendable {
     /// The JPEG that was written.
@@ -91,6 +97,11 @@ func fontPath(_ value: String) -> String {
     return FileManager.default.fileExists(atPath: url.path) ? url.standardizedFileURL.path : trimmed
 }
 
-private func expandingTilde(_ path: String) -> String {
-    (path as NSString).expandingTildeInPath
+/// `~` and `~/…` become the home folder. WebAssembly has no home folder, so paths stay as they are there.
+func expandingTilde(_ path: String) -> String {
+    #if os(WASI)
+    return path
+    #else
+    return (path as NSString).expandingTildeInPath
+    #endif
 }

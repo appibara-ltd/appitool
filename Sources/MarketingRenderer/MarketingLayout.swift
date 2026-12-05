@@ -1,4 +1,10 @@
+#if os(WASI)
+// FoundationEssentials has no ICU: it keeps the WebAssembly module tens of MB smaller.
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// Where everything goes on a marketing image, always loaded from JSON (file path or URL).
 /// No layout is built in; `docs/public/marketing/layouts/` in the repository holds examples.

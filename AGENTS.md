@@ -24,6 +24,13 @@
   - In the JPEG writer, `subsample = 0;` instead of `subsample = quality <= 90 ? 1 : 0;` (always 4:4:4 chroma). Upstream's 4:2:0 subsampling blurs colored text and edges on solid backgrounds, and the default `--quality 0.9` (level 90) would trigger it. The line carries an `appitool-marketing` comment, and `JPEGEncodingTests` fails if the patch is missing.
 - Whenever a vendored library is updated, update its version in this section and in the "Vendored libraries" table of `docs/commands/marketing.md`.
 
+# MarketingRenderer on WebAssembly
+- `MarketingRendererWeb` (JavaScriptKit, `wasm32-unknown-wasip1`) exposes MarketingRenderer to JavaScript as `globalThis.appitoolMarketing`. Its JavaScriptKit dependencies are WASI-only and its source is wrapped in `#if os(WASI)`, so the appitool binary never links JavaScriptKit.
+- MarketingRenderer must keep building for WASI: no mmap, URLSession or threads there (guard with `#if os(WASI)`; CHarfBuzz defines `HB_NO_MT` on WASI), and `Int` is 32-bit, so never write `Int(UInt32.max)` or unchecked size products (use `UInt32(exactly:)` / `multipliedReportingOverflow`).
+- On WASI, MarketingRenderer imports `FoundationEssentials` (+ `WASILibc`) instead of `Foundation`, so ICU stays out of the module (78 MB → ~10 MB with wasm-opt). Use only FoundationEssentials APIs, or the WASI shims in `Geometry.swift` (CGRect/CGPoint/CGSize with Linux Foundation semantics) and `WASISupport.swift` (`trimmingCharacters`, `localizedDescription`, `NSLock`). No `String(format:)`, `NSString`, `JSONSerialization` or `padding(toLength:)` outside `#if !os(WASI)`.
+- Releases build it with `scripts/build-marketing-wasm.sh` (requires binaryen's `wasm-opt`), smoke-test it with `scripts/marketing-wasm-smoke.mjs`, and publish `appitool-marketing-wasm.tar.gz`. Keep `WASM_SDK_SHA256` in `release.yml` and `Docker/Dockerfile` in sync with `SWIFT_VERSION`.
+- Whenever the JavaScript API changes, update the "WebAssembly" section of `docs/commands/marketing.md`.
+
 # Environment Variables & Configuration Architecture
 - Reading environment variables (`ProcessInfo.processInfo.environment`, `getenv`, etc.) is strictly permitted ONLY within `Commands/` (and `Core/` as an exception).
 - `Flow/`, `Tasks/`, and `Services/` must NEVER read environment variables directly. They must receive all required configurations, credentials, URLs, and keys purely via function arguments, initializers, or context objects.
