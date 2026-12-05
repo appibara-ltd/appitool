@@ -12,7 +12,7 @@ struct FirestoreQueryCommand: BaseCommand {
     @OptionGroup
     var firestore: FirestoreOptions
 
-    @Argument(help: "Firestore collection path to query (e.g. users or users/alice/orders).")
+    @Option(name: .long, help: "Firestore collection path to query (e.g. users or users/alice/orders).")
     var path: String
 
     @Option(name: [.customShort("w"), .customLong("where")], help: "Filter expression (repeatable), e.g. -w 'status == active' -w 'age >= 18'.")

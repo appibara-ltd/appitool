@@ -244,8 +244,8 @@ import ArgumentParser
         ["kokono", "-m", "hi", "-t", "Title"],
         ["slack", "-m", "hi", "-c", "C123"],
         ["slack", "-m", "hi", "-u", "https://example.com"],
-        ["firebase", "firestore", "set", "users/a", "--data", "{}", "-m"],
-        ["firebase", "firestore", "list", "users", "-o", "createdAt desc"],
+        ["firebase", "firestore", "set", "--path", "users/a", "--data", "{}", "-m"],
+        ["firebase", "firestore", "list", "--path", "users", "-o", "createdAt desc"],
     ]
     for args in removed {
         #expect(throws: (any Error).self) {

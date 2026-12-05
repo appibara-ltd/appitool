@@ -12,7 +12,7 @@ struct FirestoreSetCommand: BaseCommand {
     @OptionGroup
     var firestore: FirestoreOptions
 
-    @Argument(help: "Firestore document path (e.g. users/alice) or collection path to auto-generate an ID (e.g. users).")
+    @Option(name: .long, help: "Firestore document path (e.g. users/alice) or collection path to auto-generate an ID (e.g. users).")
     var path: String
 
     @Option(name: .long, help: "JSON object string with document fields (e.g. '{\"role\":\"admin\",\"active\":true}').")

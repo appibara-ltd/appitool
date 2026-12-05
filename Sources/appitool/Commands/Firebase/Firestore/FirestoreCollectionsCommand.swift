@@ -12,7 +12,7 @@ struct FirestoreCollectionsCommand: BaseCommand {
     @OptionGroup
     var firestore: FirestoreOptions
 
-    @Argument(help: "Optional parent document path to list subcollections under (e.g. users/alice).")
+    @Option(name: .long, help: "Parent document path to list subcollections under (e.g. users/alice). Omit to list root collections.")
     var path: String?
 
     @Option(name: .shortAndLong, help: "Maximum number of collection IDs to return (defaults to 100).")

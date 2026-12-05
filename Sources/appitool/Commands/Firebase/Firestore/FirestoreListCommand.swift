@@ -12,7 +12,7 @@ struct FirestoreListCommand: BaseCommand {
     @OptionGroup
     var firestore: FirestoreOptions
 
-    @Argument(help: "Firestore collection path (e.g. users or users/alice/orders).")
+    @Option(name: .long, help: "Firestore collection path (e.g. users or users/alice/orders).")
     var path: String
 
     @Option(name: .shortAndLong, help: "Maximum number of documents to return (defaults to 50).")

@@ -17,7 +17,7 @@ struct FirestoreDeleteCommand: DestructiveCommand {
     @OptionGroup
     var ciOptions: GlobalCIOptions
 
-    @Argument(help: "Firestore document path to delete (e.g. users/alice).")
+    @Option(name: .long, help: "Firestore document path to delete (e.g. users/alice).")
     var path: String
 
     @Flag(name: .long, help: "Check whether the document exists without deleting it.")

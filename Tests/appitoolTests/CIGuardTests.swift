@@ -112,7 +112,7 @@ struct CIGuardTests {
             (["apple", "assets", "delete", "--id", "ss-1"], "apple assets delete"),
             (["google", "assets", "delete", "--locale", "en-US", "-t", "phone", "--all"], "google assets delete"),
             (["firebase", "users", "delete", "--uid", "uid-1"], "firebase users delete"),
-            (["firebase", "firestore", "delete", "users/alice"], "firebase firestore delete"),
+            (["firebase", "firestore", "delete", "--path", "users/alice"], "firebase firestore delete"),
         ]
 
         let ciEnv = ["CI": "true", "GITHUB_ACTIONS": "true"]
@@ -225,7 +225,7 @@ struct CIGuardTests {
             ["--ci", "match", "ios", "nuke"],
             ["--ci", "match", "ios", "prune", "--all"],
             ["--ci", "firebase", "users", "delete", "--uid", "uid-1"],
-            ["--ci", "firebase", "firestore", "delete", "users/alice"],
+            ["--ci", "firebase", "firestore", "delete", "--path", "users/alice"],
         ]
 
         for args in commands {

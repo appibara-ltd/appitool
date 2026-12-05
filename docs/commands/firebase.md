@@ -285,85 +285,85 @@ All `appitool firebase firestore` subcommands use [`FirebaseProjectOptions`](/co
 
 Lists root collection IDs or subcollection IDs beneath a specific document path.
 
-| Option / Argument | Default | Description |
+| Option | Default | Description |
 |:---|:---|:---|
-| `<path>` | — | Optional parent document path (even number of segments, e.g. `users/alice`). |
+| `--path <path>` | — | Parent document path (even number of segments, e.g. `users/alice`). Omit to list root collections. |
 | `-l, --limit <count>` | `100` | Maximum number of collection IDs to return. |
 | `--page-token <token>` | — | Pagination token to fetch the next page of collection IDs. |
 | `--json` | `false` | Output raw JSON. |
 
 ```bash
 appitool firebase firestore collections
-appitool firebase firestore collections users/alice --json
+appitool firebase firestore collections --path users/alice --json
 ```
 
 ### `appitool firebase firestore list`
 
 Lists documents in a Firestore collection.
 
-| Option / Argument | Default | Description |
+| Option | Default | Description |
 |:---|:---|:---|
-| `<path>` | **Required** | Firestore collection path (odd number of segments, e.g. `users` or `users/alice/orders`). |
+| `--path <path>` | **Required** | Firestore collection path (odd number of segments, e.g. `users` or `users/alice/orders`). |
 | `-l, --limit <count>` | `50` | Maximum number of documents to return. |
 | `--order-by <expr>` | — | Sort expression (e.g. `'createdAt desc'`). |
 | `--page-token <token>` | — | Pagination token to fetch the next page of documents. |
 | `--json` | `false` | Output raw JSON. |
 
 ```bash
-appitool firebase firestore list users -l 20
+appitool firebase firestore list --path users -l 20
 ```
 
 ### `appitool firebase firestore get`
 
 Fetches a single Firestore document by path.
 
-| Option / Argument | Default | Description |
+| Option | Default | Description |
 |:---|:---|:---|
-| `<path>` | **Required** | Firestore document path (even number of segments, e.g. `users/alice`). |
+| `--path <path>` | **Required** | Firestore document path (even number of segments, e.g. `users/alice`). |
 | `--json` | `false` | Output raw JSON. |
 
 ```bash
-appitool firebase firestore get users/alice --json
+appitool firebase firestore get --path users/alice --json
 ```
 
 ### `appitool firebase firestore set`
 
 Writes a document at a document path (`PATCH`, creating or overwriting) or creates a document with an auto-generated ID when given a collection path (`POST`).
 
-| Option / Flag / Argument | Default | Description |
+| Option / Flag | Default | Description |
 |:---|:---|:---|
-| `<path>` | **Required** | Document path (`users/alice`) or collection path (`users`). |
+| `--path <path>` | **Required** | Document path (`users/alice`) or collection path (`users`). |
 | `--data <json>` | — | Inline JSON object string containing document fields (mutually exclusive with `-f`). |
 | `-f, --file <path>` | — | Path to a JSON file containing document fields (mutually exclusive with `--data`). |
 | `--merge` | `false` | Merge provided top-level fields using `updateMask.fieldPaths` (requires a document path). |
 | `--json` | `false` | Output raw JSON. |
 
 ```bash
-appitool firebase firestore set users/alice --data '{"role":"admin","active":true}' --merge
-appitool firebase firestore set logs -f ./event.json
+appitool firebase firestore set --path users/alice --data '{"role":"admin","active":true}' --merge
+appitool firebase firestore set --path logs -f ./event.json
 ```
 
 ### `appitool firebase firestore delete`
 
 Deletes a Firestore document by path.
 
-| Option / Flag / Argument | Default | Description |
+| Option / Flag | Default | Description |
 |:---|:---|:---|
-| `<path>` | **Required** | Firestore document path (even number of segments, e.g. `users/alice`). |
+| `--path <path>` | **Required** | Firestore document path (even number of segments, e.g. `users/alice`). |
 | `--dry-run` | `false` | Check whether the document exists without deleting it. |
 
 ```bash
-appitool firebase firestore delete users/alice --dry-run
-appitool firebase firestore delete users/alice
+appitool firebase firestore delete --path users/alice --dry-run
+appitool firebase firestore delete --path users/alice
 ```
 
 ### `appitool firebase firestore query`
 
 Runs a structured query (`:runQuery`) against a collection (or collection group when `--all-descendants` is set).
 
-| Option / Flag / Argument | Default | Description |
+| Option / Flag | Default | Description |
 |:---|:---|:---|
-| `<path>` | **Required** | Firestore collection path (odd number of segments, e.g. `users` or `orders`). |
+| `--path <path>` | **Required** | Firestore collection path (odd number of segments, e.g. `users` or `orders`). |
 | `-w, --where <expr>` | — | Repeatable filter expression: `<field> <op> <value>`. Supported `<op>`: `==`, `!=`, `<`, `<=`, `>`, `>=`, `array-contains`, `in`, `not-in`, `array-contains-any`. |
 | `--order-by <expr>` | — | Repeatable sort clause (`<field> [asc\|desc]`). |
 | `-l, --limit <count>` | `50` | Maximum number of documents to return. |
@@ -371,7 +371,7 @@ Runs a structured query (`:runQuery`) against a collection (or collection group 
 | `--json` | `false` | Output raw JSON. |
 
 ```bash
-appitool firebase firestore query users \
+appitool firebase firestore query --path users \
   -w 'active == true' \
   -w 'age >= 18' \
   --order-by 'age desc' \

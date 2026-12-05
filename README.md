@@ -142,7 +142,7 @@ Run `appitool -h` or `appitool <command> [<subcommand> ...] -h` for the live opt
 | `attestation` | `verify`, `keys create` | Verifies build provenance attestations and creates signing keys for them. |
 | `skills` | `install` | Installs the appitool agent skill. |
 
-Store commands follow `appitool <store> <resource> <action>`, e.g. `appitool apple users list`. Values are always options, except Firestore paths (`appitool firebase firestore get users/alice`). `-d, --distribution` takes `appstore`, `adhoc`, or `development`.
+Store commands follow `appitool <store> <resource> <action>`, e.g. `appitool apple users list`. Values are always options, never positional (e.g. `appitool firebase firestore get --path users/alice`). `-d, --distribution` takes `appstore`, `adhoc`, or `development`.
 
 ### `flow`
 
@@ -202,7 +202,7 @@ appitool apple apps list -b com.example.app
 appitool apple assets upload -b com.example.app --locale en-US -t iphone-67 -f ./screenshots/ios/en-US/
 appitool google assets upload --package-name com.example.app --locale en-US -t phone -f ./screenshots/android/en-US/
 appitool firebase releases list -p ios -l 10
-appitool firebase firestore query users -w 'status == active'
+appitool firebase firestore query --path users -w 'status == active'
 ```
 
 ### Other commands

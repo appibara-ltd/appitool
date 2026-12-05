@@ -12,7 +12,7 @@ struct FirestoreGetCommand: BaseCommand {
     @OptionGroup
     var firestore: FirestoreOptions
 
-    @Argument(help: "Firestore document path (e.g. users/alice).")
+    @Option(name: .long, help: "Firestore document path (e.g. users/alice).")
     var path: String
 
     @Flag(name: .long, help: "Output raw JSON.")

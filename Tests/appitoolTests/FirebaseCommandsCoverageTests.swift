@@ -289,24 +289,24 @@ struct FirestoreCommandsCoverageTests {
             .on("GET", "/documents/users/ghost", .status(404, "{}"))
             .on("GET", "/documents/users", .ok(#"{"documents":[\#(doc)],"nextPageToken":"n2"}"#))
         try await CmdStub.google(r, ["firebase", "firestore", "collections"] + project, as: FirestoreCollectionsCommand.self)
-        try await CmdStub.google(r, ["firebase", "firestore", "collections", "users/u1", "--json", "--page-token", "t"] + project, as: FirestoreCollectionsCommand.self)
-        try await CmdStub.google(r, ["firebase", "firestore", "list", "users", "--order-by", "age desc"] + project, as: FirestoreListCommand.self)
-        try await CmdStub.google(r, ["firebase", "firestore", "list", "users", "--json"] + project, as: FirestoreListCommand.self)
-        try await CmdStub.google(r, ["firebase", "firestore", "get", "users/u1"] + project, as: FirestoreGetCommand.self)
-        try await CmdStub.google(r, ["firebase", "firestore", "get", "users/u1", "--json", "--database", " "] + project, as: FirestoreGetCommand.self)
+        try await CmdStub.google(r, ["firebase", "firestore", "collections", "--path", "users/u1", "--json", "--page-token", "t"] + project, as: FirestoreCollectionsCommand.self)
+        try await CmdStub.google(r, ["firebase", "firestore", "list", "--path", "users", "--order-by", "age desc"] + project, as: FirestoreListCommand.self)
+        try await CmdStub.google(r, ["firebase", "firestore", "list", "--path", "users", "--json"] + project, as: FirestoreListCommand.self)
+        try await CmdStub.google(r, ["firebase", "firestore", "get", "--path", "users/u1"] + project, as: FirestoreGetCommand.self)
+        try await CmdStub.google(r, ["firebase", "firestore", "get", "--path", "users/u1", "--json", "--database", " "] + project, as: FirestoreGetCommand.self)
         await #expect(throws: CommandError.self) {
-            try await CmdStub.google(r, ["firebase", "firestore", "get", "users/ghost"] + project, as: FirestoreGetCommand.self)
+            try await CmdStub.google(r, ["firebase", "firestore", "get", "--path", "users/ghost"] + project, as: FirestoreGetCommand.self)
         }
-        try await CmdStub.google(r, ["firebase", "firestore", "query", "users", "-w", "role == admin", "--order-by", "age desc", "--all-descendants"] + project, as: FirestoreQueryCommand.self)
-        try await CmdStub.google(r, ["firebase", "firestore", "query", "users", "--json"] + project, as: FirestoreQueryCommand.self)
+        try await CmdStub.google(r, ["firebase", "firestore", "query", "--path", "users", "-w", "role == admin", "--order-by", "age desc", "--all-descendants"] + project, as: FirestoreQueryCommand.self)
+        try await CmdStub.google(r, ["firebase", "firestore", "query", "--path", "users", "--json"] + project, as: FirestoreQueryCommand.self)
 
         let empty = StubRouter()
             .on("POST", ":listCollectionIds", .ok("{}"))
             .on("POST", ":runQuery", .ok("[]"))
             .on("GET", "/documents/users", .ok("{}"))
         try await CmdStub.google(empty, ["firebase", "firestore", "collections"] + project, as: FirestoreCollectionsCommand.self)
-        try await CmdStub.google(empty, ["firebase", "firestore", "list", "users"] + project, as: FirestoreListCommand.self)
-        try await CmdStub.google(empty, ["firebase", "firestore", "query", "users"] + project, as: FirestoreQueryCommand.self)
+        try await CmdStub.google(empty, ["firebase", "firestore", "list", "--path", "users"] + project, as: FirestoreListCommand.self)
+        try await CmdStub.google(empty, ["firebase", "firestore", "query", "--path", "users"] + project, as: FirestoreQueryCommand.self)
     }
 
     @Test("set from data or file, delete with dry run, and validation errors")
@@ -316,29 +316,29 @@ struct FirestoreCommandsCoverageTests {
             .on("GET", "/documents/users/u1", .ok(doc))
             .on("GET", "/documents/users/ghost", .status(404, "{}"))
             .on("DELETE", "/documents/users/u1", .ok("{}"))
-        try await CmdStub.google(r, ["firebase", "firestore", "set", "users/u1", "--data", #"{"role":"admin"}"#, "--merge"] + project, as: FirestoreSetCommand.self)
+        try await CmdStub.google(r, ["firebase", "firestore", "set", "--path", "users/u1", "--data", #"{"role":"admin"}"#, "--merge"] + project, as: FirestoreSetCommand.self)
         let dir = try TestFiles.makeTempDir()
         defer { try? FileManager.default.removeItem(at: dir) }
         let file = dir.appendingPathComponent("doc.json")
         try Data(#"{"age":3}"#.utf8).write(to: file)
-        try await CmdStub.google(r, ["firebase", "firestore", "set", "users/u1", "-f", file.path, "--json"] + project, as: FirestoreSetCommand.self)
+        try await CmdStub.google(r, ["firebase", "firestore", "set", "--path", "users/u1", "-f", file.path, "--json"] + project, as: FirestoreSetCommand.self)
         #expect(CmdStub.count(r, "PATCH", "/documents/users/u1") == 2)
         await #expect(throws: CommandError.self) {
-            try await CmdStub.google(r, ["firebase", "firestore", "set", "users/u1"] + project, as: FirestoreSetCommand.self)
+            try await CmdStub.google(r, ["firebase", "firestore", "set", "--path", "users/u1"] + project, as: FirestoreSetCommand.self)
         }
         await #expect(throws: CommandError.self) {
-            try await CmdStub.google(r, ["firebase", "firestore", "set", "users/u1", "-f", dir.appendingPathComponent("missing.json").path] + project, as: FirestoreSetCommand.self)
+            try await CmdStub.google(r, ["firebase", "firestore", "set", "--path", "users/u1", "-f", dir.appendingPathComponent("missing.json").path] + project, as: FirestoreSetCommand.self)
         }
         await #expect(throws: CommandError.self) {
-            try await CmdStub.google(r, ["firebase", "firestore", "set", "users/u1", "--data", "[1,2]"] + project, as: FirestoreSetCommand.self)
+            try await CmdStub.google(r, ["firebase", "firestore", "set", "--path", "users/u1", "--data", "[1,2]"] + project, as: FirestoreSetCommand.self)
         }
 
-        try await CmdStub.google(r, ["firebase", "firestore", "delete", "users/u1", "--dry-run"] + project, as: FirestoreDeleteCommand.self)
-        try await CmdStub.google(r, ["firebase", "firestore", "delete", "users/ghost", "--dry-run"] + project, as: FirestoreDeleteCommand.self)
-        try await CmdStub.google(r, ["firebase", "firestore", "delete", "users/u1"] + project, as: FirestoreDeleteCommand.self)
+        try await CmdStub.google(r, ["firebase", "firestore", "delete", "--path", "users/u1", "--dry-run"] + project, as: FirestoreDeleteCommand.self)
+        try await CmdStub.google(r, ["firebase", "firestore", "delete", "--path", "users/ghost", "--dry-run"] + project, as: FirestoreDeleteCommand.self)
+        try await CmdStub.google(r, ["firebase", "firestore", "delete", "--path", "users/u1"] + project, as: FirestoreDeleteCommand.self)
         #expect(CmdStub.count(r, "DELETE", "/documents/users/u1") == 1)
         await #expect(throws: FirestoreServiceError.self) {
-            try await CmdStub.google(r, ["firebase", "firestore", "delete", "users"] + project, as: FirestoreDeleteCommand.self)
+            try await CmdStub.google(r, ["firebase", "firestore", "delete", "--path", "users"] + project, as: FirestoreDeleteCommand.self)
         }
     }
 }

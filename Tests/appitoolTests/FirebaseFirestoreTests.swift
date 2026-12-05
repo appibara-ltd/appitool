@@ -512,14 +512,14 @@ struct FirebaseFirestoreTests {
     @Test("FirebaseCommand parses all six Firestore subcommands and options")
     func firebaseFirestoreCLISubcommandParsing() throws {
         let collections = try #require(
-            try FirebaseCommand.parseAsRoot(["firestore", "collections", "users/alice", "-l", "20", "--json"]) as? FirestoreCollectionsCommand
+            try FirebaseCommand.parseAsRoot(["firestore", "collections", "--path", "users/alice", "-l", "20", "--json"]) as? FirestoreCollectionsCommand
         )
         #expect(collections.path == "users/alice")
         #expect(collections.limit == 20)
         #expect(collections.json == true)
 
         let list = try #require(
-            try FirebaseCommand.parseAsRoot(["firestore", "list", "users", "-l", "25", "--order-by", "createdAt desc", "--database", "staging"]) as? FirestoreListCommand
+            try FirebaseCommand.parseAsRoot(["firestore", "list", "--path", "users", "-l", "25", "--order-by", "createdAt desc", "--database", "staging"]) as? FirestoreListCommand
         )
         #expect(list.path == "users")
         #expect(list.limit == 25)
@@ -527,13 +527,13 @@ struct FirebaseFirestoreTests {
         #expect(list.firestore.database == "staging")
 
         let get = try #require(
-            try FirebaseCommand.parseAsRoot(["firestore", "get", "users/alice", "--json"]) as? FirestoreGetCommand
+            try FirebaseCommand.parseAsRoot(["firestore", "get", "--path", "users/alice", "--json"]) as? FirestoreGetCommand
         )
         #expect(get.path == "users/alice")
         #expect(get.json == true)
 
         let set = try #require(
-            try FirebaseCommand.parseAsRoot(["firestore", "set", "users/alice", "--data", #"{"active":true}"#, "--merge", "--json"]) as? FirestoreSetCommand
+            try FirebaseCommand.parseAsRoot(["firestore", "set", "--path", "users/alice", "--data", #"{"active":true}"#, "--merge", "--json"]) as? FirestoreSetCommand
         )
         #expect(set.path == "users/alice")
         #expect(set.data == #"{"active":true}"#)
@@ -541,14 +541,14 @@ struct FirebaseFirestoreTests {
         #expect(set.json == true)
 
         let delete = try #require(
-            try FirebaseCommand.parseAsRoot(["firestore", "delete", "users/alice", "--dry-run"]) as? FirestoreDeleteCommand
+            try FirebaseCommand.parseAsRoot(["firestore", "delete", "--path", "users/alice", "--dry-run"]) as? FirestoreDeleteCommand
         )
         #expect(delete.path == "users/alice")
         #expect(delete.dryRun == true)
 
         let query = try #require(
             try FirebaseCommand.parseAsRoot([
-                "firestore", "query", "orders",
+                "firestore", "query", "--path", "orders",
                 "-w", "status == paid",
                 "-w", "total >= 100",
                 "--order-by", "createdAt desc",
@@ -563,5 +563,15 @@ struct FirebaseFirestoreTests {
         #expect(query.limit == 10)
         #expect(query.allDescendants == true)
         #expect(query.json == true)
+
+        // Paths are options, never positional; get, set, delete, list, and query require --path.
+        let rootCollections = try #require(try FirebaseCommand.parseAsRoot(["firestore", "collections"]) as? FirestoreCollectionsCommand)
+        #expect(rootCollections.path == nil)
+        for action in ["collections", "list", "get", "set", "delete", "query"] {
+            #expect(throws: (any Error).self, "\(action)") { _ = try FirebaseCommand.parseAsRoot(["firestore", action, "users/alice"]) }
+        }
+        for action in ["list", "get", "set", "delete", "query"] {
+            #expect(throws: (any Error).self, "\(action)") { _ = try FirebaseCommand.parseAsRoot(["firestore", action]) }
+        }
     }
 }
