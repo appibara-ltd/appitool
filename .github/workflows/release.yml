@@ -141,6 +141,10 @@ jobs:
     runs-on: ubuntu-24.04
     # Keep the tag in sync with SWIFT_VERSION: the Wasm SDK must match the toolchain exactly.
     container: swift:6.4.3-noble
+    # Container jobs default to sh, which has no `set -o pipefail`.
+    defaults:
+      run:
+        shell: bash
     env:
       TAG: ${{ needs.prepare.outputs.tag }}
     steps:
