@@ -131,4 +131,5 @@ Same stages and requirements as `AndroidAdHocPreset`, with a debug build:
   1. Pipeline execution halts immediately.
   2. `FlowRunner` prints a highlighted banner showing the failing stage (`context.currentStage`) and error reason.
   3. `NotifyTask().notifyAllConfigured(status: .failure, ...)` dispatches failure alerts to Slack and KokoNo containing `Platform`, `Distribution`, `Failing Stage`, `Elapsed Time`, and `Bundle ID` / `Package Name` (skipped when `--dry-run` is active).
+- **Notification Templates**: `SLACK_SUCCESS_TITLE`, `SLACK_SUCCESS_MESSAGE`, `SLACK_FAILURE_TITLE`, `SLACK_FAILURE_MESSAGE` and the matching `KOKONO_*` variables (or the `--slack-*` / `--kokono-*` options) customize the success and failure notifications with flow variables such as the version, build number and Git tag; see [Notification templates](/commands/flow#notification-templates).
 - **Success Summary**: Upon completing all configured stages, `FlowRunner` prints total elapsed time and per-stage durations.

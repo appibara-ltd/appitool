@@ -242,7 +242,6 @@ import ArgumentParser
         ["kokono", "-m", "hi", "-u", "https://example.com"],
         ["kokono", "-m", "hi", "-e", "KEY"],
         ["kokono", "-m", "hi", "-t", "Title"],
-        ["slack", "-m", "hi", "-c", "C123"],
         ["slack", "-m", "hi", "-u", "https://example.com"],
         ["firebase", "firestore", "set", "--path", "users/a", "--data", "{}", "-m"],
         ["firebase", "firestore", "list", "--path", "users", "-o", "createdAt desc"],
@@ -252,6 +251,11 @@ import ArgumentParser
             _ = try appitool.parseAsRoot(args)
         }
     }
+
+    // `-c` is the global --configuration shorthand (for -p ios templates), never --channel.
+    let slack = try #require(try appitool.parseAsRoot(["slack", "-m", "hi", "-c", "C123"]) as? SlackCommand)
+    #expect(slack.templateOptions.configuration == "C123")
+    #expect(slack.channel == nil)
 
     let renamed = try #require(
         try appitool.parseAsRoot(["build", "ios", "--workspace-path", "App.xcworkspace", "--team-id", "TEAM123"]) as? BuildIOSCommand

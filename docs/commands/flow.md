@@ -43,7 +43,7 @@ Plus shared option groups:
 - [`AppleCredentialsOptions`](/commands/overview#applecredentialsoptions) (`--apple-key-id`, `--apple-issuer-id`, `--apple-key`)
 - [`GoogleCredentialsOptions`](/commands/overview#googlecredentialsoptions) (`-g, --google-key`)
 - [`MatchOptions`](/commands/overview#matchoptions) (`--match-git-url`, `--match-git-branch`, `--match-git-token`, `--match-password`, `--keychain-name`, `--keychain-password`, `--team-id`, `--readonly`)
-- [`NotificationOptions`](/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-public-key`)
+- [`NotificationOptions`](/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-public-key`, the Slack and KokoNo [notification templates](#notification-templates))
 - [`ReleaseNotesOptions`](/commands/overview#releasenotesoptions) (`--release-notes`, `--notes-from`, `--notes-locale`)
 
 ### Released version check (`-d appstore`)
@@ -96,7 +96,7 @@ Executes the automated release flow for Android.
 Plus shared option groups:
 - [`GoogleCredentialsOptions`](/commands/overview#googlecredentialsoptions) (`-g, --google-key`)
 - [`MatchStorageOptions`](/commands/overview#matchstorageoptions) (`--match-git-url`, `--match-git-branch`, `--match-git-token`, `--match-password`)
-- [`NotificationOptions`](/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-public-key`)
+- [`NotificationOptions`](/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-public-key`, the Slack and KokoNo [notification templates](#notification-templates))
 - [`ReleaseNotesOptions`](/commands/overview#releasenotesoptions) (`--release-notes`, `--notes-from`, `--notes-locale`)
 
 ### Released versionName check (`-d appstore`)
@@ -123,6 +123,104 @@ appitool flow android -d appstore --app-version 1.2.0 --build-number 60
 ```
 
 ---
+
+## Notification templates
+
+::: v-pre
+Flow sends one notification when a release succeeds and one when it fails, to Slack and KokoNo (whichever is configured). Optional templates customize each provider's title and message; each can be set with an option or its `.env` / environment variable:
+
+| Option | Environment | Used for |
+|:---|:---|:---|
+| `--slack-success-title <text>` | `SLACK_SUCCESS_TITLE` | Appended to the Slack success title `🟢 AppiFlow <platform icon> <distribution icon>`. |
+| `--slack-success-message <text>` | `SLACK_SUCCESS_MESSAGE` | Replaces the Slack success message `Release completed successfully.` |
+| `--slack-failure-title <text>` | `SLACK_FAILURE_TITLE` | Appended to the Slack failure title `💥 AppiFlow <platform icon> <distribution icon>`. |
+| `--slack-failure-message <text>` | `SLACK_FAILURE_MESSAGE` | Replaces the Slack failure message (the error text). |
+| `--kokono-success-title <text>` | `KOKONO_SUCCESS_TITLE` | Appended to the KokoNo success title (same default as Slack). |
+| `--kokono-success-message <text>` | `KOKONO_SUCCESS_MESSAGE` | Replaces the KokoNo success message. |
+| `--kokono-failure-title <text>` | `KOKONO_FAILURE_TITLE` | Appended to the KokoNo failure title. |
+| `--kokono-failure-message <text>` | `KOKONO_FAILURE_MESSAGE` | Replaces the KokoNo failure message (the error text). |
+
+- An unset or empty template keeps the default text. Slack always gets the status color and metadata fields (`Platform`, `Version`, …); KokoNo always gets the metadata lines after the message, within its 250-character limit.
+- `{{name}}` (spaces inside the braces allowed) is replaced with a variable below. A variable without a value in this run (for example `{{flavor}}` on iOS) becomes empty. An unknown name stays as written and a warning lists it.
+- Slack templates are sent as Slack mrkdwn: `*bold*`, `<!here>`, `<@U012ABC>`, `<https://example.com|links>` work, and variable values are escaped so an error message containing `<` or `&` is shown as written. KokoNo templates are plain text and values are inserted as they are.
+- In `.env`, `\n` inside double quotes is a line break.
+- With `--dry-run` nothing is sent, but each provider's rendered title and message are printed.
+- Credentials, passwords, tokens, webhook URLs and the signed Firebase download link are never available as variables.
+- The [`slack`](/commands/slack#templates) and [`kokono`](/commands/kokono#templates) commands use the same syntax and the same environment variables when `-m` is omitted.
+
+```bash
+SLACK_SUCCESS_TITLE="{{version}} ({{build_number}})"
+SLACK_SUCCESS_MESSAGE="<!here> {{bundle_id}} is out on {{distribution}} in {{duration}}.\nTag: {{git_tag}}"
+SLACK_FAILURE_MESSAGE="<!here> {{failing_stage}} failed after {{duration}}:\n{{error}}"
+KOKONO_SUCCESS_MESSAGE="{{version}} ({{build_number}}) is on {{distribution}}"
+KOKONO_FAILURE_MESSAGE="{{failing_stage}}: {{error}}"
+```
+
+### Flow variables
+
+Always defined; empty when unknown in this run.
+
+| Variable | Value |
+|:---|:---|
+| `{{status}}` | `success` or `failure` |
+| `{{platform}}` | `ios` or `android` |
+| `{{platform_icon}}` | 🍎 or 🤖 |
+| `{{distribution}}` | `appstore`, `adhoc` or `development` |
+| `{{distribution_icon}}` | 🚀, 🧪 or 🛠️ |
+| `{{version}}` | Version (marketing version / versionName) |
+| `{{build_number}}` | Build number (CFBundleVersion / versionCode) |
+| `{{bundle_id}}` | iOS bundle ID or Android package name |
+| `{{scheme}}` | Xcode scheme (iOS) |
+| `{{configuration}}` | Xcode build configuration (iOS) |
+| `{{target}}` | Xcode app target (iOS) |
+| `{{team_id}}` | Apple team ID (iOS) |
+| `{{flavor}}` | Gradle product flavor (Android) |
+| `{{format}}` | `aab` or `apk` (Android) |
+| `{{firebase_app_id}}` | Firebase app ID |
+| `{{preset}}` | Flow preset name |
+| `{{release_tag}}` | Release Git tag name (`🍏_<version>_<build>[_adhoc]`) |
+| `{{release_notes}}` | Release notes (`--release-notes` or generated from Git) |
+| `{{artifact_paths}}` | Built artifact paths, comma-separated |
+| `{{project_dir}}` | Project directory path |
+| `{{duration}}` | Elapsed time, e.g. `4m 12s` |
+| `{{failing_stage}}` | Stage that failed, e.g. `🔨 Build Compilation` (failure only) |
+| `{{error}}` | Error message (failure only) |
+
+### Stage variables
+
+Recorded by the stages as the flow runs; empty when the stage that sets them did not run (for example App Store variables on Android).
+
+| Variable | Value |
+|:---|:---|
+| `{{git_tag}}` | Release Git tag that was created and pushed |
+| `{{export_method}}` | Xcode export method (`app-store-connect`, `release-testing`, ...) |
+| `{{ipa_path}}` | Exported IPA path |
+| `{{appstore_version}}` | Latest App Store Connect version before the upload |
+| `{{appstore_build_number}}` | Latest App Store Connect build number before the upload |
+| `{{appstore_uploaded_version}}` | Version uploaded to App Store Connect |
+| `{{appstore_uploaded_build_number}}` | Build number uploaded to App Store Connect |
+| `{{appstore_build_upload_id}}` | App Store Connect build upload ID |
+| `{{appstore_build_id}}` | App Store Connect build ID |
+| `{{android_package_name}}` | Package name from the Android manifest |
+| `{{android_application_id}}` | applicationId from build.gradle |
+| `{{android_namespace}}` | namespace from build.gradle |
+| `{{android_version_name}}` | versionName from build.gradle |
+| `{{android_version_code}}` | versionCode from build.gradle |
+| `{{android_flavors}}` | Product flavors, comma-separated |
+| `{{gradle_task}}` | Gradle task that built the artifact |
+| `{{gradle_build_type}}` | Gradle build type (`release`, `debug`) |
+| `{{googleplay_version}}` | Latest Google Play version before the upload |
+| `{{googleplay_version_code}}` | Google Play version code (latest, then uploaded) |
+| `{{googleplay_edit_id}}` | Google Play edit ID |
+| `{{googleplay_track}}` | Google Play track (`internal`) |
+| `{{firebase_version}}` | Latest Firebase App Distribution version before the upload |
+| `{{firebase_build_number}}` | Latest Firebase App Distribution build number before the upload |
+| `{{firebase_release_name}}` | Firebase App Distribution release resource name |
+| `{{firebase_console_uri}}` | Firebase console link of the release |
+| `{{firebase_testing_uri}}` | Tester link of the release |
+| `{{firebase_test_groups}}` | Firebase tester groups |
+| `{{attestation_path}}` | Signed build provenance bundle path (`--attest`) |
+:::
 
 ## Build provenance (`--attest`)
 

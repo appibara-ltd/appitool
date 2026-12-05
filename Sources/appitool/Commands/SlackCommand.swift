@@ -7,17 +7,28 @@ extension NotifyTask.Status: ExpressibleByArgument {}
 struct SlackCommand: BaseCommand {
     static let configuration = CommandConfiguration(
         commandName: "slack",
-        abstract: "Sends a message to Slack via an incoming webhook or a bot token (chat.postMessage)."
+        abstract: "Sends a message to Slack via an incoming webhook or a bot token (chat.postMessage).",
+        discussion: """
+        --title and -m may use {{variables}}: status, git_branch, git_commit, git_commit_message, git_tag,
+        with -p also platform, version, build_number, bundle_id, scheme, configuration, flavor, plus any
+        --var key=value. Without -m, SLACK_SUCCESS_MESSAGE or SLACK_FAILURE_MESSAGE (by --status) is used.
+
+        Examples:
+          appitool slack -m "<!here> {{version}} ({{build_number}}) is out" -p ios
+          appitool slack -m "Deployed {{git_tag}} to {{env}}" --var env=staging
+        """
     )
 
-    @Option(name: .long, help: "Message title.")
-    var title: String = "appitool"
+    @Option(name: .long, help: "Message title (default: appitool). Without it, SLACK_SUCCESS_TITLE or SLACK_FAILURE_TITLE is appended to the default.")
+    var title: String?
 
-    @Option(name: .shortAndLong, help: "Message text (Slack mrkdwn; mentions such as <@U123>, <!here>, <!subteam^ID> are sent as-is).")
-    var message: String
+    @Option(name: .shortAndLong, help: "Message text with {{variables}} (Slack mrkdwn; mentions such as <@U123>, <!here>, <!subteam^ID> are sent as-is). Defaults to SLACK_SUCCESS_MESSAGE or SLACK_FAILURE_MESSAGE by --status.")
+    var message: String?
 
     @Option(name: .long, help: "Message color: success (green) or failure (red).")
     var status: NotifyTask.Status = .success
+
+    @OptionGroup var templateOptions: MessageTemplateOptions
 
     @Option(name: .long, help: "Slack incoming webhook URL (defaults to SLACK_URL in .env).")
     var url: String?
@@ -38,6 +49,7 @@ struct SlackCommand: BaseCommand {
 
     func execute() async throws {
         let destination = try resolveDestination()
+        let (title, message) = try await renderedText()
         let task = NotifyTask()
 
         do {
@@ -70,6 +82,14 @@ struct SlackCommand: BaseCommand {
         } catch {
             throw CommandError("Failed to send Slack message: \(error.localizedDescription)")
         }
+    }
+
+    /// The title and message to send, with `{{variables}}` replaced (see `MessageTemplateOptions`).
+    func renderedText(env: (String) -> String? = { EnvLoader.value(for: $0) }) async throws -> (title: String, message: String) {
+        try await templateOptions.render(
+            title: title, message: message, status: status, envPrefix: "SLACK",
+            escape: FlowNotificationTemplate.slackEscape, env: env
+        )
     }
 
     /// Explicit options win over `.env`; an explicit `--url` never falls back to `SLACK_BOT_TOKEN`.

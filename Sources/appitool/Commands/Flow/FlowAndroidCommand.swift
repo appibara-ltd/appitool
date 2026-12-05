@@ -98,6 +98,8 @@ struct FlowAndroidCommand: BaseCommand {
             slackUrl: notifications.slackUrl,
             kokonoUrl: notifications.kokonoUrl,
             kokonoPublicKey: notifications.kokonoPublicKey,
+            slackTemplates: notificationOptions.resolveSlackTemplates(),
+            kokonoTemplates: notificationOptions.resolveKokonoTemplates(),
             preset: preset,
             androidFlavor: (resolvedFlavor?.isEmpty == false) ? resolvedFlavor : nil,
             androidFormat: resolvedFormat,

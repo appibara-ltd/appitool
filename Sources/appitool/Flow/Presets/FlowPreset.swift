@@ -226,6 +226,11 @@ extension FlowPreset {
         Log("   🟢 [\(name)] Requirements verified (\(items.count) checked).".green)
     }
 
+    private func logUnknownTemplateVariables(_ names: [String]) {
+        guard !names.isEmpty else { return }
+        Log("🟡 Unknown template variable(s) left as written: \(names.map { "{{\($0)}}" }.joined(separator: ", "))".yellow)
+    }
+
     /// Default post-release handler creates/pushes the release Git tag and sends configured notifications (Slack, KokoNo).
     func postrelease(context: inout FlowContext) async throws {
         let totalDuration = Date().timeIntervalSince(context.startTime)
@@ -253,6 +258,17 @@ extension FlowPreset {
                 Log("🏷️  [Dry Run] Would create and push git tag: \(tagName)".yellow)
             }
             Log("🟡 Skipping notifications (dry-run mode).".yellow)
+            let slackText = context.slackNotificationText(status: .success, defaultTitle: title, defaultMessage: message)
+            let kokonoText = context.kokonoNotificationText(status: .success, defaultTitle: title, defaultMessage: message)
+            logUnknownTemplateVariables(Array(Set((slackText?.unknown ?? []) + (kokonoText?.unknown ?? []))).sorted())
+            if let slackText {
+                Log("   Slack title:   \(slackText.title)".dim)
+                Log("   Slack message: \(slackText.message)".dim)
+            }
+            if let kokonoText {
+                Log("   KokoNo title:   \(kokonoText.title)".dim)
+                Log("   KokoNo message: \(kokonoText.message)".dim)
+            }
             return
         }
 
@@ -277,6 +293,11 @@ extension FlowPreset {
             Log("ℹ️ Skipping git tag creation (version or build number unavailable).".dim)
         }
 
+        // Rendered after tagging so {{git_tag}} is available.
+        let slackText = context.slackNotificationText(status: .success, defaultTitle: title, defaultMessage: message)
+        let kokonoText = context.kokonoNotificationText(status: .success, defaultTitle: title, defaultMessage: message)
+        logUnknownTemplateVariables(Array(Set((slackText?.unknown ?? []) + (kokonoText?.unknown ?? []))).sorted())
+
         Log("📣 Dispatching release notifications...".dim)
         await NotifyTask().notifyAllConfigured(
             status: .success,
@@ -284,7 +305,9 @@ extension FlowPreset {
             message: message,
             metadata: metadata,
             slackUrl: context.slackUrl,
+            slackText: slackText.map { ($0.title, $0.message) },
             kokonoUrl: context.kokonoUrl,
+            kokonoText: kokonoText.map { ($0.title, $0.message) },
             kokonoPublicKey: context.kokonoPublicKey
         )
     }

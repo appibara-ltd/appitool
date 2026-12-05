@@ -109,6 +109,8 @@ struct FlowIOSCommand: BaseCommand {
             slackUrl: notifications.slackUrl,
             kokonoUrl: notifications.kokonoUrl,
             kokonoPublicKey: notifications.kokonoPublicKey,
+            slackTemplates: notificationOptions.resolveSlackTemplates(),
+            kokonoTemplates: notificationOptions.resolveKokonoTemplates(),
             preset: preset,
             versionOverride: FlowCommand.trimmedVersionOption(appVersion),
             buildNumberOverride: FlowCommand.trimmedVersionOption(buildNumber),

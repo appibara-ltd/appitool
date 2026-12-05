@@ -117,8 +117,16 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
 | `SLACK_URL` | Slack incoming webhook URL | Used by `slack` and `flow` for success/failure attachments |
 | `SLACK_BOT_TOKEN` | Slack bot token (`xoxb-…`, `chat:write` scope) for `chat.postMessage` | Used by `slack`; takes precedence over `SLACK_URL` unless `--url` is passed |
 | `SLACK_CHANNEL` | Default channel ID or name for bot token delivery | Used by `slack` with a bot token |
+| `SLACK_SUCCESS_TITLE` | Template text appended to the Slack success title | Optional; see [Notification templates](/commands/flow#notification-templates); also used by `slack` without `-m` |
+| `SLACK_SUCCESS_MESSAGE` | Slack success message template | Optional; replaces flow's `Release completed successfully.` |
+| `SLACK_FAILURE_TITLE` | Template text appended to the Slack failure title | Optional |
+| `SLACK_FAILURE_MESSAGE` | Slack failure message template | Optional; replaces the error text (the `error` variable holds it) |
 | `KOKONO_URL` | KokoNo webhook URL (`https://kokono.me/notify?token=<token>`) | Used by `kokono` and `flow` |
 | `KOKONO_E2E_PUBLIC_KEY` | Base64 X25519 recipient public key for KokoNo E2E encryption | Optional |
+| `KOKONO_SUCCESS_TITLE` | Template text appended to the KokoNo success title | Optional; see [Notification templates](/commands/flow#notification-templates); also used by `kokono` without `-m` |
+| `KOKONO_SUCCESS_MESSAGE` | KokoNo success message template | Optional |
+| `KOKONO_FAILURE_TITLE` | Template text appended to the KokoNo failure title | Optional |
+| `KOKONO_FAILURE_MESSAGE` | KokoNo failure message template | Optional; replaces flow's error text (the `error` variable holds it) |
 
 ### GitHub Self-Update
 

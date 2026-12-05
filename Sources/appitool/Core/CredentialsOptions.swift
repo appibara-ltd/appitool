@@ -213,6 +213,65 @@ struct NotificationOptions: ParsableArguments, Sendable {
     @Option(name: .long, help: "Optional KokoNo public key for end-to-end (E2E) encryption (defaults to KOKONO_E2E_PUBLIC_KEY in .env).")
     var kokonoPublicKey: String?
 
+    @Option(name: .long, help: "Text appended to the Slack success title, with {{variables}} (defaults to SLACK_SUCCESS_TITLE in .env).")
+    var slackSuccessTitle: String?
+
+    @Option(name: .long, help: "Slack success message, with {{variables}} (defaults to SLACK_SUCCESS_MESSAGE in .env).")
+    var slackSuccessMessage: String?
+
+    @Option(name: .long, help: "Text appended to the Slack failure title, with {{variables}} (defaults to SLACK_FAILURE_TITLE in .env).")
+    var slackFailureTitle: String?
+
+    @Option(name: .long, help: "Slack failure message, with {{variables}} (defaults to SLACK_FAILURE_MESSAGE in .env).")
+    var slackFailureMessage: String?
+
+    @Option(name: .long, help: "Text appended to the KokoNo success title, with {{variables}} (defaults to KOKONO_SUCCESS_TITLE in .env).")
+    var kokonoSuccessTitle: String?
+
+    @Option(name: .long, help: "KokoNo success message, with {{variables}} (defaults to KOKONO_SUCCESS_MESSAGE in .env).")
+    var kokonoSuccessMessage: String?
+
+    @Option(name: .long, help: "Text appended to the KokoNo failure title, with {{variables}} (defaults to KOKONO_FAILURE_TITLE in .env).")
+    var kokonoFailureTitle: String?
+
+    @Option(name: .long, help: "KokoNo failure message, with {{variables}} (defaults to KOKONO_FAILURE_MESSAGE in .env).")
+    var kokonoFailureMessage: String?
+
+    /// Resolves the Slack title/message templates: CLI options first, then environment variables.
+    /// Empty values count as unset, so the default text is kept.
+    func resolveSlackTemplates(env: (String) -> String? = { EnvLoader.value(for: $0) }) -> NotificationTemplates {
+        Self.templates(
+            prefix: "SLACK", env: env,
+            successTitle: slackSuccessTitle, successMessage: slackSuccessMessage,
+            failureTitle: slackFailureTitle, failureMessage: slackFailureMessage
+        )
+    }
+
+    /// Resolves the KokoNo title/message templates, like `resolveSlackTemplates()`.
+    func resolveKokonoTemplates(env: (String) -> String? = { EnvLoader.value(for: $0) }) -> NotificationTemplates {
+        Self.templates(
+            prefix: "KOKONO", env: env,
+            successTitle: kokonoSuccessTitle, successMessage: kokonoSuccessMessage,
+            failureTitle: kokonoFailureTitle, failureMessage: kokonoFailureMessage
+        )
+    }
+
+    private static func templates(
+        prefix: String, env: (String) -> String?,
+        successTitle: String?, successMessage: String?, failureTitle: String?, failureMessage: String?
+    ) -> NotificationTemplates {
+        func resolve(_ option: String?, _ suffix: String) -> String? {
+            let value = option ?? env("\(prefix)_\(suffix)")
+            return value?.isEmpty == false ? value : nil
+        }
+        return NotificationTemplates(
+            successTitle: resolve(successTitle, "SUCCESS_TITLE"),
+            successMessage: resolve(successMessage, "SUCCESS_MESSAGE"),
+            failureTitle: resolve(failureTitle, "FAILURE_TITLE"),
+            failureMessage: resolve(failureMessage, "FAILURE_MESSAGE")
+        )
+    }
+
     /// Resolves notification URLs and keys by checking CLI flags first, falling back to environment variables.
     func resolve() -> (slackUrl: String?, kokonoUrl: String?, kokonoPublicKey: String?) {
         let resolvedSlack = slackUrl ?? EnvLoader.value(for: "SLACK_URL")

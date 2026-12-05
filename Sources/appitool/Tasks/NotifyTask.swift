@@ -135,13 +135,18 @@ struct NotifyTask: Task {
     }
 
     /// Dispatches notification to all providers that have their webhook URL provided.
+    /// `slackText` replaces the title and message for Slack only; it is sent as mrkdwn
+    /// unescaped, so any user-provided values in it must already be escaped. `kokonoText`
+    /// replaces them for KokoNo only.
     func notifyAllConfigured(
         status: Status,
         title: String,
         message: String,
         metadata: [String: String] = [:],
         slackUrl: String? = nil,
+        slackText: (title: String, message: String)? = nil,
         kokonoUrl: String? = nil,
+        kokonoText: (title: String, message: String)? = nil,
         kokonoPublicKey: String? = nil
     ) async {
         if let slackUrl, !slackUrl.isEmpty {
@@ -149,10 +154,11 @@ struct NotifyTask: Task {
                 try await run(.init(
                     provider: .slack,
                     status: status,
-                    title: title,
-                    message: message,
+                    title: slackText?.title ?? title,
+                    message: slackText?.message ?? message,
                     metadata: metadata,
-                    slackUrl: slackUrl
+                    slackUrl: slackUrl,
+                    slackRawText: slackText != nil
                 ))
                 Log("🟢 Slack notification sent successfully.".dim)
             } catch {
@@ -165,8 +171,8 @@ struct NotifyTask: Task {
                 try await run(.init(
                     provider: .kokono,
                     status: status,
-                    title: title,
-                    message: message,
+                    title: kokonoText?.title ?? title,
+                    message: kokonoText?.message ?? message,
                     metadata: metadata,
                     kokonoUrl: kokonoUrl,
                     kokonoPublicKey: kokonoPublicKey

@@ -5,14 +5,28 @@ import Rainbow
 struct KokonoCommand: BaseCommand {
     static let configuration = CommandConfiguration(
         commandName: "kokono",
-        abstract: "Sends a push notification via KokoNo (with optional E2E encryption)."
+        abstract: "Sends a push notification via KokoNo (with optional E2E encryption).",
+        discussion: """
+        --title and -m may use {{variables}}: status, git_branch, git_commit, git_commit_message, git_tag,
+        with -p also platform, version, build_number, bundle_id, scheme, configuration, flavor, plus any
+        --var key=value. Without -m, KOKONO_SUCCESS_MESSAGE or KOKONO_FAILURE_MESSAGE (by --status) is used.
+
+        Examples:
+          appitool kokono -m "{{version}} ({{build_number}}) is out" -p android
+          appitool kokono -m "Deployed {{git_tag}} to {{env}}" --var env=staging
+        """
     )
 
-    @Option(name: .long, help: "Notification title.")
-    var title: String = "appitool"
+    @Option(name: .long, help: "Notification title (default: appitool). Without it, KOKONO_SUCCESS_TITLE or KOKONO_FAILURE_TITLE is appended to the default.")
+    var title: String?
 
-    @Option(name: .shortAndLong, help: "Notification message.")
-    var message: String
+    @Option(name: .shortAndLong, help: "Notification message with {{variables}}. Defaults to KOKONO_SUCCESS_MESSAGE or KOKONO_FAILURE_MESSAGE by --status.")
+    var message: String?
+
+    @Option(name: .long, help: "Picks the KOKONO_SUCCESS_* or KOKONO_FAILURE_* template and sets {{status}}: success or failure.")
+    var status: NotifyTask.Status = .success
+
+    @OptionGroup var templateOptions: MessageTemplateOptions
 
     @Option(name: .long, help: "KokoNo notification URL (defaults to KOKONO_URL in .env).")
     var url: String?
@@ -36,12 +50,13 @@ struct KokonoCommand: BaseCommand {
             resolvedPublicKey = e2e ?? EnvLoader.value(for: "KOKONO_E2E_PUBLIC_KEY")
         }
 
+        let (title, message) = try await renderedText()
         let task = NotifyTask()
 
         do {
             try await task.run(.init(
                 provider: .kokono,
-                status: .success,
+                status: status,
                 title: title,
                 message: message,
                 kokonoUrl: resolvedUrl,
@@ -51,5 +66,13 @@ struct KokonoCommand: BaseCommand {
         } catch {
             throw CommandError("Failed to send KokoNo notification: \(error.localizedDescription)")
         }
+    }
+
+    /// The title and message to send, with `{{variables}}` replaced (see `MessageTemplateOptions`).
+    func renderedText(env: (String) -> String? = { EnvLoader.value(for: $0) }) async throws -> (title: String, message: String) {
+        try await templateOptions.render(
+            title: title, message: message, status: status, envPrefix: "KOKONO",
+            escape: FlowNotificationTemplate.plainText, env: env
+        )
     }
 }

@@ -88,7 +88,7 @@ struct FlowContext: Sendable {
     var releaseNotesFrom: String?
     var releaseNotesLocale: String = "en-US"
 
-    private var resolvedVersionAndBuild: (version: String, buildNumber: String)? {
+    var resolvedVersionAndBuild: (version: String, buildNumber: String)? {
         let resolvedVersion = [
             version,
             metadata["appstore_uploaded_version"],
@@ -143,6 +143,9 @@ struct FlowContext: Sendable {
     var slackUrl: String?
     var kokonoUrl: String?
     var kokonoPublicKey: String?
+    /// Custom title/message templates (`SLACK_SUCCESS_TITLE`, `KOKONO_SUCCESS_TITLE`, ...); unset ones keep the default text.
+    var slackTemplates: NotificationTemplates
+    var kokonoTemplates: NotificationTemplates
 
     // Preconfigured flow preset
     var preset: (any FlowPreset)?
@@ -196,6 +199,8 @@ struct FlowContext: Sendable {
         slackUrl: String? = nil,
         kokonoUrl: String? = nil,
         kokonoPublicKey: String? = nil,
+        slackTemplates: NotificationTemplates = NotificationTemplates(),
+        kokonoTemplates: NotificationTemplates = NotificationTemplates(),
         preset: (any FlowPreset)? = nil,
         androidFlavor: String? = nil,
         androidFormat: GradleTask.BuildFormat? = nil,
@@ -238,6 +243,8 @@ struct FlowContext: Sendable {
         self.slackUrl = slackUrl
         self.kokonoUrl = kokonoUrl
         self.kokonoPublicKey = kokonoPublicKey
+        self.slackTemplates = slackTemplates
+        self.kokonoTemplates = kokonoTemplates
         self.preset = preset
         self.androidFlavor = androidFlavor
         self.androidFormat = androidFormat

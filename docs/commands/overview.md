@@ -127,6 +127,14 @@ Used by `flow ios` and `flow android`.
 | `--slack-url <url>` | `SLACK_URL` | Slack incoming webhook URL |
 | `--kokono-url <url>` | `KOKONO_URL` | KokoNo notification webhook URL |
 | `--kokono-public-key <key>` | `KOKONO_E2E_PUBLIC_KEY` (ignored if `--kokono-url` flag is explicitly passed) | KokoNo E2E encryption public key |
+| `--slack-success-title <text>` | `SLACK_SUCCESS_TITLE` | Template text appended to the Slack success title. See [Notification templates](/commands/flow#notification-templates) |
+| `--slack-success-message <text>` | `SLACK_SUCCESS_MESSAGE` | Slack success message template |
+| `--slack-failure-title <text>` | `SLACK_FAILURE_TITLE` | Template text appended to the Slack failure title |
+| `--slack-failure-message <text>` | `SLACK_FAILURE_MESSAGE` | Slack failure message template |
+| `--kokono-success-title <text>` | `KOKONO_SUCCESS_TITLE` | Template text appended to the KokoNo success title |
+| `--kokono-success-message <text>` | `KOKONO_SUCCESS_MESSAGE` | KokoNo success message template |
+| `--kokono-failure-title <text>` | `KOKONO_FAILURE_TITLE` | Template text appended to the KokoNo failure title |
+| `--kokono-failure-message <text>` | `KOKONO_FAILURE_MESSAGE` | KokoNo failure message template |
 
 ### `GlobalCIOptions`
 

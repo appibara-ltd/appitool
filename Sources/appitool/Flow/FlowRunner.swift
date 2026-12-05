@@ -158,11 +158,29 @@ struct FlowRunner: Sendable {
 
         let title = "💥 AppiFlow \(context.platform.icon) \(context.distribution.icon)"
         let message = error.localizedDescription
+        let slackText = context.slackNotificationText(
+            status: .failure, defaultTitle: title, defaultMessage: message, failingStage: stage, error: error
+        )
+        let kokonoText = context.kokonoNotificationText(
+            status: .failure, defaultTitle: title, defaultMessage: message, failingStage: stage, error: error
+        )
+        let unknown = (slackText?.unknown ?? []) + (kokonoText?.unknown ?? []).filter { !(slackText?.unknown ?? []).contains($0) }
+        if !unknown.isEmpty {
+            Log("   🟡 Unknown template variable(s) left as written: \(unknown.map { "{{\($0)}}" }.joined(separator: ", "))".yellow)
+        }
 
         guard !context.isDryRun else {
             Log("   🟡 Skipping failure notifications (dry-run mode).".yellow)
             Log("     Title:   \(title)".dim)
             Log("     Message: \(message)".dim)
+            if let slackText {
+                Log("     Slack title:   \(slackText.title)".dim)
+                Log("     Slack message: \(slackText.message)".dim)
+            }
+            if let kokonoText {
+                Log("     KokoNo title:   \(kokonoText.title)".dim)
+                Log("     KokoNo message: \(kokonoText.message)".dim)
+            }
             for (key, value) in metadata.sorted(by: { $0.key < $1.key }) {
                 Log("     • \(key): \(value)".dim)
             }
@@ -175,7 +193,9 @@ struct FlowRunner: Sendable {
             message: message,
             metadata: metadata,
             slackUrl: context.slackUrl,
+            slackText: slackText.map { ($0.title, $0.message) },
             kokonoUrl: context.kokonoUrl,
+            kokonoText: kokonoText.map { ($0.title, $0.message) },
             kokonoPublicKey: context.kokonoPublicKey
         )
     }

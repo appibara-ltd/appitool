@@ -258,8 +258,16 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
 | `SLACK_URL` | Slack incoming webhook URL | Used by `slack` and `flow` for success/failure attachments |
 | `SLACK_BOT_TOKEN` | Slack bot token (`xoxb-…`, `chat:write` scope) for `chat.postMessage` | Used by `slack`; takes precedence over `SLACK_URL` unless `--url` is passed |
 | `SLACK_CHANNEL` | Default channel ID or name for bot token delivery | Used by `slack` with a bot token |
+| `SLACK_SUCCESS_TITLE` | Template text appended to the Slack success title | Optional; see [Notification templates](https://appitool.appibara.com/commands/flow#notification-templates); also used by `slack` without `-m` |
+| `SLACK_SUCCESS_MESSAGE` | Slack success message template | Optional; replaces flow's `Release completed successfully.` |
+| `SLACK_FAILURE_TITLE` | Template text appended to the Slack failure title | Optional |
+| `SLACK_FAILURE_MESSAGE` | Slack failure message template | Optional; replaces the error text (the `error` variable holds it) |
 | `KOKONO_URL` | KokoNo webhook URL (`https://kokono.me/notify?token=<token>`) | Used by `kokono` and `flow` |
 | `KOKONO_E2E_PUBLIC_KEY` | Base64 X25519 recipient public key for KokoNo E2E encryption | Optional |
+| `KOKONO_SUCCESS_TITLE` | Template text appended to the KokoNo success title | Optional; see [Notification templates](https://appitool.appibara.com/commands/flow#notification-templates); also used by `kokono` without `-m` |
+| `KOKONO_SUCCESS_MESSAGE` | KokoNo success message template | Optional |
+| `KOKONO_FAILURE_TITLE` | Template text appended to the KokoNo failure title | Optional |
+| `KOKONO_FAILURE_MESSAGE` | KokoNo failure message template | Optional; replaces flow's error text (the `error` variable holds it) |
 
 ### GitHub Self-Update
 
@@ -467,6 +475,7 @@ Same stages and requirements as `AndroidAdHocPreset`, with a debug build:
   1. Pipeline execution halts immediately.
   2. `FlowRunner` prints a highlighted banner showing the failing stage (`context.currentStage`) and error reason.
   3. `NotifyTask().notifyAllConfigured(status: .failure, ...)` dispatches failure alerts to Slack and KokoNo containing `Platform`, `Distribution`, `Failing Stage`, `Elapsed Time`, and `Bundle ID` / `Package Name` (skipped when `--dry-run` is active).
+- **Notification Templates**: `SLACK_SUCCESS_TITLE`, `SLACK_SUCCESS_MESSAGE`, `SLACK_FAILURE_TITLE`, `SLACK_FAILURE_MESSAGE` and the matching `KOKONO_*` variables (or the `--slack-*` / `--kokono-*` options) customize the success and failure notifications with flow variables such as the version, build number and Git tag; see [Notification templates](https://appitool.appibara.com/commands/flow#notification-templates).
 - **Success Summary**: Upon completing all configured stages, `FlowRunner` prints total elapsed time and per-stage durations.
 
 ---
@@ -693,6 +702,14 @@ Used by `flow ios` and `flow android`.
 | `--slack-url <url>` | `SLACK_URL` | Slack incoming webhook URL |
 | `--kokono-url <url>` | `KOKONO_URL` | KokoNo notification webhook URL |
 | `--kokono-public-key <key>` | `KOKONO_E2E_PUBLIC_KEY` (ignored if `--kokono-url` flag is explicitly passed) | KokoNo E2E encryption public key |
+| `--slack-success-title <text>` | `SLACK_SUCCESS_TITLE` | Template text appended to the Slack success title. See [Notification templates](https://appitool.appibara.com/commands/flow#notification-templates) |
+| `--slack-success-message <text>` | `SLACK_SUCCESS_MESSAGE` | Slack success message template |
+| `--slack-failure-title <text>` | `SLACK_FAILURE_TITLE` | Template text appended to the Slack failure title |
+| `--slack-failure-message <text>` | `SLACK_FAILURE_MESSAGE` | Slack failure message template |
+| `--kokono-success-title <text>` | `KOKONO_SUCCESS_TITLE` | Template text appended to the KokoNo success title |
+| `--kokono-success-message <text>` | `KOKONO_SUCCESS_MESSAGE` | KokoNo success message template |
+| `--kokono-failure-title <text>` | `KOKONO_FAILURE_TITLE` | Template text appended to the KokoNo failure title |
+| `--kokono-failure-message <text>` | `KOKONO_FAILURE_MESSAGE` | KokoNo failure message template |
 
 ### `GlobalCIOptions`
 
@@ -761,7 +778,7 @@ Plus shared option groups:
 - [`AppleCredentialsOptions`](https://appitool.appibara.com/commands/overview#applecredentialsoptions) (`--apple-key-id`, `--apple-issuer-id`, `--apple-key`)
 - [`GoogleCredentialsOptions`](https://appitool.appibara.com/commands/overview#googlecredentialsoptions) (`-g, --google-key`)
 - [`MatchOptions`](https://appitool.appibara.com/commands/overview#matchoptions) (`--match-git-url`, `--match-git-branch`, `--match-git-token`, `--match-password`, `--keychain-name`, `--keychain-password`, `--team-id`, `--readonly`)
-- [`NotificationOptions`](https://appitool.appibara.com/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-public-key`)
+- [`NotificationOptions`](https://appitool.appibara.com/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-public-key`, the Slack and KokoNo [notification templates](#notification-templates))
 - [`ReleaseNotesOptions`](https://appitool.appibara.com/commands/overview#releasenotesoptions) (`--release-notes`, `--notes-from`, `--notes-locale`)
 
 ### Released version check (`-d appstore`)
@@ -814,7 +831,7 @@ Executes the automated release flow for Android.
 Plus shared option groups:
 - [`GoogleCredentialsOptions`](https://appitool.appibara.com/commands/overview#googlecredentialsoptions) (`-g, --google-key`)
 - [`MatchStorageOptions`](https://appitool.appibara.com/commands/overview#matchstorageoptions) (`--match-git-url`, `--match-git-branch`, `--match-git-token`, `--match-password`)
-- [`NotificationOptions`](https://appitool.appibara.com/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-public-key`)
+- [`NotificationOptions`](https://appitool.appibara.com/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-public-key`, the Slack and KokoNo [notification templates](#notification-templates))
 - [`ReleaseNotesOptions`](https://appitool.appibara.com/commands/overview#releasenotesoptions) (`--release-notes`, `--notes-from`, `--notes-locale`)
 
 ### Released versionName check (`-d appstore`)
@@ -841,6 +858,104 @@ appitool flow android -d appstore --app-version 1.2.0 --build-number 60
 ```
 
 ---
+
+## Notification templates
+
+::: v-pre
+Flow sends one notification when a release succeeds and one when it fails, to Slack and KokoNo (whichever is configured). Optional templates customize each provider's title and message; each can be set with an option or its `.env` / environment variable:
+
+| Option | Environment | Used for |
+|:---|:---|:---|
+| `--slack-success-title <text>` | `SLACK_SUCCESS_TITLE` | Appended to the Slack success title `🟢 AppiFlow <platform icon> <distribution icon>`. |
+| `--slack-success-message <text>` | `SLACK_SUCCESS_MESSAGE` | Replaces the Slack success message `Release completed successfully.` |
+| `--slack-failure-title <text>` | `SLACK_FAILURE_TITLE` | Appended to the Slack failure title `💥 AppiFlow <platform icon> <distribution icon>`. |
+| `--slack-failure-message <text>` | `SLACK_FAILURE_MESSAGE` | Replaces the Slack failure message (the error text). |
+| `--kokono-success-title <text>` | `KOKONO_SUCCESS_TITLE` | Appended to the KokoNo success title (same default as Slack). |
+| `--kokono-success-message <text>` | `KOKONO_SUCCESS_MESSAGE` | Replaces the KokoNo success message. |
+| `--kokono-failure-title <text>` | `KOKONO_FAILURE_TITLE` | Appended to the KokoNo failure title. |
+| `--kokono-failure-message <text>` | `KOKONO_FAILURE_MESSAGE` | Replaces the KokoNo failure message (the error text). |
+
+- An unset or empty template keeps the default text. Slack always gets the status color and metadata fields (`Platform`, `Version`, …); KokoNo always gets the metadata lines after the message, within its 250-character limit.
+- `{{name}}` (spaces inside the braces allowed) is replaced with a variable below. A variable without a value in this run (for example `{{flavor}}` on iOS) becomes empty. An unknown name stays as written and a warning lists it.
+- Slack templates are sent as Slack mrkdwn: `*bold*`, `<!here>`, `<@U012ABC>`, `<https://example.com|links>` work, and variable values are escaped so an error message containing `<` or `&` is shown as written. KokoNo templates are plain text and values are inserted as they are.
+- In `.env`, `\n` inside double quotes is a line break.
+- With `--dry-run` nothing is sent, but each provider's rendered title and message are printed.
+- Credentials, passwords, tokens, webhook URLs and the signed Firebase download link are never available as variables.
+- The [`slack`](https://appitool.appibara.com/commands/slack#templates) and [`kokono`](https://appitool.appibara.com/commands/kokono#templates) commands use the same syntax and the same environment variables when `-m` is omitted.
+
+```bash
+SLACK_SUCCESS_TITLE="{{version}} ({{build_number}})"
+SLACK_SUCCESS_MESSAGE="<!here> {{bundle_id}} is out on {{distribution}} in {{duration}}.\nTag: {{git_tag}}"
+SLACK_FAILURE_MESSAGE="<!here> {{failing_stage}} failed after {{duration}}:\n{{error}}"
+KOKONO_SUCCESS_MESSAGE="{{version}} ({{build_number}}) is on {{distribution}}"
+KOKONO_FAILURE_MESSAGE="{{failing_stage}}: {{error}}"
+```
+
+### Flow variables
+
+Always defined; empty when unknown in this run.
+
+| Variable | Value |
+|:---|:---|
+| `{{status}}` | `success` or `failure` |
+| `{{platform}}` | `ios` or `android` |
+| `{{platform_icon}}` | 🍎 or 🤖 |
+| `{{distribution}}` | `appstore`, `adhoc` or `development` |
+| `{{distribution_icon}}` | 🚀, 🧪 or 🛠️ |
+| `{{version}}` | Version (marketing version / versionName) |
+| `{{build_number}}` | Build number (CFBundleVersion / versionCode) |
+| `{{bundle_id}}` | iOS bundle ID or Android package name |
+| `{{scheme}}` | Xcode scheme (iOS) |
+| `{{configuration}}` | Xcode build configuration (iOS) |
+| `{{target}}` | Xcode app target (iOS) |
+| `{{team_id}}` | Apple team ID (iOS) |
+| `{{flavor}}` | Gradle product flavor (Android) |
+| `{{format}}` | `aab` or `apk` (Android) |
+| `{{firebase_app_id}}` | Firebase app ID |
+| `{{preset}}` | Flow preset name |
+| `{{release_tag}}` | Release Git tag name (`🍏_<version>_<build>[_adhoc]`) |
+| `{{release_notes}}` | Release notes (`--release-notes` or generated from Git) |
+| `{{artifact_paths}}` | Built artifact paths, comma-separated |
+| `{{project_dir}}` | Project directory path |
+| `{{duration}}` | Elapsed time, e.g. `4m 12s` |
+| `{{failing_stage}}` | Stage that failed, e.g. `🔨 Build Compilation` (failure only) |
+| `{{error}}` | Error message (failure only) |
+
+### Stage variables
+
+Recorded by the stages as the flow runs; empty when the stage that sets them did not run (for example App Store variables on Android).
+
+| Variable | Value |
+|:---|:---|
+| `{{git_tag}}` | Release Git tag that was created and pushed |
+| `{{export_method}}` | Xcode export method (`app-store-connect`, `release-testing`, ...) |
+| `{{ipa_path}}` | Exported IPA path |
+| `{{appstore_version}}` | Latest App Store Connect version before the upload |
+| `{{appstore_build_number}}` | Latest App Store Connect build number before the upload |
+| `{{appstore_uploaded_version}}` | Version uploaded to App Store Connect |
+| `{{appstore_uploaded_build_number}}` | Build number uploaded to App Store Connect |
+| `{{appstore_build_upload_id}}` | App Store Connect build upload ID |
+| `{{appstore_build_id}}` | App Store Connect build ID |
+| `{{android_package_name}}` | Package name from the Android manifest |
+| `{{android_application_id}}` | applicationId from build.gradle |
+| `{{android_namespace}}` | namespace from build.gradle |
+| `{{android_version_name}}` | versionName from build.gradle |
+| `{{android_version_code}}` | versionCode from build.gradle |
+| `{{android_flavors}}` | Product flavors, comma-separated |
+| `{{gradle_task}}` | Gradle task that built the artifact |
+| `{{gradle_build_type}}` | Gradle build type (`release`, `debug`) |
+| `{{googleplay_version}}` | Latest Google Play version before the upload |
+| `{{googleplay_version_code}}` | Google Play version code (latest, then uploaded) |
+| `{{googleplay_edit_id}}` | Google Play edit ID |
+| `{{googleplay_track}}` | Google Play track (`internal`) |
+| `{{firebase_version}}` | Latest Firebase App Distribution version before the upload |
+| `{{firebase_build_number}}` | Latest Firebase App Distribution build number before the upload |
+| `{{firebase_release_name}}` | Firebase App Distribution release resource name |
+| `{{firebase_console_uri}}` | Firebase console link of the release |
+| `{{firebase_testing_uri}}` | Tester link of the release |
+| `{{firebase_test_groups}}` | Firebase tester groups |
+| `{{attestation_path}}` | Signed build provenance bundle path (`--attest`) |
+:::
 
 ## Build provenance (`--attest`)
 
@@ -3151,18 +3266,49 @@ Dispatches a push notification to a KokoNo webhook endpoint (`?token=<token>`), 
 - Messages longer than 250 characters are truncated with `...`.
 - **Per-URL Keypair Isolation**: If `--url` is explicitly passed on the command line, `appitool kokono` will **not** fall back to `KOKONO_E2E_PUBLIC_KEY` from `.env`—you must also pass `--e2e` explicitly if you want encryption for that custom URL.
 
+## Templates
+
+::: v-pre
+`--title` and `-m` may contain `{{name}}` variables (spaces inside the braces allowed):
+
+| Variable | Value |
+|:---|:---|
+| `{{status}}` | `--status`: `success` or `failure` |
+| `{{git_branch}}`, `{{git_commit}}`, `{{git_commit_message}}`, `{{git_tag}}` | Current branch, short commit hash, commit subject and latest tag reachable from `HEAD` (in `--project-dir`); empty outside a Git repository |
+| `{{platform}}`, `{{version}}`, `{{build_number}}`, `{{bundle_id}}` | With `-p ios` / `-p android`: read from the local project like [`inspect`](https://appitool.appibara.com/commands/inspect) (bundle ID, or applicationId / package name) |
+| `{{scheme}}`, `{{configuration}}` | With `-p ios`: the Xcode scheme and configuration used |
+| `{{flavor}}` | With `-p android`: `--flavor` |
+| any name | `--var name=value` (repeatable); overrides a built-in variable of the same name |
+
+- KokoNo is plain text: values are inserted as they are.
+- A known variable without a value (for example a [flow variable](https://appitool.appibara.com/commands/flow#flow-variables) such as `{{duration}}` in a template shared with `flow`) becomes empty. An unknown name stays as written and a warning lists it.
+- Without `-m`, `KOKONO_SUCCESS_MESSAGE` or `KOKONO_FAILURE_MESSAGE` (picked by `--status`) is the message, and without `--title`, `KOKONO_SUCCESS_TITLE` / `KOKONO_FAILURE_TITLE` is appended to `appitool`. These are the same variables `flow` uses ([Notification templates](https://appitool.appibara.com/commands/flow#notification-templates)). Without `-m` and without the template, the command fails.
+
+```bash
+appitool kokono -m "{{version}} ({{build_number}}) from {{git_branch}} is out" -p ios
+appitool kokono --title "Deploy {{env}}" -m "{{git_tag}} is live on {{env}}" --var env=staging
+```
+:::
+
 ## Synopsis
 
 ```bash
-appitool kokono -m <message> [options]
+appitool kokono [-m <message>] [options]
 ```
 
 ## Options
 
 | Option | Default / `.env` Fallback | Description |
 |:---|:---|:---|
-| `--title <title>` | `appitool` | Notification title. |
-| `-m, --message <message>` | **Required** | Notification message body. |
+| `--title <title>` | `appitool` (+ `KOKONO_SUCCESS_TITLE` / `KOKONO_FAILURE_TITLE`) | Notification title, with [variables](#templates). |
+| `-m, --message <message>` | `KOKONO_SUCCESS_MESSAGE` / `KOKONO_FAILURE_MESSAGE`; required if unset | Notification message body, with [variables](#templates). |
+| `--status <status>` | `success` | `success` or `failure`: picks the `KOKONO_*` template and sets the `status` variable. |
+| `-p, --platform <platform>` | — | `ios` or `android`: read the `version`, `build_number`, `bundle_id` … variables from the local project. |
+| `-s, --scheme <scheme>` | `XCODE_SCHEME`, then the main scheme | Xcode scheme for `-p ios`. |
+| `-c, --configuration <name>` | `XCODE_CONFIGURATION` | Xcode configuration for `-p ios`. |
+| `--flavor <flavor>` | — | Android product flavor for `-p android`. |
+| `--project-dir <path>` | Current directory | Project root for `-p` and the Git variables. |
+| `--var <key=value>` | — | Template variable (repeatable); keys use letters, digits and `_`. |
 | `--url <url>` | `KOKONO_URL` | KokoNo notification webhook URL (`https://kokono.me/notify?token=...`). |
 | `--e2e <public-key>` | `KOKONO_E2E_PUBLIC_KEY` (when `--url` is omitted) | Base64 X25519 public key for E2E encryption. |
 
@@ -3198,7 +3344,31 @@ Sends a message to Slack using either an incoming webhook or a bot token. The bo
 | `<!subteam^S0123456789>` | User group mention |
 | `<!date^1700000000^{date_short}\|fallback>` | Localized date |
 
-Mentions use IDs, not display names. Write a literal `&`, `<`, or `>` as `&amp;`, `&lt;`, `&gt;`. In `flow` notifications, title and message are escaped and shown literally instead.
+Mentions use IDs, not display names. Write a literal `&`, `<`, or `>` as `&amp;`, `&lt;`, `&gt;`. In `flow` notifications, the default title and message are escaped and shown literally instead; [notification templates](https://appitool.appibara.com/commands/flow#notification-templates) are sent as mrkdwn.
+
+## Templates
+
+::: v-pre
+`--title` and `-m` may contain `{{name}}` variables (spaces inside the braces allowed):
+
+| Variable | Value |
+|:---|:---|
+| `{{status}}` | `--status`: `success` or `failure` |
+| `{{git_branch}}`, `{{git_commit}}`, `{{git_commit_message}}`, `{{git_tag}}` | Current branch, short commit hash, commit subject and latest tag reachable from `HEAD` (in `--project-dir`); empty outside a Git repository |
+| `{{platform}}`, `{{version}}`, `{{build_number}}`, `{{bundle_id}}` | With `-p ios` / `-p android`: read from the local project like [`inspect`](https://appitool.appibara.com/commands/inspect) (bundle ID, or applicationId / package name) |
+| `{{scheme}}`, `{{configuration}}` | With `-p ios`: the Xcode scheme and configuration used |
+| `{{flavor}}` | With `-p android`: `--flavor` |
+| any name | `--var name=value` (repeatable); overrides a built-in variable of the same name |
+
+- Variable values are escaped (`&`, `<`, `>`), so they are shown as written; the template itself is still mrkdwn, so mentions and links in it work.
+- A known variable without a value (for example a [flow variable](https://appitool.appibara.com/commands/flow#flow-variables) such as `{{duration}}` in a template shared with `flow`) becomes empty. An unknown name stays as written and a warning lists it.
+- Without `-m`, `SLACK_SUCCESS_MESSAGE` or `SLACK_FAILURE_MESSAGE` (picked by `--status`) is the message, and without `--title`, `SLACK_SUCCESS_TITLE` / `SLACK_FAILURE_TITLE` is appended to `appitool`. These are the same variables `flow` uses ([Notification templates](https://appitool.appibara.com/commands/flow#notification-templates)). Without `-m` and without the template, the command fails.
+
+```bash
+appitool slack -m "{{version}} ({{build_number}}) from {{git_branch}} is out" -p ios
+appitool slack --title "Deploy {{env}}" -m "{{git_tag}} is live on {{env}}" --var env=staging
+```
+:::
 
 ## Delivery Modes
 
@@ -3219,16 +3389,22 @@ In bot token mode a channel is required. `--channel` and `--thread-ts` are rejec
 ## Synopsis
 
 ```bash
-appitool slack -m <message> [options]
+appitool slack [-m <message>] [options]
 ```
 
 ## Options
 
 | Option | Default / `.env` Fallback | Description |
 |:---|:---|:---|
-| `--title <title>` | `appitool` | Bold first line of the message (mrkdwn, sent as-is). |
-| `-m, --message <message>` | **Required** | Message text (Slack mrkdwn, sent as-is). |
-| `--status <status>` | `success` | Attachment color: `success` (green) or `failure` (red). |
+| `--title <title>` | `appitool` (+ `SLACK_SUCCESS_TITLE` / `SLACK_FAILURE_TITLE`) | Bold first line of the message (mrkdwn, with [variables](#templates)). |
+| `-m, --message <message>` | `SLACK_SUCCESS_MESSAGE` / `SLACK_FAILURE_MESSAGE`; required if unset | Message text (Slack mrkdwn, with [variables](#templates)). |
+| `--status <status>` | `success` | Attachment color: `success` (green) or `failure` (red); also picks the `SLACK_*` template and sets the `status` variable. |
+| `-p, --platform <platform>` | — | `ios` or `android`: read the `version`, `build_number`, `bundle_id` … variables from the local project. |
+| `-s, --scheme <scheme>` | `XCODE_SCHEME`, then the main scheme | Xcode scheme for `-p ios`. |
+| `-c, --configuration <name>` | `XCODE_CONFIGURATION` | Xcode configuration for `-p ios`. |
+| `--flavor <flavor>` | — | Android product flavor for `-p android`. |
+| `--project-dir <path>` | Current directory | Project root for `-p` and the Git variables. |
+| `--var <key=value>` | — | Template variable (repeatable); keys use letters, digits and `_`. |
 | `--url <url>` | `SLACK_URL` | Slack incoming webhook URL. |
 | `--token <token>` | `SLACK_BOT_TOKEN` (when `--url` is omitted) | Slack bot token (`xoxb-…`). |
 | `--channel <channel>` | `SLACK_CHANNEL` | Channel ID or name (bot token only). |
