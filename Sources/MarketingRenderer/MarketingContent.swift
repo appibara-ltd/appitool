@@ -8,21 +8,21 @@ import Foundation
 
 /// What goes on a single marketing image: size, texts, images and colors.
 ///
-/// Every key must be present in the JSON, even when its value is empty
-/// (`""`, `[]`). Empty values leave their slot in the layout blank.
-/// JSON keys are snake_case (`bg_color`, `bg_image`, `offset_x`, ...).
+/// Only `width` and `height` are required; every other key may be left out and then takes
+/// its empty value (`""`, `[]`, an object with empty values). Empty values leave their slot
+/// in the layout blank. JSON keys are snake_case (`bg_color`, `bg_image`, `offset_x`, ...).
 public struct MarketingContent: Codable, Equatable, Sendable {
     /// Output width in pixels.
     public var width: Int
     /// Output height in pixels.
     public var height: Int
-    /// Headline text. Empty leaves the header slot blank.
-    public var header: String
+    /// Headline text: a string or styled spans. Empty leaves the header slot blank.
+    public var header: RichText
     /// Screenshots. `images[i]` goes into the layout's `images[i]` slot; images beyond the
     /// layout's slots are not drawn (with a warning). An empty list leaves every slot blank.
     public var images: [ScreenshotImage]
-    /// Secondary text. Empty leaves the footer slot blank.
-    public var footer: String
+    /// Secondary text: a string or styled spans. Empty leaves the footer slot blank.
+    public var footer: RichText
     /// Short labels drawn side by side on one row. Tags that don't fit are dropped.
     public var tags: [Tag]
     /// Background color as hex (`#RRGGBB` or `#RGB`). Empty means white.
@@ -46,9 +46,9 @@ public struct MarketingContent: Codable, Equatable, Sendable {
     public init(
         width: Int = 0,
         height: Int = 0,
-        header: String = "",
+        header: RichText = "",
         images: [ScreenshotImage] = [],
-        footer: String = "",
+        footer: RichText = "",
         tags: [Tag] = [],
         bgColor: String = "",
         bgImage: BackgroundImage = BackgroundImage(),
@@ -67,6 +67,21 @@ public struct MarketingContent: Codable, Equatable, Sendable {
         self.laurel = laurel
     }
 
+    /// Only `width` and `height` are required; missing keys take their empty values.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        width = try container.decode(Int.self, forKey: .width)
+        height = try container.decode(Int.self, forKey: .height)
+        header = try container.decodeIfPresent(RichText.self, forKey: .header) ?? ""
+        images = try container.decodeIfPresent([ScreenshotImage].self, forKey: .images) ?? []
+        footer = try container.decodeIfPresent(RichText.self, forKey: .footer) ?? ""
+        tags = try container.decodeIfPresent([Tag].self, forKey: .tags) ?? []
+        bgColor = try container.decodeIfPresent(String.self, forKey: .bgColor) ?? ""
+        bgImage = try container.decodeIfPresent(BackgroundImage.self, forKey: .bgImage) ?? BackgroundImage()
+        bezel = try container.decodeIfPresent(PhoneBezel.self, forKey: .bezel) ?? PhoneBezel()
+        laurel = try container.decodeIfPresent(LaurelImages.self, forKey: .laurel) ?? LaurelImages()
+    }
+
     /// An empty content with every key present, as a starting point for customers.
     public static let emptyTemplate = MarketingContent()
 
@@ -75,9 +90,7 @@ public struct MarketingContent: Codable, Equatable, Sendable {
         do {
             return try JSONDecoder().decode(MarketingContent.self, from: data)
         } catch let error as DecodingError {
-            var message = readableMessage(for: error)
-            if case .keyNotFound = error { message += " (all keys must be present, use \"\" or [] for empty values)" }
-            throw MarketingRenderError.invalidContent(message)
+            throw MarketingRenderError.invalidContent(readableMessage(for: error))
         }
     }
 
@@ -85,8 +98,9 @@ public struct MarketingContent: Codable, Equatable, Sendable {
     public func encodedJSON() throws -> Data {
         try OrderedJSON.encode(self, keyOrder: [
             "width", "height", "header", "images", "footer", "tags", "bg_color", "bg_image", "bezel", "laurel",
-            "text", "style", "max_lines", "path", "position", "offset_x", "offset_y", "opacity", "leading", "trailing",
-        ])
+            "text", "weight", "color", "style", "max_lines", "path", "bezel", "corner_radius", "position", "offset_x", "offset_y",
+            "opacity", "leading", "trailing",
+        ], overrides: ["images": ["path", "offset_x", "offset_y", "opacity", "bezel", "corner_radius"]])
     }
 }
 
@@ -120,10 +134,23 @@ public struct BackgroundImage: Codable, Equatable, Sendable {
         self.offsetY = offsetY
         self.opacity = opacity
     }
+
+    /// Every key is optional: no image, `top left`, no offsets, opaque.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        path = try container.decodeIfPresent(String.self, forKey: .path) ?? ""
+        position = try container.decodeIfPresent(BackgroundPosition.self, forKey: .position) ?? .topLeft
+        offsetX = try container.decodeIfPresent(Double.self, forKey: .offsetX) ?? 0
+        offsetY = try container.decodeIfPresent(Double.self, forKey: .offsetY) ?? 0
+        opacity = try container.decodeIfPresent(Double.self, forKey: .opacity) ?? 1
+    }
 }
 
 /// One screenshot, placed in the layout's image slot with the same index.
 public struct ScreenshotImage: Codable, Equatable, Sendable {
+    /// The value of `bezel` that draws this image without a frame, whatever the content's `bezel`.
+    public static let noBezel = "none"
+
     /// Image source: http(s) URL, `file://` URL, file path, `data:` URL or raw base64.
     /// Empty leaves the slot blank (no bezel either).
     public var path: String
@@ -133,18 +160,46 @@ public struct ScreenshotImage: Codable, Equatable, Sendable {
     public var offsetY: Double
     /// 0 (invisible) ... 1 (opaque). With a bezel, screenshot and frame fade together.
     public var opacity: Double
+    /// Frame for this image only: empty uses the content's `bezel`, `none` draws no frame,
+    /// anything else is a frame source (same sources as `path`).
+    public var bezel: String
+    /// Rounds the corners of a frameless screenshot (output pixels). Ignored with a frame,
+    /// whose screen area already gives the shape.
+    public var cornerRadius: Double
 
     enum CodingKeys: String, CodingKey {
-        case path, opacity
+        case path, opacity, bezel
         case offsetX = "offset_x"
         case offsetY = "offset_y"
+        case cornerRadius = "corner_radius"
     }
 
-    public init(path: String = "", offsetX: Double = 0, offsetY: Double = 0, opacity: Double = 1) {
+    public init(path: String = "", offsetX: Double = 0, offsetY: Double = 0, opacity: Double = 1, bezel: String = "", cornerRadius: Double = 0) {
         self.path = path
         self.offsetX = offsetX
         self.offsetY = offsetY
         self.opacity = opacity
+        self.bezel = bezel
+        self.cornerRadius = cornerRadius
+    }
+
+    /// Only `path` is required: no offsets, opaque, the content's bezel, square corners.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        path = try container.decode(String.self, forKey: .path)
+        offsetX = try container.decodeIfPresent(Double.self, forKey: .offsetX) ?? 0
+        offsetY = try container.decodeIfPresent(Double.self, forKey: .offsetY) ?? 0
+        opacity = try container.decodeIfPresent(Double.self, forKey: .opacity) ?? 1
+        bezel = try container.decodeIfPresent(String.self, forKey: .bezel) ?? ""
+        cornerRadius = try container.decodeIfPresent(Double.self, forKey: .cornerRadius) ?? 0
+    }
+
+    /// The frame source this image uses: its own, the content's, or nil for none.
+    func bezelSource(default contentBezel: String) -> String? {
+        let own = bezel.trimmingCharacters(in: .whitespacesAndNewlines)
+        if own.lowercased() == Self.noBezel { return nil }
+        let source = own.isEmpty ? contentBezel.trimmingCharacters(in: .whitespacesAndNewlines) : own
+        return source.isEmpty ? nil : source
     }
 }
 
@@ -162,12 +217,20 @@ public struct PhoneBezel: Codable, Equatable, Sendable {
     public init(path: String = "") {
         self.path = path
     }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        path = try container.decodeIfPresent(String.self, forKey: .path) ?? ""
+    }
+
+    enum CodingKeys: String, CodingKey { case path }
 }
 
-/// One tag. All keys are always present; empty values fall back to the layout's defaults.
+/// One tag. Only `text` is required; missing or empty values fall back to the layout's defaults.
 public struct Tag: Codable, Equatable, Sendable {
-    /// The label. A `\n` forces a line break inside the tag.
-    public var text: String
+    /// The label: a string or styled spans. A `\n` forces a line break inside the tag.
+    /// The first span's color and opacity also tint the laurels.
+    public var text: RichText
     /// `laurel` wraps the text in laurel branches, `plain` draws text only.
     /// nil (`""` in JSON) uses the layout's default.
     public var style: TagStyle?
@@ -180,7 +243,7 @@ public struct Tag: Codable, Equatable, Sendable {
         case maxLines = "max_lines"
     }
 
-    public init(text: String, style: TagStyle? = nil, maxLines: Int = 0) {
+    public init(text: RichText, style: TagStyle? = nil, maxLines: Int = 0) {
         self.text = text
         self.style = style
         self.maxLines = maxLines
@@ -188,8 +251,8 @@ public struct Tag: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        text = try container.decode(String.self, forKey: .text)
-        let rawStyle = try container.decode(String.self, forKey: .style).trimmingCharacters(in: .whitespaces).lowercased()
+        text = try container.decode(RichText.self, forKey: .text)
+        let rawStyle = (try container.decodeIfPresent(String.self, forKey: .style) ?? "").trimmingCharacters(in: .whitespaces).lowercased()
         if rawStyle.isEmpty {
             style = nil
         } else if let parsed = TagStyle(rawValue: rawStyle) {
@@ -200,7 +263,7 @@ public struct Tag: Codable, Equatable, Sendable {
                 debugDescription: "\"\(rawStyle)\" is not a valid tag style. Use \"laurel\", \"plain\" or \"\" for the layout default."
             )
         }
-        maxLines = try container.decode(Int.self, forKey: .maxLines)
+        maxLines = try container.decodeIfPresent(Int.self, forKey: .maxLines) ?? 0
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -230,6 +293,14 @@ public struct LaurelImages: Codable, Equatable, Sendable {
         self.leading = leading
         self.trailing = trailing
     }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        leading = try container.decodeIfPresent(String.self, forKey: .leading) ?? ""
+        trailing = try container.decodeIfPresent(String.self, forKey: .trailing) ?? ""
+    }
+
+    enum CodingKeys: String, CodingKey { case leading, trailing }
 }
 
 /// Anchor point shared by the background image and the canvas.

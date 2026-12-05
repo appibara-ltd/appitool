@@ -26,13 +26,14 @@ public struct MarketingSchemaField: Equatable, Sendable {
 public enum MarketingSchema {
     /// The JSON file a reference describes.
     public enum Document: String, CaseIterable, Sendable {
-        case layout, content
+        case layout, content, batch
     }
 
     public static func fields(for document: Document) -> [MarketingSchemaField] {
         switch document {
         case .layout: return layoutFields
         case .content: return contentFields
+        case .batch: return batchFields
         }
     }
 
@@ -41,17 +42,26 @@ public enum MarketingSchema {
         switch document {
         case .layout:
             return """
-            Layout JSON: where everything goes. Every key is required. Keys are snake_case. \
+            Layout JSON: where everything goes. Every key is required except those marked optional. Keys are snake_case. \
             Positions and sizes are pixels on the reference canvas; x and widths scale with the \
             output width, y and heights with the output height, font sizes, gaps and image widths \
             with the smaller factor. Draw order: background, images, then header, tags and footer.
             """
         case .content:
             return """
-            Content JSON: what goes on one image. Every key is required, even when empty ("" or []); \
-            an empty value leaves its slot blank. Keys are snake_case. Image sources may be an \
+            Content JSON: what goes on one image. Only width and height are required; a missing key \
+            takes its empty value ("", [], or an object of empty values), and an empty value leaves \
+            its slot blank. Keys are snake_case. Image sources may be an \
             http(s) URL, a file path (relative to the content file's folder), a file:// URL, a data: \
             URL or base64; PNG or JPEG, at most \(RenderLimits.maxImagePixels / 1_000_000) megapixels.
+            """
+        case .batch:
+            return """
+            Batch manifest (marketing batch): renders every slide for every locale and target to \
+            <output>/<target path>/<slide name>.jpg. Content is merged from content, locales.<l>.content, \
+            slides[].content and slides[].locales.<l>.content (objects merge, other values replace), plus the \
+            target's width and height; render settings merge the same way. {locale} in any string becomes the \
+            locale. Relative paths resolve against the manifest's folder.
             """
         }
     }
@@ -85,6 +95,7 @@ public enum MarketingSchema {
     private static let positions = values(BackgroundPosition.self)
     private static let tagStyles = values(TagStyle.self)
     private static let distributions = values(MarketingLayout.TagSlot.Distribution.self)
+    private static let alignments = values(TextAlignment.self)
 
     // MARK: - Layout
 
@@ -106,6 +117,7 @@ public enum MarketingSchema {
             MarketingSchemaField("\(slot).font.weight", "enum", weights),
             MarketingSchemaField("\(slot).line_height", "number", "> 0. Distance between baselines as a multiple of the font size."),
             MarketingSchemaField("\(slot).max_lines", "integer", ">= 1. Maximum lines."),
+            MarketingSchemaField("\(slot).alignment", "enum", "\(alignments). Optional, default \"leading\". Leading and trailing follow the writing direction (--rtl)."),
         ]
     }
 
@@ -126,7 +138,7 @@ public enum MarketingSchema {
             MarketingSchemaField("tags.style", "enum", "\(tagStyles). Default for tags whose style is \"\"."),
             MarketingSchemaField("tags.max_lines", "integer", ">= 1. Default lines per tag for tags whose max_lines is 0."),
             MarketingSchemaField("tags.min_gap", "number", ">= 0. Minimum gap between tags."),
-            MarketingSchemaField("tags.distribution", "enum", "\(distributions). space_between: edge to edge with equal gaps; leading: packed from the start edge."),
+            MarketingSchemaField("tags.distribution", "enum", "\(distributions). space_between: edge to edge with equal gaps; leading: packed from the start edge; center: packed in the middle."),
             MarketingSchemaField("images", "array", "Image slots (may be empty). Content images[i] goes into images[i]; later slots draw over earlier ones."),
             MarketingSchemaField("images[].width", "number", "> 0. Screenshot width (with a bezel, the screen area's width); height follows the aspect ratio."),
             MarketingSchemaField("images[].anchor", "enum", "\(positions). Point of the image placed at (x, y); must not be empty."),
@@ -135,23 +147,75 @@ public enum MarketingSchema {
             MarketingSchemaField("images[].rotation", "object", "Turns screenshot and bezel together, after position and offsets."),
             MarketingSchemaField("images[].rotation.anchor", "enum", "\(positions). Pivot on the device's bounds; must not be empty."),
             MarketingSchemaField("images[].rotation.degree", "integer", "-360...360. Positive turns clockwise, 0 not at all."),
+            MarketingSchemaField("images[].shadow", "object", "Optional. Drop shadow of the device's shape, drawn just before it; every key is optional."),
+            MarketingSchemaField("images[].shadow.color", "string", "#RRGGBB or #RGB. Default \"#000000\"."),
+            MarketingSchemaField("images[].shadow.opacity", "number", "0...1, multiplied by the content image's opacity. Default 0 (no shadow)."),
+            MarketingSchemaField("images[].shadow.blur", "number", "0...1000. Blur radius as in CSS box-shadow; scales like the image width. Default 0."),
+            MarketingSchemaField("images[].shadow.offset_x", "number", "-10000...10000. Positive moves the shadow right; scales like the image width. Default 0."),
+            MarketingSchemaField("images[].shadow.offset_y", "number", "-10000...10000. Positive moves the shadow down; scales like the image width. Default 0."),
         ]
         + textSlot("footer", "Secondary text slot.")
+
+    // MARK: - Batch
+
+    private static func renderSettings(_ prefix: String) -> [MarketingSchemaField] {
+        [
+            MarketingSchemaField("\(prefix)", "object", "Optional render settings; every key is optional."),
+            MarketingSchemaField("\(prefix).font", "string", "Font file (path or URL). Default: the system font."),
+            MarketingSchemaField("\(prefix).fallback_fonts", "array", "Fonts for characters the main font lacks, tried in order."),
+            MarketingSchemaField("\(prefix).text_color", "string", "Hex color for texts without a span color. Default: picked per text."),
+            MarketingSchemaField("\(prefix).quality", "number", "JPEG quality 0...1. Default 0.9."),
+            MarketingSchemaField("\(prefix).rtl", "boolean", "Right-to-left layout. Default false."),
+        ]
+    }
+
+    private static let batchFields: [MarketingSchemaField] =
+        [
+            MarketingSchemaField("version", "integer", "Must be \(MarketingBatchManifest.currentVersion)."),
+            MarketingSchemaField("output", "string", "Optional. Output folder; default the manifest's folder. -o overrides it."),
+        ]
+        + renderSettings("render")
+        + [
+            MarketingSchemaField("content", "object", "Optional. Content keys shared by every image (any content key except width/height)."),
+            MarketingSchemaField("locales", "object", "Locale name → entry; at least one. Rendered in name order."),
+            MarketingSchemaField("locales.<locale>.render", "object", "Optional render settings for this locale (keys as in render)."),
+            MarketingSchemaField("locales.<locale>.content", "object", "Optional content keys for this locale."),
+            MarketingSchemaField("targets", "array", "Output sizes; at least one."),
+            MarketingSchemaField("targets[].path", "string", "Folder under output, e.g. \"apple/{locale}/iphone-67\"."),
+            MarketingSchemaField("targets[].width", "integer", "\(RenderLimits.minDimension)...\(RenderLimits.maxDimension). Output width."),
+            MarketingSchemaField("targets[].height", "integer", "\(RenderLimits.minDimension)...\(RenderLimits.maxDimension). Output height."),
+            MarketingSchemaField("slides", "array", "Images per locale and target; at least one."),
+            MarketingSchemaField("slides[].name", "string", "Output file name without .jpg (no slashes), unique, e.g. \"01-hero\"."),
+            MarketingSchemaField("slides[].layout", "string", "Layout JSON: file path, file:// or http(s) URL."),
+        ]
+        + renderSettings("slides[].render")
+        + [
+            MarketingSchemaField("slides[].content", "object", "Optional content keys for this slide."),
+            MarketingSchemaField("slides[].locales", "object", "Optional. Locale name → entry for this slide (e.g. its texts)."),
+            MarketingSchemaField("slides[].locales.<locale>.render", "object", "Optional render settings."),
+            MarketingSchemaField("slides[].locales.<locale>.content", "object", "Optional content keys."),
+        ]
 
     // MARK: - Content
 
     private static let contentFields: [MarketingSchemaField] = [
         MarketingSchemaField("width", "integer", "\(RenderLimits.minDimension)...\(RenderLimits.maxDimension). Output width in pixels."),
         MarketingSchemaField("height", "integer", "\(RenderLimits.minDimension)...\(RenderLimits.maxDimension). Output height in pixels."),
-        MarketingSchemaField("header", "string", "Headline. \"\" leaves the header slot blank."),
+        MarketingSchemaField("header", "string | array", "Headline: a string, or spans joined as they are (no added spaces). \"\" leaves the header slot blank."),
+        MarketingSchemaField("header[].text", "string", "Span text. footer and tags[].text take the same spans."),
+        MarketingSchemaField("header[].weight", "enum", "\(weights). Optional; default the slot's layout weight."),
+        MarketingSchemaField("header[].color", "string", "#RRGGBB or #RGB. Optional; default --text-color, else picked from the pixels behind."),
+        MarketingSchemaField("header[].opacity", "number", "0...1. Optional; default 1."),
         MarketingSchemaField("images", "array", "Screenshots; images[i] goes into the layout's images[i] slot. Extra images are not drawn (warning)."),
-        MarketingSchemaField("images[].path", "string", "Image source. \"\" leaves the slot blank (no bezel either)."),
+        MarketingSchemaField("images[].path", "string", "Required. Image source. \"\" leaves the slot blank (no bezel either)."),
         MarketingSchemaField("images[].offset_x", "number", "Shift in output pixels from the layout position; positive moves right."),
         MarketingSchemaField("images[].offset_y", "number", "Shift in output pixels from the layout position; positive moves down."),
-        MarketingSchemaField("images[].opacity", "number", "0...1. With a bezel, screenshot and frame fade together."),
-        MarketingSchemaField("footer", "string", "Secondary text. \"\" leaves the footer slot blank."),
+        MarketingSchemaField("images[].opacity", "number", "0...1. With a bezel, screenshot and frame fade together. Default 1."),
+        MarketingSchemaField("images[].bezel", "string", "Frame for this image: \"\" uses bezel.path, \"none\" draws none, else an image source."),
+        MarketingSchemaField("images[].corner_radius", "number", ">= 0. Rounds a frameless screenshot's corners (output pixels). Default 0."),
+        MarketingSchemaField("footer", "string | array", "Secondary text: a string or spans (see header[]). \"\" leaves the footer slot blank."),
         MarketingSchemaField("tags", "array", "Short labels on one row; tags that don't fit are dropped (warning)."),
-        MarketingSchemaField("tags[].text", "string", "Label; \\n forces a line break. Empty tags are skipped."),
+        MarketingSchemaField("tags[].text", "string | array", "Required. Label, a string or spans (see header[]); \\n forces a line break. Empty tags are skipped. The first span's color and opacity also tint the laurels."),
         MarketingSchemaField("tags[].style", "enum", "\(tagStyles) | \"\". \"\" uses the layout's tags.style."),
         MarketingSchemaField("tags[].max_lines", "integer", ">= 0. Lines inside the tag, balanced; 0 uses the layout's tags.max_lines."),
         MarketingSchemaField("bg_color", "string", "#RRGGBB or #RGB. \"\" means white. Drawn first."),
@@ -161,7 +225,7 @@ public enum MarketingSchema {
         MarketingSchemaField("bg_image.offset_x", "number", "Shift in output pixels; positive moves right."),
         MarketingSchemaField("bg_image.offset_y", "number", "Shift in output pixels; positive moves down."),
         MarketingSchemaField("bg_image.opacity", "number", "0...1. Blends with bg_color behind it."),
-        MarketingSchemaField("bezel", "object", "Phone frame drawn around every screenshot."),
+        MarketingSchemaField("bezel", "object", "Phone frame drawn around every screenshot (unless images[].bezel says otherwise)."),
         MarketingSchemaField("bezel.path", "string", "PNG with a transparent screen area at its center. \"\" means no frame."),
         MarketingSchemaField("laurel", "object", "Branch images for tags with the \"laurel\" style; tinted with the tag text color."),
         MarketingSchemaField("laurel.leading", "string", "Image source (PNG with alpha) left of the text. Required when a tag uses \"laurel\"."),

@@ -2,7 +2,8 @@
 # Renders every example content file in docs/public/marketing/examples/ with every layout
 # in docs/public/marketing/layouts/ and every examples/*-layout.json, into
 # .build/marketing-examples/ (ignored by git).
-# Content files whose name ends with -rtl are rendered with --rtl.
+# Content files whose name ends with -rtl are rendered with --rtl. Batch manifests
+# (examples/*-manifest.json) are rendered with `marketing batch` into .build/marketing-examples/<name>/.
 #
 # FONT picks the font (path or URL; default: Roboto from Google Fonts).
 # FALLBACK_FONT adds a font for characters it lacks (default: Noto Naskh Arabic from
@@ -22,7 +23,7 @@ OUTPUT=.build/marketing-examples
 mkdir -p "$OUTPUT"
 
 for content in "$EXAMPLES"/*.json; do
-  [[ "$content" == *-layout.json ]] && continue
+  [[ "$content" == *-layout.json || "$content" == *-manifest.json ]] && continue
   name="$(basename "$content" .json)"
   extra=("${fonts[@]}")
   [[ "$name" == *-rtl ]] && extra+=(--rtl)
@@ -32,5 +33,8 @@ for content in "$EXAMPLES"/*.json; do
   for layout in "$EXAMPLES"/*-layout.json; do
     "$BIN" marketing render --layout "$layout" --content "$content" -o "$OUTPUT/$name-$(basename "$layout" -layout.json).jpg" "${extra[@]}"
   done
+done
+for manifest in "$EXAMPLES"/*-manifest.json; do
+  "$BIN" marketing batch -f "$manifest" -o "$OUTPUT/$(basename "$manifest" .json)"
 done
 echo "Rendered into $OUTPUT/"

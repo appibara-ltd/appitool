@@ -1,5 +1,6 @@
-// Renders docs/public/marketing/examples/basic.json with the WebAssembly package in Node.js
-// and checks the result is a JPEG. Run `npm install` in the package folder first.
+// Renders docs/public/marketing/examples/basic.json and spans.json (styled spans, centered
+// text, rounded corners, a drop shadow) with the WebAssembly package in Node.js and checks
+// the results are JPEGs. Run `npm install` in the package folder first.
 //
 //   node scripts/marketing-wasm-smoke.mjs <package dir> <font file> [output.jpg]
 import { readFile, writeFile } from "node:fs/promises";
@@ -28,24 +29,33 @@ if (!fields.some((field) => field.document === "layout") || !fields.some((field)
   throw new Error("schema() did not return layout and content fields");
 }
 
-const layout = await readFile(path.join(marketing, "layouts/large-header.json"), "utf8");
-const contentText = await readFile(path.join(examples, "basic.json"), "utf8");
-const content = JSON.parse(contentText);
-const names = [
-  ...content.images.map((image) => image.path),
-  content.bg_image?.path, content.bezel?.path, content.laurel?.leading, content.laurel?.trailing,
-].filter(Boolean);
-const files = {};
-for (const name of names) files[name] = new Uint8Array(await readFile(path.join(examples, name)));
+const font = new Uint8Array(await readFile(fontPath));
 
-started = performance.now();
-const result = await api.render(layout, contentText, { font: new Uint8Array(await readFile(fontPath)), files });
-console.log(`render: ${Math.round(performance.now() - started)} ms, JPEG ${result.jpeg.length} bytes`);
-console.log("warnings:", result.warnings);
-if (result.jpeg[0] !== 0xff || result.jpeg[1] !== 0xd8 || result.jpeg.length < 10_000) {
-  throw new Error("render() did not return a JPEG");
+// Renders an example content file with a layout, passing its images through `files`.
+async function render(layoutName, contentName) {
+  const layout = await readFile(path.join(marketing, "layouts", layoutName), "utf8");
+  const contentText = await readFile(path.join(examples, contentName), "utf8");
+  const content = JSON.parse(contentText);
+  const names = [
+    ...(content.images ?? []).flatMap((image) => [image.path, image.bezel]),
+    content.bg_image?.path, content.bezel?.path, content.laurel?.leading, content.laurel?.trailing,
+  ].filter((name) => name && name !== "none");
+  const files = {};
+  for (const name of names) files[name] = new Uint8Array(await readFile(path.join(examples, name)));
+
+  const started = performance.now();
+  const result = await api.render(layout, contentText, { font, files });
+  console.log(`render ${contentName}: ${Math.round(performance.now() - started)} ms, JPEG ${result.jpeg.length} bytes`);
+  console.log("warnings:", result.warnings);
+  if (result.jpeg[0] !== 0xff || result.jpeg[1] !== 0xd8 || result.jpeg.length < 10_000) {
+    throw new Error(`render() did not return a JPEG for ${contentName}`);
+  }
+  return { result, contentText };
 }
+
+const { result, contentText } = await render("large-header.json", "basic.json");
 if (output) await writeFile(output, result.jpeg);
+await render("centered-shadow.json", "spans.json");
 
 let rejected = false;
 try {

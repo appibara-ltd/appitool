@@ -9,17 +9,18 @@ extension MarketingSchema.Document: ExpressibleByArgument {}
 struct MarketingSchemaCommand: BaseCommand {
     static let configuration = CommandConfiguration(
         commandName: "schema",
-        abstract: "Print every layout or content JSON key with its type and rules.",
+        abstract: "Print every layout, content or batch manifest JSON key with its type and rules.",
         discussion: """
-        Without -t, prints the layout reference, then the content reference.
+        Without -t, prints the layout, content and batch manifest references.
 
         Examples:
           appitool marketing schema -t layout
           appitool marketing schema -t content
+          appitool marketing schema -t batch
         """
     )
 
-    @Option(name: .shortAndLong, help: "Which JSON to describe: layout or content. Defaults to both.")
+    @Option(name: .shortAndLong, help: "Which JSON to describe: layout, content or batch. Defaults to all.")
     var type: MarketingSchema.Document?
 
     func execute() async throws {

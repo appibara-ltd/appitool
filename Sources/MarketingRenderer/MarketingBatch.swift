@@ -1,0 +1,439 @@
+#if os(WASI)
+// FoundationEssentials has no ICU: it keeps the WebAssembly module tens of MB smaller.
+import FoundationEssentials
+import WASILibc
+#else
+import Foundation
+#endif
+
+// MARK: - JSON values
+
+/// Any JSON value, for merging partial content and render settings before decoding them.
+public indirect enum JSONValue: Codable, Equatable, Sendable {
+    case null
+    case bool(Bool)
+    case number(Double)
+    case string(String)
+    case array([JSONValue])
+    case object([String: JSONValue])
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() {
+            self = .null
+        } else if let value = try? container.decode(Bool.self) {
+            self = .bool(value)
+        } else if let value = try? container.decode(Double.self) {
+            self = .number(value)
+        } else if let value = try? container.decode(String.self) {
+            self = .string(value)
+        } else if let value = try? container.decode([JSONValue].self) {
+            self = .array(value)
+        } else {
+            self = .object(try container.decode([String: JSONValue].self))
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        switch self {
+        case .null: try container.encodeNil()
+        case .bool(let value): try container.encode(value)
+        case .number(let value): try container.encode(value)
+        case .string(let value): try container.encode(value)
+        case .array(let value): try container.encode(value)
+        case .object(let value): try container.encode(value)
+        }
+    }
+
+    /// `override` on top of this value: objects merge key by key (recursively); anything
+    /// else, arrays included, is replaced by `override`.
+    func merged(with override: JSONValue?) -> JSONValue {
+        guard let override else { return self }
+        guard case .object(var base) = self, case .object(let top) = override else { return override }
+        for (key, value) in top {
+            base[key] = base[key].map { $0.merged(with: value) } ?? value
+        }
+        return .object(base)
+    }
+
+    /// Every string with `placeholder` replaced by `value`.
+    func replacing(_ placeholder: String, with value: String) -> JSONValue {
+        switch self {
+        case .string(let string): return .string(string.replacing(placeholder, with: value))
+        case .array(let items): return .array(items.map { $0.replacing(placeholder, with: value) })
+        case .object(let object): return .object(object.mapValues { $0.replacing(placeholder, with: value) })
+        default: return self
+        }
+    }
+
+    /// Keys of an object; empty for other values.
+    var keys: [String] {
+        if case .object(let object) = self { return Array(object.keys) }
+        return []
+    }
+
+    func decoded<T: Decodable>(as type: T.Type) throws -> T {
+        try JSONDecoder().decode(T.self, from: JSONEncoder().encode(self))
+    }
+}
+
+// MARK: - Manifest
+
+/// Many marketing images in one run: slides × locales × targets (sizes), written as
+/// `<output>/<target path>/<slide name>.jpg`. With target paths such as
+/// `apple/{locale}/iphone-67`, the output is the tree `apple assets upload` and
+/// `google assets upload` read.
+///
+/// Every string may contain `{locale}`, replaced by the locale being rendered. Relative
+/// paths (layouts, fonts, images, output) are resolved against the manifest's folder.
+public struct MarketingBatchManifest: Decodable, Equatable, Sendable {
+    public static let currentVersion = 1
+    public static let localePlaceholder = "{locale}"
+
+    public var version: Int
+    /// Output folder; empty means the manifest's folder.
+    public var output: String
+    /// Render settings for every image: `font`, `fallback_fonts`, `text_color`, `quality`, `rtl`.
+    public var render: JSONValue?
+    /// Content keys shared by every image (partial content).
+    public var content: JSONValue?
+    /// Locales to render, each with optional `render` and `content` on top of the shared ones.
+    public var locales: [String: Entry]
+    public var targets: [Target]
+    public var slides: [Slide]
+
+    public struct Entry: Decodable, Equatable, Sendable {
+        public var render: JSONValue?
+        public var content: JSONValue?
+    }
+
+    /// One output size, written under `path`.
+    public struct Target: Decodable, Equatable, Sendable {
+        public var path: String
+        public var width: Int
+        public var height: Int
+    }
+
+    public struct Slide: Decodable, Equatable, Sendable {
+        /// Output file name without extension, e.g. `01-hero` (sorts the store order).
+        public var name: String
+        /// Layout JSON: file path (relative to the manifest), `file://` or http(s) URL.
+        public var layout: String
+        public var render: JSONValue?
+        public var content: JSONValue?
+        /// Per-locale `render` and `content` for this slide (e.g. its texts).
+        public var locales: [String: Entry]
+
+        enum CodingKeys: String, CodingKey { case name, layout, render, content, locales }
+
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            name = try container.decode(String.self, forKey: .name)
+            layout = try container.decode(String.self, forKey: .layout)
+            render = try container.decodeIfPresent(JSONValue.self, forKey: .render)
+            content = try container.decodeIfPresent(JSONValue.self, forKey: .content)
+            locales = try container.decodeIfPresent([String: Entry].self, forKey: .locales) ?? [:]
+        }
+    }
+
+    enum CodingKeys: String, CodingKey { case version, output, render, content, locales, targets, slides }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        version = try container.decode(Int.self, forKey: .version)
+        output = try container.decodeIfPresent(String.self, forKey: .output) ?? ""
+        render = try container.decodeIfPresent(JSONValue.self, forKey: .render)
+        content = try container.decodeIfPresent(JSONValue.self, forKey: .content)
+        locales = try container.decode([String: Entry].self, forKey: .locales)
+        targets = try container.decode([Target].self, forKey: .targets)
+        slides = try container.decode([Slide].self, forKey: .slides)
+    }
+
+    public static func decode(from data: Data) throws -> MarketingBatchManifest {
+        do {
+            return try JSONDecoder().decode(MarketingBatchManifest.self, from: data)
+        } catch let error as DecodingError {
+            throw MarketingRenderError.invalidManifest(readableMessage(for: error))
+        }
+    }
+
+    /// A small manifest showing every key, as a starting point.
+    public static let template = #"""
+    {
+      "version": 1,
+      "output": "store",
+      "render": { "font": "fonts/Inter.ttf", "fallback_fonts": [], "text_color": "", "quality": 0.9, "rtl": false },
+      "content": { "bg_color": "#0C0A09", "bezel": { "path": "bezel.png" } },
+      "locales": {
+        "en-US": {},
+        "ar": { "render": { "rtl": true, "fallback_fonts": ["fonts/NotoSansArabic.ttf"] } }
+      },
+      "targets": [
+        { "path": "apple/{locale}/iphone-67", "width": 1320, "height": 2868 },
+        { "path": "google/{locale}/phone", "width": 1080, "height": 1920 }
+      ],
+      "slides": [
+        {
+          "name": "01-hero",
+          "layout": "layouts/large-header.json",
+          "content": { "images": [{ "path": "screenshots/{locale}/home.png" }] },
+          "locales": {
+            "en-US": { "content": { "header": "Crack the case before midnight" } },
+            "ar": { "content": { "header": "حل القضية قبل منتصف الليل" } }
+          }
+        }
+      ]
+    }
+
+    """#
+}
+
+/// Render settings of a batch, after merging (`render` objects).
+struct BatchRenderSettings: Decodable {
+    static let keys: Set<String> = ["font", "fallback_fonts", "text_color", "quality", "rtl"]
+
+    var font: String?
+    var fallbackFonts: [String]?
+    var textColor: String?
+    var quality: Double?
+    var rtl: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case font, quality, rtl
+        case fallbackFonts = "fallback_fonts"
+        case textColor = "text_color"
+    }
+}
+
+// MARK: - Planning and rendering
+
+/// One image of a batch, fully resolved and validated.
+public struct MarketingBatchJob: Sendable {
+    public let slide: String
+    public let locale: String
+    /// The target's path with the locale filled in.
+    public let target: String
+    public let outputURL: URL
+    public let layout: MarketingLayout
+    public let content: MarketingContent
+    public let options: RenderOptions
+}
+
+public enum MarketingBatch {
+    /// Reads a manifest file and plans every image: layouts are loaded and every content is
+    /// merged, decoded and validated, so any error is reported before a file is written.
+    ///
+    /// - Parameters:
+    ///   - manifest: Path to the manifest JSON.
+    ///   - output: Output folder overriding the manifest's `output` (relative to the current folder).
+    ///   - locales: Only these locales (empty: all). Unknown names are an error.
+    ///   - slides: Only these slides (empty: all). Unknown names are an error.
+    public static func plan(manifest: String, output: String? = nil, locales: [String] = [], slides: [String] = []) async throws -> [MarketingBatchJob] {
+        let manifestURL = URL(fileURLWithPath: expandingTilde(manifest))
+        guard let data = FileManager.default.contents(atPath: manifestURL.path) else {
+            throw MarketingRenderError.manifestNotFound(manifestURL.path)
+        }
+        let decoded = try MarketingBatchManifest.decode(from: data)
+        let base = manifestURL.deletingLastPathComponent()
+        let outputRoot: URL
+        if let output, !output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            outputRoot = URL(fileURLWithPath: expandingTilde(output))
+        } else {
+            outputRoot = resolve(decoded.output, against: base)
+        }
+        return try await plan(decoded, baseDirectory: base, outputRoot: outputRoot, locales: locales, slides: slides)
+    }
+
+    /// Plans a decoded manifest. Relative paths resolve against `baseDirectory`.
+    public static func plan(
+        _ manifest: MarketingBatchManifest, baseDirectory: URL, outputRoot: URL, locales localeFilter: [String] = [], slides slideFilter: [String] = []
+    ) async throws -> [MarketingBatchJob] {
+        func fail(_ message: String) -> MarketingRenderError { .invalidManifest(message) }
+
+        guard manifest.version == MarketingBatchManifest.currentVersion else {
+            throw fail("unsupported version \(manifest.version), expected \(MarketingBatchManifest.currentVersion)")
+        }
+        guard !manifest.locales.isEmpty else { throw fail("locales must name at least one locale") }
+        guard !manifest.targets.isEmpty else { throw fail("targets must have at least one target") }
+        guard !manifest.slides.isEmpty else { throw fail("slides must have at least one slide") }
+        for (index, target) in manifest.targets.enumerated() where target.path.trimmingCharacters(in: .whitespaces).isEmpty {
+            throw fail("targets[\(index)].path must not be empty")
+        }
+        var names = Set<String>()
+        for (index, slide) in manifest.slides.enumerated() {
+            let name = slide.name.trimmingCharacters(in: .whitespaces)
+            guard !name.isEmpty, !name.contains("/"), !name.contains("\\"), name != ".", name != ".." else {
+                throw fail("slides[\(index)].name must be a file name (no slashes), got \"\(slide.name)\"")
+            }
+            guard names.insert(name).inserted else { throw fail("slide name \"\(name)\" is used twice") }
+            guard !slide.layout.trimmingCharacters(in: .whitespaces).isEmpty else { throw fail("slides[\(index)].layout must not be empty") }
+            for locale in slide.locales.keys where manifest.locales[locale] == nil {
+                throw fail("slide \"\(name)\" has texts for \"\(locale)\", which is not in locales")
+            }
+        }
+        for locale in localeFilter where manifest.locales[locale] == nil {
+            throw fail("--locale \(locale) is not in the manifest's locales (\(manifest.locales.keys.sorted().joined(separator: ", ")))")
+        }
+        for slide in slideFilter where !names.contains(slide) {
+            throw fail("slide \"\(slide)\" is not in the manifest (\(manifest.slides.map(\.name).joined(separator: ", ")))")
+        }
+        try checkRenderKeys(manifest.render, "render")
+        for (locale, entry) in manifest.locales { try checkRenderKeys(entry.render, "locales.\(locale).render") }
+        for slide in manifest.slides {
+            try checkRenderKeys(slide.render, "slide \"\(slide.name)\" render")
+            for (locale, entry) in slide.locales { try checkRenderKeys(entry.render, "slide \"\(slide.name)\" locales.\(locale).render") }
+        }
+
+        let locales = manifest.locales.keys.sorted().filter { localeFilter.isEmpty || localeFilter.contains($0) }
+        let slides = manifest.slides.filter { slideFilter.isEmpty || slideFilter.contains($0.name.trimmingCharacters(in: .whitespaces)) }
+
+        // Each layout is loaded once.
+        var layouts: [String: MarketingLayout] = [:]
+        for slide in slides where layouts[slide.layout] == nil {
+            do {
+                layouts[slide.layout] = try await MarketingLayout.load(from: slide.layout, baseDirectory: baseDirectory)
+            } catch let error as MarketingRenderError {
+                throw fail("slide \"\(slide.name)\": \(error.description)")
+            }
+        }
+
+        let placeholder = MarketingBatchManifest.localePlaceholder
+        var jobs: [MarketingBatchJob] = []
+        var outputs = Set<String>()
+        for slide in slides {
+            let name = slide.name.trimmingCharacters(in: .whitespaces)
+            let layout = layouts[slide.layout]!
+            for locale in locales {
+                let localeEntry = manifest.locales[locale]
+                let slideEntry = slide.locales[locale]
+                let render = JSONValue.object([:])
+                    .merged(with: manifest.render).merged(with: localeEntry?.render)
+                    .merged(with: slide.render).merged(with: slideEntry?.render)
+                    .replacing(placeholder, with: locale)
+                let sharedContent = JSONValue.object([:])
+                    .merged(with: manifest.content).merged(with: localeEntry?.content)
+                    .merged(with: slide.content).merged(with: slideEntry?.content)
+                for target in manifest.targets {
+                    let targetPath = target.path.replacing(placeholder, with: locale)
+                    let where_ = "slide \"\(name)\", locale \(locale), target \(targetPath)"
+                    let merged = sharedContent
+                        .merged(with: .object(["width": .number(Double(target.width)), "height": .number(Double(target.height))]))
+                        .replacing(placeholder, with: locale)
+                    let content: MarketingContent
+                    let settings: BatchRenderSettings
+                    do {
+                        content = try MarketingContent.decode(from: JSONEncoder().encode(merged))
+                        settings = try render.decoded(as: BatchRenderSettings.self)
+                    } catch let error as MarketingRenderError {
+                        throw fail("\(where_): \(error.description)")
+                    } catch let error as DecodingError {
+                        throw fail("\(where_): render: \(readableMessage(for: error))")
+                    }
+                    let quality = settings.quality ?? 0.9
+                    guard (0...1).contains(quality) else { throw fail("\(where_): render.quality must be between 0 and 1, got \(quality)") }
+                    let options = RenderOptions(
+                        font: settings.font.map { fontPath($0, base: baseDirectory) },
+                        fallbackFonts: (settings.fallbackFonts ?? []).map { fontPath($0, base: baseDirectory) },
+                        textColor: settings.textColor,
+                        jpegQuality: quality,
+                        baseDirectory: baseDirectory,
+                        rightToLeft: settings.rtl ?? false
+                    )
+                    do {
+                        _ = try PreparedRender(layout: layout, content: content, options: options)
+                    } catch let error as MarketingRenderError {
+                        throw fail("\(where_): \(error.description)")
+                    }
+                    let outputURL = outputRoot.appendingPathComponent(targetPath).appendingPathComponent("\(name).jpg").standardizedFileURL
+                    guard outputs.insert(outputURL.path).inserted else {
+                        throw fail("\(where_): writes \(outputURL.path) again (give each target its own path, with {locale} if there are several locales)")
+                    }
+                    jobs.append(MarketingBatchJob(
+                        slide: name, locale: locale, target: targetPath, outputURL: outputURL, layout: layout, content: content, options: options
+                    ))
+                }
+            }
+        }
+        return jobs
+    }
+
+    /// Renders and writes every job, several at a time. Fonts are loaded once per distinct
+    /// font set. `progress` is called (one at a time) after each file is written.
+    public static func render(
+        _ jobs: [MarketingBatchJob], concurrency: Int = defaultConcurrency,
+        progress: (MarketingBatchJob, [RenderWarning]) -> Void = { _, _ in }
+    ) async throws {
+        struct FontKey: Hashable { var font: String?; var fallbacks: [String] }
+        var fonts: [FontKey: FontProvider] = [:]
+        for job in jobs {
+            let key = FontKey(font: job.options.font, fallbacks: job.options.fallbackFonts)
+            if fonts[key] == nil {
+                fonts[key] = try await FontProvider.load(job.options.font, fallbacks: job.options.fallbackFonts, baseDirectory: job.options.baseDirectory)
+            }
+        }
+        let fontSets = fonts
+
+        try await withThrowingTaskGroup(of: (Int, [RenderWarning]).self) { group in
+            var next = 0
+            func start() {
+                guard next < jobs.count else { return }
+                let index = next, job = jobs[index]
+                let provider = fontSets[FontKey(font: job.options.font, fallbacks: job.options.fallbackFonts)]
+                next += 1
+                group.addTask {
+                    let result = try await renderMarketingImage(layout: job.layout, content: job.content, options: job.options, fonts: provider)
+                    do {
+                        try FileManager.default.createDirectory(at: job.outputURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                        try result.jpegData.write(to: job.outputURL)
+                    } catch {
+                        throw MarketingRenderError.outputWriteFailed(path: job.outputURL.path, reason: error.localizedDescription)
+                    }
+                    return (index, result.warnings)
+                }
+            }
+            for _ in 0..<max(1, concurrency) { start() }
+            for try await (index, warnings) in group {
+                progress(jobs[index], warnings)
+                start()
+            }
+        }
+    }
+
+    /// One render per CPU core (each render works on one core).
+    public static var defaultConcurrency: Int {
+        #if os(WASI)
+        return 1
+        #else
+        return max(1, ProcessInfo.processInfo.activeProcessorCount)
+        #endif
+    }
+
+    // MARK: Helpers
+
+    private static func checkRenderKeys(_ value: JSONValue?, _ name: String) throws {
+        guard let value else { return }
+        guard case .object = value else { throw MarketingRenderError.invalidManifest("\(name) must be an object") }
+        let unknown = value.keys.filter { !BatchRenderSettings.keys.contains($0) }.sorted()
+        if !unknown.isEmpty {
+            throw MarketingRenderError.invalidManifest(
+                "\(name) has unknown keys \(unknown.joined(separator: ", ")); use \(BatchRenderSettings.keys.sorted().joined(separator: ", "))"
+            )
+        }
+    }
+
+    /// `path` against `base` (absolute and `~` paths stay as they are); empty is `base`.
+    static func resolve(_ path: String, against base: URL) -> URL {
+        let trimmed = expandingTilde(path.trimmingCharacters(in: .whitespacesAndNewlines))
+        if trimmed.isEmpty { return base }
+        return trimmed.hasPrefix("/") ? URL(fileURLWithPath: trimmed) : base.appendingPathComponent(trimmed)
+    }
+
+    /// Font paths in a manifest are relative to the manifest; URLs, `data:` URLs and base64 pass through.
+    static func fontPath(_ value: String, base: URL) -> String {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty || trimmed.contains("://") || trimmed.lowercased().hasPrefix("data:") { return trimmed }
+        let url = resolve(trimmed, against: base)
+        return FileManager.default.fileExists(atPath: url.path) ? url.standardizedFileURL.path : trimmed
+    }
+}

@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "output": "store",
+  "render": {
+    "quality": 0.9
+  },
+  "content": {
+    "bg_color": "#14161B",
+    "bezel": {
+      "path": "mist_blue.png"
+    },
+    "laurel": {
+      "leading": "assets/laurel-leading.png",
+      "trailing": "assets/laurel-trailing.png"
+    }
+  },
+  "locales": {
+    "en-US": {},
+    "tr": {}
+  },
+  "targets": [
+    {
+      "path": "apple/{locale}/iphone-67",
+      "width": 1290,
+      "height": 2796
+    },
+    {
+      "path": "google/{locale}/phone",
+      "width": 1080,
+      "height": 1920
+    }
+  ],
+  "slides": [
+    {
+      "name": "01-hero",
+      "layout": "../layouts/centered-shadow.json",
+      "content": {
+        "images": [
+          {
+            "path": "assets/sample-screenshot-2.PNG"
+          }
+        ],
+        "tags": [
+          {
+            "text": "Apple Design Award",
+            "style": "laurel"
+          }
+        ]
+      },
+      "locales": {
+        "en-US": {
+          "content": {
+            "header": [
+              {
+                "text": "Write "
+              },
+              {
+                "text": "faster",
+                "color": "#F5C451"
+              }
+            ]
+          }
+        },
+        "tr": {
+          "content": {
+            "header": [
+              {
+                "text": "Daha "
+              },
+              {
+                "text": "hızlı",
+                "color": "#F5C451"
+              },
+              {
+                "text": " yaz"
+              }
+            ],
+            "tags": [
+              {
+                "text": "Apple Tasarım Ödülü",
+                "style": "laurel"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "02-focus",
+      "layout": "../layouts/top-screenshot.json",
+      "content": {
+        "images": [
+          {
+            "path": "assets/sample-screenshot.png",
+            "bezel": "none",
+            "corner_radius": 48
+          }
+        ]
+      },
+      "locales": {
+        "en-US": {
+          "content": {
+            "footer": "Focus mode keeps distractions away"
+          }
+        },
+        "tr": {
+          "content": {
+            "footer": "Odak modu dikkat dağıtıcıları uzak tutar"
+          }
+        }
+      }
+    }
+  ]
+}

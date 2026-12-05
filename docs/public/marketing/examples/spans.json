@@ -1,0 +1,52 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": [
+    {
+      "text": "Write ",
+      "weight": "regular",
+      "opacity": 0.75
+    },
+    {
+      "text": "faster",
+      "weight": "black",
+      "color": "#F5C451"
+    },
+    {
+      "text": "\nthan ever",
+      "weight": "heavy"
+    }
+  ],
+  "images": [
+    {
+      "path": "assets/sample-screenshot-2.PNG",
+      "corner_radius": 60
+    }
+  ],
+  "footer": [
+    {
+      "text": "Free for 30 days",
+      "opacity": 0.7
+    }
+  ],
+  "tags": [
+    {
+      "text": [
+        {
+          "text": "#1 ",
+          "weight": "black",
+          "color": "#F5C451"
+        },
+        {
+          "text": "in Productivity"
+        }
+      ],
+      "style": "laurel"
+    }
+  ],
+  "bg_color": "#14161B",
+  "laurel": {
+    "leading": "assets/laurel-leading.png",
+    "trailing": "assets/laurel-trailing.png"
+  }
+}

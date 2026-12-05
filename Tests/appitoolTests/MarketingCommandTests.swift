@@ -4,7 +4,7 @@ import MarketingRenderer
 import Testing
 @testable import appitool
 
-/// `appitool marketing render|template|validate`. Rendering itself is covered by
+/// `appitool marketing render|batch|schema|template|validate`. Rendering itself is covered by
 /// MarketingRendererTests; these tests check the CLI surface.
 @Suite("Marketing Command Tests")
 struct MarketingCommandTests {
@@ -13,13 +13,13 @@ struct MarketingCommandTests {
         .deletingLastPathComponent()  // Tests
         .deletingLastPathComponent()
 
-    @Test("marketing groups render, schema, template, and validate")
+    @Test("marketing groups render, batch, schema, template, and validate")
     func configuration() {
         #expect(MarketingCommand.configuration.commandName == "marketing")
         let registered = appitool.configuration.subcommands.map { ObjectIdentifier($0) }
         #expect(registered.contains(ObjectIdentifier(MarketingCommand.self)))
         let subcommands: [String] = MarketingCommand.configuration.subcommands.map { $0._commandName }
-        #expect(subcommands == ["render", "schema", "template", "validate"])
+        #expect(subcommands == ["render", "batch", "schema", "template", "validate"])
     }
 
     @Test("render parses every option")
@@ -70,7 +70,7 @@ struct MarketingCommandTests {
 
     @Test("validate accepts the example layouts served by the docs site")
     func validateExampleLayouts() async throws {
-        for name in ["large-header", "small-header", "top-screenshot"] {
+        for name in ["large-header", "small-header", "top-screenshot", "centered-shadow"] {
             let path = repoRoot.appendingPathComponent("docs/public/marketing/layouts/\(name).json").path
             let command = try MarketingValidateCommand.parse(["--layout", path])
             try await command.execute()
@@ -96,6 +96,44 @@ struct MarketingCommandTests {
         #expect(keys == expected)
     }
 
+    @Test("template -t batch writes a manifest the batch command can read")
+    func templateWritesBatchManifest() async throws {
+        let folder = try TestFiles.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let output = folder.appendingPathComponent("marketing.json")
+        let command = try #require(try appitool.parseAsRoot(["marketing", "template", "-t", "batch", "-o", output.path]) as? MarketingTemplateCommand)
+        #expect(command.type == .batch)
+        try await command.execute()
+        _ = try MarketingBatchManifest.decode(from: Data(contentsOf: output))
+        #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["marketing", "template", "-t", "layout"]) }
+    }
+
+    @Test("batch parses every option; the manifest is -f/--file, never positional")
+    func batchOptions() throws {
+        let command = try #require(try appitool.parseAsRoot([
+            "marketing", "batch", "-f", "m.json", "-o", "out", "--locale", "en-US", "--locale", "tr", "-n", "01-hero", "--dry-run",
+        ]) as? MarketingBatchCommand)
+        #expect(command.file == "m.json")
+        #expect(command.output == "out")
+        #expect(command.locale == ["en-US", "tr"])
+        #expect(command.name == ["01-hero"])
+        #expect(command.dryRun)
+        let defaults = try #require(try appitool.parseAsRoot(["marketing", "batch", "--file", "m.json"]) as? MarketingBatchCommand)
+        #expect(defaults.output == nil && defaults.locale.isEmpty && defaults.name.isEmpty && !defaults.dryRun)
+        #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["marketing", "batch", "m.json"]) }
+        #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["marketing", "batch"]) }
+    }
+
+    @Test("batch --dry-run plans the docs example without writing")
+    func batchDryRun() async throws {
+        let path = repoRoot.appendingPathComponent("docs/public/marketing/examples/batch-manifest.json").path
+        let folder = try TestFiles.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let command = try MarketingBatchCommand.parse(["-f", path, "-o", folder.path, "--dry-run"])
+        try await command.execute()
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+    }
+
     @Test("schema takes the document as -t/--type, never positionally, and defaults to both")
     func schemaOptions() throws {
         let layout = try #require(try appitool.parseAsRoot(["marketing", "schema", "-t", "layout"]) as? MarketingSchemaCommand)
@@ -110,7 +148,7 @@ struct MarketingCommandTests {
 
     @Test("schema prints without failing for every document")
     func schemaExecutes() async throws {
-        for arguments in [["-t", "layout"], ["-t", "content"], []] {
+        for arguments in [["-t", "layout"], ["-t", "content"], ["-t", "batch"], []] {
             let command = try MarketingSchemaCommand.parse(arguments)
             try await command.execute()
         }

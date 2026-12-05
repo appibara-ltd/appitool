@@ -13,6 +13,8 @@ import Foundation
 /// another size, x/width scale with the output width, y/height with the output height,
 /// and font sizes, gaps and the image width with the smaller of the two factors.
 ///
+/// Every key is required except `header.alignment`, `footer.alignment` and
+/// `images[].shadow`, which were added later and have defaults.
 /// Every slot has a fixed position. Empty fields leave their slot blank; nothing moves.
 /// Draw order: background, image, then header, tags and footer on top of it.
 /// JSON keys are snake_case (`max_size`, `line_height`, `min_gap`, ...).
@@ -60,9 +62,11 @@ public struct MarketingLayout: Codable, Equatable, Sendable {
         /// Distance between baselines as a multiple of the font size.
         public var lineHeight: Double
         public var maxLines: Int
+        /// Where lines sit in the frame. Optional in JSON, `leading` by default.
+        public var alignment: TextAlignment
 
         enum CodingKeys: String, CodingKey {
-            case frame, font
+            case frame, font, alignment
             case lineHeight = "line_height"
             case maxLines = "max_lines"
         }
@@ -82,8 +86,17 @@ public struct MarketingLayout: Codable, Equatable, Sendable {
             }
         }
 
-        public init(frame: Frame, font: Font, lineHeight: Double, maxLines: Int) {
-            self.frame = frame; self.font = font; self.lineHeight = lineHeight; self.maxLines = maxLines
+        public init(frame: Frame, font: Font, lineHeight: Double, maxLines: Int, alignment: TextAlignment = .leading) {
+            self.frame = frame; self.font = font; self.lineHeight = lineHeight; self.maxLines = maxLines; self.alignment = alignment
+        }
+
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            frame = try container.decode(Frame.self, forKey: .frame)
+            font = try container.decode(Font.self, forKey: .font)
+            lineHeight = try container.decode(Double.self, forKey: .lineHeight)
+            maxLines = try container.decode(Int.self, forKey: .maxLines)
+            alignment = try container.decodeIfPresent(TextAlignment.self, forKey: .alignment) ?? .leading
         }
     }
 
@@ -116,6 +129,8 @@ public struct MarketingLayout: Codable, Equatable, Sendable {
             case spaceBetween = "space_between"
             /// Tags packed from the start edge with `minGap` between them.
             case leading
+            /// Tags packed in the middle of the frame with `minGap` between them.
+            case center
         }
 
         public init(frame: Frame, font: Font, style: TagStyle = .plain, maxLines: Int = 1, minGap: Double, distribution: Distribution) {
@@ -136,11 +151,49 @@ public struct MarketingLayout: Codable, Equatable, Sendable {
         public var y: Double
         /// Rotation of the whole device (screenshot and bezel together).
         public var rotation: Rotation
+        /// Drop shadow behind the device. Optional in JSON; none by default.
+        public var shadow: Shadow
 
-        enum CodingKeys: String, CodingKey { case width, anchor, x, y, rotation }
+        enum CodingKeys: String, CodingKey { case width, anchor, x, y, rotation, shadow }
 
-        public init(width: Double, anchor: BackgroundPosition, x: Double, y: Double, rotation: Rotation = Rotation()) {
-            self.width = width; self.anchor = anchor; self.x = x; self.y = y; self.rotation = rotation
+        public init(width: Double, anchor: BackgroundPosition, x: Double, y: Double, rotation: Rotation = Rotation(), shadow: Shadow = Shadow()) {
+            self.width = width; self.anchor = anchor; self.x = x; self.y = y; self.rotation = rotation; self.shadow = shadow
+        }
+
+        /// A soft shadow of the device's shape (screenshot and bezel, rotated), drawn just
+        /// before the device, so devices drawn later shadow the ones below them.
+        /// `blur` and the offsets are layout pixels and scale like the image width.
+        public struct Shadow: Codable, Equatable, Sendable {
+            /// Hex color.
+            public var color: String
+            /// 0 (no shadow) ... 1. Multiplied by the content image's opacity.
+            public var opacity: Double
+            /// Blur radius as in CSS `box-shadow` (the Gaussian's standard deviation is half of it). 0 is a hard edge.
+            public var blur: Double
+            /// Shift; positive moves the shadow right.
+            public var offsetX: Double
+            /// Shift; positive moves the shadow down.
+            public var offsetY: Double
+
+            enum CodingKeys: String, CodingKey {
+                case color, opacity, blur
+                case offsetX = "offset_x"
+                case offsetY = "offset_y"
+            }
+
+            public init(color: String = "#000000", opacity: Double = 0, blur: Double = 0, offsetX: Double = 0, offsetY: Double = 0) {
+                self.color = color; self.opacity = opacity; self.blur = blur; self.offsetX = offsetX; self.offsetY = offsetY
+            }
+
+            /// Every key is optional: black, no shadow, no blur, no offset.
+            public init(from decoder: Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                color = try container.decodeIfPresent(String.self, forKey: .color) ?? "#000000"
+                opacity = try container.decodeIfPresent(Double.self, forKey: .opacity) ?? 0
+                blur = try container.decodeIfPresent(Double.self, forKey: .blur) ?? 0
+                offsetX = try container.decodeIfPresent(Double.self, forKey: .offsetX) ?? 0
+                offsetY = try container.decodeIfPresent(Double.self, forKey: .offsetY) ?? 0
+            }
         }
 
         /// Turns the device by `degree` around its `anchor` point. The point is on the
@@ -177,8 +230,15 @@ public struct MarketingLayout: Codable, Equatable, Sendable {
             x = try container.decode(Double.self, forKey: .x)
             y = try container.decode(Double.self, forKey: .y)
             rotation = try container.decode(Rotation.self, forKey: .rotation)
+            shadow = try container.decodeIfPresent(Shadow.self, forKey: .shadow) ?? Shadow()
         }
     }
+}
+
+/// Where the lines of a text sit in its frame. `leading` and `trailing` follow the writing
+/// direction: with right-to-left text, `leading` is the right edge.
+public enum TextAlignment: String, Codable, Sendable, CaseIterable {
+    case leading, center, trailing
 }
 
 public enum FontWeight: String, Codable, Sendable, CaseIterable {
@@ -226,8 +286,11 @@ extension MarketingLayout {
         try OrderedJSON.encode(self, keyOrder: [
             "version", "canvas", "header", "tags", "images", "footer",
             "frame", "font", "x", "y", "width", "height", "max_size", "min_size", "size", "weight",
-            "style", "line_height", "max_lines", "min_gap", "distribution", "anchor",
-        ], overrides: ["images": ["width", "anchor", "x", "y", "rotation"], "rotation": ["anchor", "degree"]])
+            "style", "line_height", "max_lines", "alignment", "min_gap", "distribution", "anchor",
+        ], overrides: [
+            "images": ["width", "anchor", "x", "y", "rotation", "shadow"], "rotation": ["anchor", "degree"],
+            "shadow": ["color", "opacity", "blur", "offset_x", "offset_y"],
+        ])
     }
 
     /// Checks values that JSON decoding can't (ranges, frames inside the canvas).
@@ -264,6 +327,13 @@ extension MarketingLayout {
             guard (0...canvas.width).contains(image.x) else { throw fail("\(name).x must be between 0 and the canvas width") }
             guard (0...canvas.height).contains(image.y) else { throw fail("\(name).y must be between 0 and the canvas height") }
             guard (-360...360).contains(image.rotation.degree) else { throw fail("\(name).rotation.degree must be between -360 and 360") }
+            let shadow = image.shadow
+            guard (0...1).contains(shadow.opacity) else { throw fail("\(name).shadow.opacity must be between 0 and 1") }
+            guard shadow.blur >= 0, shadow.blur <= 1000 else { throw fail("\(name).shadow.blur must be between 0 and 1000") }
+            guard shadow.offsetX.isFinite, shadow.offsetY.isFinite, abs(shadow.offsetX) <= 10_000, abs(shadow.offsetY) <= 10_000 else {
+                throw fail("\(name).shadow offsets must be between -10000 and 10000")
+            }
+            guard (try? RGBColor(hex: shadow.color)) != nil else { throw fail("\(name).shadow.color \"\(shadow.color)\" is not #RRGGBB or #RGB") }
         }
     }
 }

@@ -90,6 +90,7 @@ enum MarketingWeb {
         var content = content
         for index in content.images.indices {
             content.images[index].path = try resolve(content.images[index].path)
+            content.images[index].bezel = try resolve(content.images[index].bezel)
         }
         content.bgImage.path = try resolve(content.bgImage.path)
         content.bezel.path = try resolve(content.bezel.path)

@@ -58,6 +58,9 @@ struct TagBadge {
     var leadingSize: CGSize = .zero
     var trailingSize: CGSize = .zero
     var rightToLeft: Bool
+    /// Laurel tint and fade: the tag's first span's color (nil = the tags' text color) and opacity.
+    var laurelColor: RGBColor?
+    var laurelOpacity: Double = 1
 
     var lineWidths: [Double] { lines.map(\.width) }
     var textWidth: Double { lineWidths.max() ?? 0 }
@@ -71,17 +74,18 @@ struct TagBadge {
     /// width that fits, never breaking inside a word); `\n` forces a break. If the text is
     /// taller than `maxHeight` the font shrinks to fit. Laurel branches are as tall as `maxHeight`.
     static func measure(
-        text: String, style: TagStyle, maxLines: Int, maxHeight: Double,
+        text: StyledText, style: TagStyle, maxLines: Int, maxHeight: Double,
         fontSize: Double, weight: FontWeight, fonts: FontProvider, laurel: LaurelArt?, rightToLeft: Bool
     ) -> TagBadge? {
-        var paragraphs = text.components(separatedBy: "\n")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
+        var paragraphs = text.paragraphs()
+            .map { $0.trimmed() }
             .filter { !$0.isEmpty }
         guard !paragraphs.isEmpty else { return nil }
         let maxLines = max(1, maxLines)
         if paragraphs.count > maxLines {
             // More forced breaks than allowed lines: join the rest into the last line.
-            paragraphs = Array(paragraphs[..<(maxLines - 1)]) + [paragraphs[(maxLines - 1)...].joined(separator: " ")]
+            paragraphs = Array(paragraphs[..<(maxLines - 1)])
+                + [StyledText.joined(Array(paragraphs[(maxLines - 1)...]), separator: " ", styles: text.styles)]
         }
 
         var size = fontSize
@@ -100,6 +104,9 @@ struct TagBadge {
         guard var result = badge else { return nil }
 
         if style == .laurel, let laurel {
+            let first = text.styles[paragraphs[0].styleIndices.first ?? 0]
+            result.laurelColor = first.color
+            result.laurelOpacity = first.opacity
             result.laurel = true
             result.leadingSize = scaled(laurel.leading, toHeight: maxHeight)
             result.trailingSize = scaled(laurel.trailing, toHeight: maxHeight)
@@ -112,15 +119,15 @@ struct TagBadge {
     }
 
     /// Lines for the paragraphs using the narrowest width that needs at most `maxLines` lines in total.
-    private static func balancedLines(_ paragraphs: [String], maxLines: Int, font: Font, rightToLeft: Bool) -> [ShapedLine] {
+    private static func balancedLines(_ paragraphs: [StyledText], maxLines: Int, font: Font, rightToLeft: Bool) -> [ShapedLine] {
         func lines(width: Double) -> [ShapedLine] {
             paragraphs.flatMap { TextLayout.breakLines($0, font: font, width: width, rightToLeft: rightToLeft) }
         }
         let fullWidths = paragraphs.map { TextShaper.shape($0, font: font, rightToLeft: rightToLeft).width }
         // Never narrower than the longest word, so words are not broken.
         let longestWord = paragraphs
-            .flatMap { $0.split(whereSeparator: \.isWhitespace) }
-            .map { TextShaper.shape(String($0), font: font, rightToLeft: rightToLeft).width }
+            .flatMap { $0.words() }
+            .map { TextShaper.shape($0, font: font, rightToLeft: rightToLeft).width }
             .max() ?? 0
 
         var high = (fullWidths.max() ?? 0) + 1
@@ -173,16 +180,21 @@ struct TagRow {
 
         let totalWidth = fitting.reduce(0) { $0 + $1.width }
         let gap: Double
+        // Free space before the first tag (after it, for right-to-left).
+        var inset = 0.0
         switch distribution {
         case .spaceBetween:
             gap = fitting.count > 1 ? (box.width - totalWidth) / Double(fitting.count - 1) : 0
         case .leading:
             gap = minGap
+        case .center:
+            gap = minGap
+            inset = max(0, (box.width - totalWidth - minGap * Double(max(0, fitting.count - 1))) / 2)
         }
 
         // Right-to-left layouts start from the right edge.
         var items: [Item] = []
-        var x = rightToLeft ? box.maxX : box.minX
+        var x = rightToLeft ? box.maxX - inset : box.minX + inset
         for badge in fitting {
             let left = rightToLeft ? x - badge.width : x
             items.append(Item(badge: badge, rect: CGRect(x: left, y: box.minY, width: badge.width, height: box.height)))
@@ -192,14 +204,22 @@ struct TagRow {
         return TagRow(items: items, dropped: dropped)
     }
 
-    /// Draws text and (tinted) laurels in `color`.
+    /// Whether any drawn glyph or laurel has no color of its own (and needs the tags' text color).
+    var usesSlotColor: Bool {
+        items.contains { item in
+            (item.badge.laurel && item.badge.laurelColor == nil)
+                || item.badge.lines.contains { line in line.glyphs.contains { line.styles[$0.style].color == nil } }
+        }
+    }
+
+    /// Draws text and (tinted) laurels; `color` is used where spans have no color.
     func draw(in canvas: Canvas, color: RGBColor, laurel: LaurelArt?) {
-        let tinted = laurel?.tinted(color)
         var drawing = TextDrawing()
         for item in items {
             let badge = item.badge
             var textLeft = item.rect.minX
-            if badge.laurel, let tinted {
+            if badge.laurel, let laurel, badge.laurelOpacity > 0 {
+                let tinted = laurel.tinted(badge.laurelColor ?? color)
                 let leading = CGRect(
                     x: item.rect.minX, y: item.rect.midY - badge.leadingSize.height / 2,
                     width: badge.leadingSize.width, height: badge.leadingSize.height
@@ -208,10 +228,10 @@ struct TagRow {
                     x: item.rect.maxX - badge.trailingSize.width, y: item.rect.midY - badge.trailingSize.height / 2,
                     width: badge.trailingSize.width, height: badge.trailingSize.height
                 )
-                canvas.draw(tinted.leading, transform: .mapping(size: tinted.leading.size, to: leading))
-                canvas.draw(tinted.trailing, transform: .mapping(size: tinted.trailing.size, to: trailing))
-                textLeft += badge.leadingSize.width + badge.gap
+                canvas.draw(tinted.leading, transform: .mapping(size: tinted.leading.size, to: leading), opacity: badge.laurelOpacity)
+                canvas.draw(tinted.trailing, transform: .mapping(size: tinted.trailing.size, to: trailing), opacity: badge.laurelOpacity)
             }
+            if badge.laurel { textLeft += badge.leadingSize.width + badge.gap }
             // Laurel text is centered between the branches; plain text follows the writing direction.
             let flush = badge.laurel ? 0.5 : (badge.rightToLeft ? 1 : 0)
             let top = item.rect.midY - badge.textHeight / 2

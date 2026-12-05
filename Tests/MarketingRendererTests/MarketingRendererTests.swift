@@ -45,9 +45,9 @@ private func content(
     laurel: LaurelImages = testLaurel, width: Int = 1290, height: Int = 2796
 ) -> MarketingContent {
     MarketingContent(
-        width: width, height: height, header: header,
-        images: images ?? (image.isEmpty ? [] : [ScreenshotImage(path: image)]), footer: footer,
-        tags: tagObjects ?? tags.map { Tag(text: $0) }, bgColor: bgColor, bgImage: bgImage, bezel: bezel, laurel: laurel
+        width: width, height: height, header: RichText(header),
+        images: images ?? (image.isEmpty ? [] : [ScreenshotImage(path: image)]), footer: RichText(footer),
+        tags: tagObjects ?? tags.map { Tag(text: RichText($0)) }, bgColor: bgColor, bgImage: bgImage, bezel: bezel, laurel: laurel
     )
 }
 
@@ -64,9 +64,11 @@ private func content(
     }
 
     @Test func missingKeyIsAReadableError() {
-        let json = #"{"width":1290,"height":2796,"header":"","images":[],"tags":[],"bg_color":"","bg_image":{"path":"","position":"","offset_x":0,"offset_y":0,"opacity":1},"bezel":{"path":""},"laurel":{"leading":"","trailing":""}}"#
-        #expect(throws: MarketingRenderError.invalidContent("missing key \"footer\" (all keys must be present, use \"\" or [] for empty values)")) {
-            try MarketingContent.decode(from: Data(json.utf8))
+        #expect(throws: MarketingRenderError.invalidContent("missing key \"height\"")) {
+            try MarketingContent.decode(from: Data(#"{"width":1290,"header":"Hi"}"#.utf8))
+        }
+        #expect(throws: MarketingRenderError.invalidContent("missing key \"images[0].path\"")) {
+            try MarketingContent.decode(from: Data(#"{"width":1290,"height":2796,"images":[{"opacity":0.5}]}"#.utf8))
         }
     }
 
@@ -400,7 +402,7 @@ private func content(
 
     @Test func unknownEnumValueIsRejected() throws {
         let json = String(decoding: try MarketingLayout.fixture(id: 1).encodedJSON(), as: UTF8.self)
-            .replacingOccurrences(of: "\"space_between\"", with: "\"center\"")
+            .replacingOccurrences(of: "\"space_between\"", with: "\"middle\"")
         #expect {
             try MarketingLayout.decode(from: Data(json.utf8))
         } throws: { error in
@@ -658,11 +660,9 @@ private func bg(_ data: Data, _ position: BackgroundPosition = .topLeft, x: Doub
         }
     }
 
-    @Test func missingOpacityKeyIsRejected() {
-        let json = #"{"width":1290,"height":2796,"header":"","images":[],"footer":"","tags":[],"bg_color":"","bg_image":{"path":"","position":"","offset_x":0,"offset_y":0},"bezel":{"path":""},"laurel":{"leading":"","trailing":""}}"#
-        #expect(throws: MarketingRenderError.invalidContent("missing key \"bg_image.opacity\" (all keys must be present, use \"\" or [] for empty values)")) {
-            try MarketingContent.decode(from: Data(json.utf8))
-        }
+    @Test func missingOpacityKeyMeansOpaque() throws {
+        let json = #"{"width":1290,"height":2796,"bg_image":{"path":"bg.png","position":"","offset_x":0,"offset_y":0}}"#
+        #expect(try MarketingContent.decode(from: Data(json.utf8)).bgImage.opacity == 1)
     }
 
     /// A black image at low opacity over white stays light, so text stays dark; at full opacity it turns white.
@@ -879,11 +879,9 @@ private func bg(_ data: Data, _ position: BackgroundPosition = .topLeft, x: Doub
         }
     }
 
-    @Test func missingBezelKeyIsRejected() {
-        let json = #"{"width":1290,"height":2796,"header":"","images":[],"footer":"","tags":[],"bg_color":"","bg_image":{"path":"","position":"","offset_x":0,"offset_y":0,"opacity":1},"laurel":{"leading":"","trailing":""}}"#
-        #expect(throws: MarketingRenderError.invalidContent("missing key \"bezel\" (all keys must be present, use \"\" or [] for empty values)")) {
-            try MarketingContent.decode(from: Data(json.utf8))
-        }
+    @Test func missingBezelKeyMeansNoFrame() throws {
+        let json = #"{"width":1290,"height":2796,"images":[{"path":"a.png"}]}"#
+        #expect(try MarketingContent.decode(from: Data(json.utf8)).bezel == PhoneBezel())
     }
 }
 
@@ -1034,8 +1032,8 @@ private func bg(_ data: Data, _ position: BackgroundPosition = .topLeft, x: Doub
     }
 
     @Test func missingImageKeyNamesTheIndex() {
-        let json = #"{"width":1290,"height":2796,"header":"","images":[{"path":"a.png","offset_x":0,"offset_y":0}],"footer":"","tags":[],"bg_color":"","bg_image":{"path":"","position":"","offset_x":0,"offset_y":0,"opacity":1},"bezel":{"path":""},"laurel":{"leading":"","trailing":""}}"#
-        #expect(throws: MarketingRenderError.invalidContent("missing key \"images[0].opacity\" (all keys must be present, use \"\" or [] for empty values)")) {
+        let json = #"{"width":1290,"height":2796,"images":[{"path":"a.png"},{"offset_x":0}]}"#
+        #expect(throws: MarketingRenderError.invalidContent("missing key \"images[1].path\"")) {
             try MarketingContent.decode(from: Data(json.utf8))
         }
     }
@@ -1048,7 +1046,7 @@ private func bg(_ data: Data, _ position: BackgroundPosition = .topLeft, x: Doub
 
     func badge(_ text: String, style: TagStyle = .plain, maxLines: Int, maxHeight: Double = 500) throws -> TagBadge {
         try #require(TagBadge.measure(
-            text: text, style: style, maxLines: maxLines, maxHeight: maxHeight,
+            text: StyledText(text, style: TextStyle(weight: .semibold, color: nil, opacity: 1)), style: style, maxLines: maxLines, maxHeight: maxHeight,
             fontSize: 40, weight: .semibold, fonts: fonts, laurel: nil, rightToLeft: false
         ))
     }

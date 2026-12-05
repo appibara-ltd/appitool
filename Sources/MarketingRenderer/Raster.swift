@@ -339,8 +339,33 @@ final class Canvas {
         }
     }
 
-    /// Paints `color` where `coverage` says, e.g. rasterized text.
-    func fill(_ coverage: Coverage, color: RGBColor) {
+    /// Composites a smaller canvas over this one with its top-left corner at (`x`, `y`).
+    func composite(_ layer: Canvas, x originX: Int, y originY: Int, opacity: Double) {
+        guard opacity > 0 else { return }
+        let alpha = Float(min(1, opacity))
+        let x0 = max(0, originX), y0 = max(0, originY)
+        let x1 = min(width, originX + layer.width), y1 = min(height, originY + layer.height)
+        guard x0 < x1, y0 < y1 else { return }
+        layer.pixels.withUnsafeBufferPointer { src in
+            pixels.withUnsafeMutableBufferPointer { dst in
+                for y in y0..<y1 {
+                    for x in x0..<x1 {
+                        let offset = ((y - originY) * layer.width + (x - originX)) * 4
+                        guard src[offset + 3] != 0 else { continue }
+                        Self.blend(dst, (y * width + x) * 4, (
+                            Float(src[offset]) * alpha, Float(src[offset + 1]) * alpha,
+                            Float(src[offset + 2]) * alpha, Float(src[offset + 3]) * alpha
+                        ))
+                    }
+                }
+            }
+        }
+    }
+
+    /// Paints `color` where `coverage` says, e.g. rasterized text, faded by `opacity`.
+    func fill(_ coverage: Coverage, color: RGBColor, opacity: Double = 1) {
+        guard opacity > 0 else { return }
+        let fade = Float(min(1, opacity))
         let r = Float(color.red * 255), g = Float(color.green * 255), b = Float(color.blue * 255)
         coverage.values.withUnsafeBufferPointer { values in
             pixels.withUnsafeMutableBufferPointer { dst in
@@ -350,7 +375,7 @@ final class Canvas {
                     for column in 0..<coverage.width {
                         let x = coverage.originX + column
                         guard x >= 0 && x < width else { continue }
-                        let amount = min(1, values[row * coverage.width + column])
+                        let amount = min(1, values[row * coverage.width + column]) * fade
                         guard amount > 0 else { continue }
                         Self.blend(dst, (y * width + x) * 4, (r * amount, g * amount, b * amount, 255 * amount))
                     }

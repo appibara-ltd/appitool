@@ -23,7 +23,7 @@ Full documentation: **[appitool.appibara.com](https://appitool.appibara.com/)** 
 - **Git-backed code signing (`match`):** encrypted sync of iOS certificates and profiles and Android keystores through a private Git repository (Fastlane Match V1/V2 compatible), plus Android keystore creation without `keytool`.
 - **Store and Firebase management:** App Store Connect apps, versions, identifiers, capabilities, profiles, certificates, devices, users, invitations, store assets, and listing metadata; Google Play store assets, listing text, users, and invitations; Firebase apps, App Distribution releases and groups, Auth users, and Cloud Firestore.
 - **Build provenance:** `flow --attest` signs SLSA provenance for the built artifact with Sigstore (keyless in GitHub Actions, or with your own key), and `attestation verify` checks it.
-- **Marketing images (`marketing`):** renders store screenshots with headlines, tags, laurels, phone frames, color emoji, and right-to-left text from a layout JSON and a content JSON, with the same output on macOS and Linux.
+- **Marketing images (`marketing`):** renders store screenshots with headlines (styled spans: mixed weights, colors, opacity), tags, laurels, phone frames, drop shadows, color emoji, and right-to-left text from a layout JSON and a content JSON, one at a time or in batches straight into the store upload folders, with the same output on macOS and Linux.
 - **Notifications:** Slack (webhook or bot token) and KokoNo, with optional end-to-end encryption.
 - **Release notes:** categorized Markdown notes from Git conventional commits.
 - **Self-update:** `self-update` upgrades the binary in place after SHA256 and build provenance checks (sigstore-swift, cross-checked with `gh` when installed).
@@ -137,7 +137,7 @@ Run `appitool -h` or `appitool <command> [<subcommand> ...] -h` for the live opt
 | `google` | `apps`, `signing-certs`, `users`, `invitations`, `assets`, `metadata` | Manages Google Play Console apps, signing certificates, users, invitations, store assets, and listing text. |
 | `firebase` | `apps`, `fingerprints`, `releases`, `groups`, `users`, `firestore` | Manages Firebase apps, App Distribution, Auth users, and Cloud Firestore. |
 | `inspect` | — | Shows local iOS and Android identifiers, versions, build numbers, and flavors (`--json` available). |
-| `marketing` | `render`, `schema`, `template`, `validate` | Renders store marketing images from a layout JSON and a content JSON. |
+| `marketing` | `render`, `batch`, `schema`, `template`, `validate` | Renders store marketing images from a layout JSON and a content JSON, one at a time or as a batch (slides × locales × sizes). |
 | `clean` | — | Removes cached builds, Xcode DerivedData, and downloaded store assets under `~/.appitool`. |
 | `notes` | — | Generates release notes from Git conventional commits. |
 | `slack` | — | Sends a Slack message through a webhook or a bot token. |

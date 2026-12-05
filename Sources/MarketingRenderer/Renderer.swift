@@ -98,24 +98,47 @@ public func renderMarketingImage(
     content: MarketingContent,
     options: RenderOptions
 ) async throws -> RenderResult {
+    try await renderMarketingImage(layout: layout, content: content, options: options, fonts: nil)
+}
+
+/// `fonts`, when given, replaces the fonts of `options` (already loaded, e.g. shared by a batch).
+func renderMarketingImage(
+    layout: MarketingLayout,
+    content: MarketingContent,
+    options: RenderOptions,
+    fonts loadedFonts: FontProvider?
+) async throws -> RenderResult {
     // Validate everything cheap before a possible download.
     let prepared = try PreparedRender(layout: layout, content: content, options: options)
     // Only images that have a slot are loaded.
     let sources = content.images.prefix(layout.images.count).map(\.path)
-    async let fonts = FontProvider.load(options.font, fallbacks: options.fallbackFonts, baseDirectory: options.baseDirectory)
+    async let fonts = fontsForRender(loadedFonts, options: options)
     async let screenshots = loadAll(sources, baseDirectory: options.baseDirectory)
     async let background = ImageLoader.load(content.bgImage.path, baseDirectory: options.baseDirectory)
-    async let bezelImage = ImageLoader.load(content.bezel.path, baseDirectory: options.baseDirectory)
+    // Each distinct frame is loaded and analyzed once, however many images use it. The
+    // content's bezel is checked even when no image uses it, so a broken frame is reported.
+    let contentBezel = content.bezel.path.trimmingCharacters(in: .whitespacesAndNewlines)
+    let bezelSources = Array(Set(prepared.bezelSources.compactMap { $0 } + (contentBezel.isEmpty ? [] : [contentBezel]))).sorted()
+    async let bezelImages = loadAll(bezelSources, baseDirectory: options.baseDirectory)
     async let leadingLaurel = prepared.needsLaurel ? ImageLoader.load(content.laurel.leading, baseDirectory: options.baseDirectory) : nil
     async let trailingLaurel = prepared.needsLaurel ? ImageLoader.load(content.laurel.trailing, baseDirectory: options.baseDirectory) : nil
-    let bezel = try await bezelImage.map { try BezelGeometry.analyze($0, source: content.bezel.path) }
+    var bezels: [String: BezelGeometry] = [:]
+    for (source, image) in zip(bezelSources, try await bezelImages) {
+        if let image { bezels[source] = try BezelGeometry.analyze(image, source: source) }
+    }
     var laurel: LaurelArt?
     if let leading = try await leadingLaurel, let trailing = try await trailingLaurel {
         laurel = LaurelArt(leading: leading, trailing: trailing)
     }
     return try prepared.render(
-        fonts: try await fonts, background: try await background, screenshots: try await screenshots, bezel: bezel, laurel: laurel
+        fonts: try await fonts, background: try await background, screenshots: try await screenshots, bezels: bezels, laurel: laurel
     )
+}
+
+/// The given fonts, or the fonts of `options`, loaded.
+private func fontsForRender(_ fonts: FontProvider?, options: RenderOptions) async throws -> FontProvider {
+    if let fonts { return fonts }
+    return try await FontProvider.load(options.font, fallbacks: options.fallbackFonts, baseDirectory: options.baseDirectory)
 }
 
 /// Loads every source concurrently, keeping their order (nil for empty sources).
@@ -141,7 +164,9 @@ struct PreparedRender {
     let jpegQuality: Double
     let rightToLeft: Bool
     /// Non-empty tags with the layout defaults filled in.
-    let tags: [(text: String, style: TagStyle, maxLines: Int)]
+    let tags: [(text: RichText, style: TagStyle, maxLines: Int)]
+    /// Frame source of each content image that has a slot and a path (nil: no frame).
+    let bezelSources: [String?]
     var needsLaurel: Bool { tags.contains { $0.style == .laurel } }
 
     init(layout: MarketingLayout, content: MarketingContent, options: RenderOptions) throws {
@@ -170,12 +195,21 @@ struct PreparedRender {
             guard (0...1).contains(image.opacity) else {
                 throw MarketingRenderError.invalidContent("images[\(index)].opacity must be between 0 and 1, got \(image.opacity)")
             }
+            guard image.cornerRadius.isFinite, image.cornerRadius >= 0 else {
+                throw MarketingRenderError.invalidContent("images[\(index)].corner_radius must be a number >= 0, got \(image.cornerRadius)")
+            }
+        }
+        try content.header.validate(field: "header")
+        try content.footer.validate(field: "footer")
+        for (index, tag) in content.tags.enumerated() { try tag.text.validate(field: "tags[\(index)].text") }
+        bezelSources = content.images.prefix(layout.images.count).map { image in
+            image.path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : image.bezelSource(default: content.bezel.path)
         }
         for (index, tag) in content.tags.enumerated() where tag.maxLines < 0 {
             throw MarketingRenderError.invalidContent("tags[\(index)].max_lines must not be negative (0 = layout default)")
         }
         tags = content.tags
-            .filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .filter { !$0.text.isBlank }
             .map { ($0.text, $0.style ?? layout.tags.style, $0.maxLines > 0 ? $0.maxLines : layout.tags.maxLines) }
         if tags.contains(where: { $0.style == .laurel }) {
             let missing = [("laurel.leading", content.laurel.leading), ("laurel.trailing", content.laurel.trailing)]
@@ -197,9 +231,10 @@ struct PreparedRender {
     }
 
     /// `screenshots[i]` is the loaded `content.images[i]` (nil when its path is empty).
+    /// `bezels` holds the analyzed frame of every source in `bezelSources`.
     func render(
         fonts: FontProvider, background: RasterImage?, screenshots: [RasterImage?],
-        bezel: BezelGeometry? = nil, laurel: LaurelArt? = nil
+        bezels: [String: BezelGeometry] = [:], laurel: LaurelArt? = nil
     ) throws -> RenderResult {
         let canvas = Canvas(width: content.width, height: content.height)
 
@@ -220,40 +255,15 @@ struct PreparedRender {
                 opacity: content.bgImage.opacity
             )
         }
-        // 4. Screenshots in list order (later ones on top). With a bezel: screenshot clipped
-        //    to the bezel's screen area, then the bezel over it, faded together by the opacity.
+        // 4. Screenshots in list order (later ones on top), each after its shadow. With a
+        //    bezel: screenshot clipped to the bezel's screen area, then the bezel over it,
+        //    faded together by the opacity.
         for (index, screenshot) in screenshots.enumerated() {
             guard let screenshot, index < layout.images.count else { continue }
             let item = content.images[index]
             guard item.opacity > 0 else { continue }
-            let slot = layout.images[index]
-            let phone = bezel.map { phoneLayout(bezel: $0, screenshot: screenshot, slot: slot, item: item) }
-            let plainRect = screenshotRect(for: screenshot, slot: slot, item: item)
-            // Rotate the whole device around its anchor point (on the bezel frame, or the screenshot).
-            var rotation = Transform2D.identity
-            if slot.rotation.degree % 360 != 0 {
-                let device = phone?.bezel ?? plainRect
-                let pivot = CGPoint(
-                    x: device.minX + device.width * slot.rotation.anchor.horizontal,
-                    y: device.minY + device.height * slot.rotation.anchor.vertical
-                )
-                rotation = .rotation(degrees: Double(slot.rotation.degree), around: pivot)
-            }
-            // Below full opacity the device is drawn on its own layer first, so the screenshot
-            // doesn't show through the bezel when both are faded.
-            let target = item.opacity < 1 ? Canvas(width: canvas.width, height: canvas.height) : canvas
-            if let bezel, let phone {
-                let frame = Transform2D.mapping(size: bezel.image.size, to: phone.bezel).then(rotation)
-                target.draw(
-                    screenshot,
-                    transform: .mapping(size: screenshot.size, to: phone.screenshot).then(rotation),
-                    mask: (bezel.screenMask, frame)
-                )
-                target.draw(bezel.image, transform: frame)
-            } else {
-                target.draw(screenshot, transform: .mapping(size: screenshot.size, to: plainRect).then(rotation))
-            }
-            if target !== canvas { canvas.composite(target, opacity: item.opacity) }
+            let bezel = bezelSources.indices.contains(index) ? bezelSources[index].flatMap { bezels[$0] } : nil
+            try drawDevice(screenshot, bezel: bezel, slot: layout.images[index], item: item, on: canvas)
         }
 
         // 5. Texts: lay out all of them first, then pick colors from the pixels behind
@@ -270,8 +280,11 @@ struct PreparedRender {
             ("footer", footer?.block.missingCharacters ?? []),
         ])
 
+        // Spans with their own color need no picked color; a text whose spans all have
+        // one is drawn without picking (and without a contrast warning).
         var colors: [String: RGBColor] = [:]
-        func color(for field: String, area: CGRect) -> RGBColor {
+        func color(for field: String, area: CGRect, needed: Bool) -> RGBColor {
+            guard needed else { return fixedTextColor ?? bgColor.readableTextColor }
             let chosen: RGBColor
             if let fixedTextColor {
                 chosen = fixedTextColor
@@ -286,9 +299,9 @@ struct PreparedRender {
             colors[field] = chosen
             return chosen
         }
-        let headerColor = header.map { color(for: "header", area: $0.block.bounds(in: $0.box)) }
-        let tagsColor = tags.flatMap { $0.items.isEmpty ? nil : color(for: "tags", area: $0.bounds) }
-        let footerColor = footer.map { color(for: "footer", area: $0.block.bounds(in: $0.box)) }
+        let headerColor = header.map { color(for: "header", area: $0.block.bounds(in: $0.box), needed: $0.block.usesSlotColor) }
+        let tagsColor = tags.flatMap { $0.items.isEmpty ? nil : color(for: "tags", area: $0.bounds, needed: $0.usesSlotColor) }
+        let footerColor = footer.map { color(for: "footer", area: $0.block.bounds(in: $0.box), needed: $0.block.usesSlotColor) }
 
         if let header, let headerColor {
             header.block.draw(in: canvas, box: header.box, color: headerColor)
@@ -309,9 +322,9 @@ struct PreparedRender {
         var warnings: [RenderWarning] = []
         if !fonts.supportsWeight {
             var weights: [FontWeight] = []
-            if !content.header.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { weights.append(layout.header.font.weight) }
-            if !tags.isEmpty { weights.append(layout.tags.font.weight) }
-            if !content.footer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { weights.append(layout.footer.font.weight) }
+            if !content.header.isBlank { weights += StyledText(content.header, weight: layout.header.font.weight).weights }
+            for tag in tags { weights += StyledText(tag.text, weight: layout.tags.font.weight).weights }
+            if !content.footer.isBlank { weights += StyledText(content.footer, weight: layout.footer.font.weight).weights }
             var seen = Set<Int>()
             let distinct = weights.filter { seen.insert($0.axisValue).inserted }
             // A single weight may simply be the static font's own weight.
@@ -324,6 +337,82 @@ struct PreparedRender {
     }
 
     // MARK: - Images
+
+    /// Draws one device (screenshot, with its frame if any) and its shadow.
+    ///
+    /// Without shadow and fading the device goes straight onto the canvas. Otherwise it is
+    /// drawn on a layer as large as its (rotated) bounds first: the layer's alpha, blurred,
+    /// is the shadow, and fading the layer as a whole keeps the screenshot from showing
+    /// through the frame.
+    func drawDevice(
+        _ screenshot: RasterImage, bezel: BezelGeometry?, slot: MarketingLayout.ImageSlot, item: ScreenshotImage, on canvas: Canvas
+    ) throws {
+        let phone = bezel.map { phoneLayout(bezel: $0, screenshot: screenshot, slot: slot, item: item) }
+        let plainRect = screenshotRect(for: screenshot, slot: slot, item: item)
+        let device = phone?.bezel ?? plainRect
+        // Rotate the whole device around its anchor point (on the bezel frame, or the screenshot).
+        var rotation = Transform2D.identity
+        if slot.rotation.degree % 360 != 0 {
+            let pivot = CGPoint(
+                x: device.minX + device.width * slot.rotation.anchor.horizontal,
+                y: device.minY + device.height * slot.rotation.anchor.vertical
+            )
+            rotation = .rotation(degrees: Double(slot.rotation.degree), around: pivot)
+        }
+
+        func draw(on target: Canvas, _ placement: Transform2D) {
+            let toTarget = rotation.then(placement)
+            if let bezel, let phone {
+                let frame = Transform2D.mapping(size: bezel.image.size, to: phone.bezel).then(toTarget)
+                target.draw(screenshot, transform: .mapping(size: screenshot.size, to: phone.screenshot).then(toTarget), mask: (bezel.screenMask, frame))
+                target.draw(bezel.image, transform: frame)
+            } else {
+                let transform = Transform2D.mapping(size: screenshot.size, to: plainRect).then(toTarget)
+                let radius = min(item.cornerRadius, plainRect.width / 2, plainRect.height / 2)
+                if radius > 0, let mask = AlphaMask.roundedRect(width: plainRect.width, height: plainRect.height, radius: radius) {
+                    let maskTransform = Transform2D.mapping(size: CGSize(width: mask.width, height: mask.height), to: plainRect).then(toTarget)
+                    target.draw(screenshot, transform: transform, mask: (mask, maskTransform))
+                } else {
+                    target.draw(screenshot, transform: transform)
+                }
+            }
+        }
+
+        let shadow = slot.shadow
+        let scale = metrics.uniformScale
+        let hasShadow = shadow.opacity > 0
+        if !hasShadow && item.opacity >= 1 {
+            draw(on: canvas, .identity)
+            return
+        }
+
+        // Only the part of the device that can reach the canvas (itself or through its
+        // shadow) needs a layer.
+        let sigma = shadow.blur * scale / 2
+        let offsetX = (shadow.offsetX * scale).rounded(), offsetY = (shadow.offsetY * scale).rounded()
+        let reach = hasShadow ? (3 * sigma).rounded(.up) + 1 : 0
+        let visible = canvas.bounds.insetBy(dx: -(reach + abs(offsetX)), dy: -(reach + abs(offsetY)))
+        let area = rotation.boundingBox(of: device).insetBy(dx: -1, dy: -1).intersection(visible).integral
+        guard !area.isNull, area.width >= 1, area.height >= 1 else { return }
+        let pixels = Int(area.width).multipliedReportingOverflow(by: Int(area.height))
+        guard !pixels.overflow, pixels.partialValue <= RenderLimits.maxLayerPixels else {
+            throw MarketingRenderError.renderFailed("an image slot is too large to draw (\(Int(area.width))x\(Int(area.height)) pixels)")
+        }
+        let layer = Canvas(width: Int(area.width), height: Int(area.height))
+        draw(on: layer, .translation(-area.minX, -area.minY))
+
+        if hasShadow {
+            let padding = Int(reach)
+            var coverage = layer.alphaCoverage(padding: padding)
+            coverage = Coverage(
+                originX: Int(area.minX) - padding + Int(offsetX), originY: Int(area.minY) - padding + Int(offsetY),
+                width: coverage.width, height: coverage.height, values: coverage.values
+            )
+            ShadowBlur.gaussian(&coverage.values, width: coverage.width, height: coverage.height, sigma: sigma)
+            canvas.fill(coverage, color: try RGBColor(hex: shadow.color), opacity: shadow.opacity * item.opacity)
+        }
+        canvas.composite(layer, x: Int(area.minX), y: Int(area.minY), opacity: item.opacity)
+    }
 
     /// Background image rectangle in top-left coordinates.
     ///
@@ -389,10 +478,10 @@ struct PreparedRender {
 
     // MARK: - Text layout
 
-    private func layoutText(_ text: String, slot: MarketingLayout.TextSlot, fonts: FontProvider) -> (block: TextBlock, box: CGRect)? {
+    private func layoutText(_ text: RichText, slot: MarketingLayout.TextSlot, fonts: FontProvider) -> (block: TextBlock, box: CGRect)? {
         let box = metrics.rect(slot.frame)
         guard let block = TextLayout.fit(
-            text,
+            StyledText(text, weight: slot.font.weight),
             in: box,
             maxSize: slot.font.maxSize * metrics.uniformScale,
             minSize: slot.font.minSize * metrics.uniformScale,
@@ -400,7 +489,8 @@ struct PreparedRender {
             maxLines: slot.maxLines,
             weight: slot.font.weight,
             fonts: fonts,
-            rightToLeft: rightToLeft
+            rightToLeft: rightToLeft,
+            alignment: slot.alignment
         ) else { return nil }
         return (block, box)
     }
@@ -412,7 +502,7 @@ struct PreparedRender {
         let box = metrics.rect(slot.frame)
         let badges = tags.compactMap { tag in
             TagBadge.measure(
-                text: tag.text, style: tag.style, maxLines: tag.maxLines, maxHeight: box.height,
+                text: StyledText(tag.text, weight: slot.font.weight), style: tag.style, maxLines: tag.maxLines, maxHeight: box.height,
                 fontSize: slot.font.size * metrics.uniformScale, weight: slot.font.weight,
                 fonts: fonts, laurel: laurel, rightToLeft: rightToLeft
             )

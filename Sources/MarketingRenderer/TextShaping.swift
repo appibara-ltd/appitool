@@ -13,6 +13,10 @@ struct PlacedGlyph {
     var glyph: UInt32
     var x: Double
     var y: Double
+    /// Weight the glyph was shaped (and is drawn) with.
+    var weight: FontWeight
+    /// Index into the line's `styles`.
+    var style: Int
 }
 
 /// A line of text shaped into positioned glyphs, in visual (left-to-right) order.
@@ -22,34 +26,57 @@ struct ShapedLine {
     var width: Double
     /// Characters none of the fonts has (drawn as the main font's missing-glyph box).
     var missingCharacters: Set<Character>
+    /// The line's font at the slot weight; glyphs of other weights use `font(for:)`.
     let font: Font
+    /// Styles of the text the line was shaped from (`PlacedGlyph.style` indexes them).
+    var styles: [TextStyle]
+
+    /// The font a glyph is drawn with (its own weight).
+    func font(for glyph: PlacedGlyph) -> Font {
+        glyph.weight == font.weight ? font : font.withWeight(glyph.weight)
+    }
 }
 
 /// Shapes text with HarfBuzz: splits it into direction runs (simplified bidi) and font
 /// runs (main font, then fallbacks), shapes each run and puts them in visual order.
 enum TextShaper {
+    /// Text in one style: the font's weight.
     static func shape(_ text: String, font: Font, rightToLeft: Bool) -> ShapedLine {
+        shape(StyledText(text, style: TextStyle(weight: font.weight, color: nil, opacity: 1)), font: font, rightToLeft: rightToLeft)
+    }
+
+    /// Styled text: runs are split where the weight changes too; the whole line stays the
+    /// shaping context, so letters still join (Arabic) across a style change.
+    static func shape(_ styled: StyledText, font: Font, rightToLeft: Bool) -> ShapedLine {
+        let text = styled.string
         let scalars = Array(text.unicodeScalars)
-        guard !scalars.isEmpty else { return ShapedLine(glyphs: [], width: 0, missingCharacters: [], font: font) }
+        guard !scalars.isEmpty else {
+            return ShapedLine(glyphs: [], width: 0, missingCharacters: [], font: font, styles: styled.styles)
+        }
 
         let directions = resolveDirections(scalars, rightToLeft: rightToLeft)
         var missing = Set<Character>()
         let faces = chooseFaces(text, scalarCount: scalars.count, font: font, missing: &missing)
+        let styleIndices = styled.scalarStyleIndices
+        let weights = styleIndices.map { styled.styles[$0].weight }
 
-        // Runs of equal direction and face, grouped into direction segments.
-        struct Run { var start: Int; var end: Int; var face: Int }
+        // Runs of equal direction, face, weight and style, grouped into direction segments.
+        // (Color-only changes split runs too, so each glyph knows its style; kerning
+        // across such a boundary is lost, which is rarely visible.)
+        struct Run { var start: Int; var end: Int; var face: Int; var style: Int }
         var segments: [(rtl: Bool, runs: [Run])] = []
         for index in scalars.indices {
-            let rtl = directions[index], face = faces[index]
+            let rtl = directions[index], face = faces[index], style = styleIndices[index]
             if var last = segments.last, last.rtl == rtl {
-                if last.runs[last.runs.count - 1].face == face {
+                let previous = last.runs[last.runs.count - 1]
+                if previous.face == face && previous.style == style {
                     last.runs[last.runs.count - 1].end = index + 1
                 } else {
-                    last.runs.append(Run(start: index, end: index + 1, face: face))
+                    last.runs.append(Run(start: index, end: index + 1, face: face, style: style))
                 }
                 segments[segments.count - 1] = last
             } else {
-                segments.append((rtl, [Run(start: index, end: index + 1, face: face)]))
+                segments.append((rtl, [Run(start: index, end: index + 1, face: face, style: style)]))
             }
         }
 
@@ -65,8 +92,10 @@ enum TextShaper {
         var glyphs: [PlacedGlyph] = []
         var pen = 0.0
         for (run, rtl) in visualRuns {
-            let instance = font.instance(run.face)
-            let scale = font.scale(run.face)
+            let weight = weights[run.start]
+            let runFont = weight == font.weight ? font : font.withWeight(weight)
+            let instance = runFont.instance(run.face)
+            let scale = runFont.scale(run.face)
             guard let buffer = hb_buffer_create() else { continue }
             defer { hb_buffer_destroy(buffer) }
             // The whole text is passed as context so that Arabic letters join across runs.
@@ -85,12 +114,13 @@ enum TextShaper {
                 glyphs.append(PlacedGlyph(
                     face: run.face, glyph: infos[index].codepoint,
                     x: pen + Double(position.x_offset) * scale,
-                    y: -Double(position.y_offset) * scale
+                    y: -Double(position.y_offset) * scale,
+                    weight: weight, style: run.style
                 ))
                 pen += Double(position.x_advance) * scale
             }
         }
-        return ShapedLine(glyphs: glyphs, width: pen, missingCharacters: missing, font: font)
+        return ShapedLine(glyphs: glyphs, width: pen, missingCharacters: missing, font: font, styles: styled.styles)
     }
 
     // MARK: - Direction

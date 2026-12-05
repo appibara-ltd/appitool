@@ -24,6 +24,8 @@ public enum MarketingRenderError: Error, Equatable, CustomStringConvertible, Loc
     case invalidQuality(Double)
     case outputWriteFailed(path: String, reason: String)
     case renderFailed(String)
+    case manifestNotFound(String)
+    case invalidManifest(String)
 
     public var description: String {
         switch self {
@@ -62,6 +64,10 @@ public enum MarketingRenderError: Error, Equatable, CustomStringConvertible, Loc
             return "Could not write \(path): \(reason)"
         case .renderFailed(let message):
             return "Render failed: \(message)"
+        case .manifestNotFound(let path):
+            return "Cannot read the batch manifest at \(path)."
+        case .invalidManifest(let message):
+            return "Invalid batch manifest: \(message)"
         }
     }
 
@@ -77,4 +83,7 @@ public enum RenderLimits {
     /// 16384×16384 image, larger than any camera photo (200 MP sensors included); one such
     /// image takes 1 GiB as RGBA.
     public static let maxImagePixels = 16384 * 16384
+    /// Largest layer a device (screenshot, frame and shadow) is drawn on before it is
+    /// composited: 100 MP (400 MB as RGBA), well above an 8000×8000 canvas.
+    public static let maxLayerPixels = 100_000_000
 }

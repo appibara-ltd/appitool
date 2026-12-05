@@ -341,6 +341,11 @@ struct Font {
     }
 
     /// Pixels per font unit of `face`.
+    /// The same font at another weight.
+    func withWeight(_ weight: FontWeight) -> Font {
+        Font(provider: provider, size: size, weight: weight)
+    }
+
     func scale(_ face: Int) -> Double {
         size / provider.faces[face].unitsPerEm
     }
