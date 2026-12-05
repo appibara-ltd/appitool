@@ -18,6 +18,12 @@
   - `AppAssetLibraryPlacementState` and `AppAssetLibraryAssetState` have their `enum` renamed to `x-appitool-known-values` (plain strings; the live API returns undocumented values such as `ACTIVE`).
   - `AppAssetLibraryImage.attributes` is `$ref` `AppAssetLibraryImageAwaitingUploadAttributes` (common attributes + `uploadOperations`, a superset of every state variant) instead of a `oneOf` discriminated by `state`, so unknown states still decode.
 
+# Vendored C Libraries (MarketingRenderer)
+- `Sources/CHarfBuzz/` is HarfBuzz (currently 15.2.0), unmodified: upstream `src/` built through `harfbuzz-build.cc`, plus `COPYING`.
+- `Sources/CStb/` holds stb_image (currently 2.34) and stb_image_write (currently 1.19) from `nothings/stb`. `stb_image.h` is unmodified; `stb_image_write.h` has one local patch that must be re-applied whenever it is replaced:
+  - In the JPEG writer, `subsample = 0;` instead of `subsample = quality <= 90 ? 1 : 0;` (always 4:4:4 chroma). Upstream's 4:2:0 subsampling blurs colored text and edges on solid backgrounds, and the default `--quality 0.9` (level 90) would trigger it. The line carries an `appitool-marketing` comment.
+- Whenever a vendored library is updated, update its version in this section and in the "Vendored libraries" table of `docs/commands/marketing.md`.
+
 # Environment Variables & Configuration Architecture
 - Reading environment variables (`ProcessInfo.processInfo.environment`, `getenv`, etc.) is strictly permitted ONLY within `Commands/` (and `Core/` as an exception).
 - `Flow/`, `Tasks/`, and `Services/` must NEVER read environment variables directly. They must receive all required configurations, credentials, URLs, and keys purely via function arguments, initializers, or context objects.
