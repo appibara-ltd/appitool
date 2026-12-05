@@ -6,6 +6,8 @@
 
 ## Requirements
 
+appitool is one self-contained binary. There is no Ruby, Bundler, gems, Node.js, or Python to install, pin, or update, and no `Gemfile` in your project. It only calls the platform tools your apps already need: Xcode for iOS, your project's Gradle wrapper for Android, and `git`.
+
 - **Prebuilt binary (`install.sh` / `self-update`)**:
   - **macOS**: Apple Silicon (`arm64`), macOS 26+
   - **Linux**: `x86_64` (`amd64`) or `arm64` (`aarch64`)

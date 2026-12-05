@@ -20,6 +20,9 @@ hero:
       link: /llms-full.txt
 
 features:
+  - icon: 📦
+    title: One Binary, Zero Dependencies
+    details: No Ruby, no Bundler, no gems, no Node.js or Python. One native binary to download; it only calls the tools your platform already has (Xcode, your project's Gradle wrapper, git).
   - icon: 🌊
     title: 7-Stage Flow Pipeline
     details: Deterministic release lifecycle (setup → prebuild → build → postbuild → prerelease → release → postrelease) across iOS and Android with global error boundaries.
@@ -42,7 +45,7 @@ features:
 
 ## Quick Install
 
-Install the latest release binary on macOS (Apple Silicon `arm64`) or Linux (`x86_64`, `arm64`):
+appitool is a single native binary: no Ruby, Bundler, gems, Node.js, or Python to install or keep in sync. Install the latest release binary on macOS (Apple Silicon `arm64`) or Linux (`x86_64`, `arm64`):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/appibara-ltd/appitool/main/install.sh | bash

@@ -10,6 +10,8 @@ A unified CLI and release orchestration engine for Apple App Store Connect, Appl
 [![Docs](https://img.shields.io/badge/Docs-appitool.appibara.com-0891b2.svg?style=flat)](https://appitool.appibara.com/)
 [![codecov](https://codecov.io/gh/appibara-ltd/appitool/graph/badge.svg?token=Y70RV2TEC9)](https://codecov.io/gh/appibara-ltd/appitool)
 
+**One binary, zero dependencies:** no Ruby, no Bundler, no gems, no Node.js or Python. Download one native binary; it only calls the tools your platform already has (Xcode, your project's Gradle wrapper, `git`).
+
 Full documentation: **[appitool.appibara.com](https://appitool.appibara.com/)** (also as [`llms.txt`](https://appitool.appibara.com/llms.txt) for AI agents).
 
 ---
