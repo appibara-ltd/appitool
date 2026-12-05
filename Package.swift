@@ -236,6 +236,7 @@ let package = Package(
                 "appitool",
                 "AppleServices",
                 "GoogleServices",
+                "MarketingRenderer",
                 .product(name: "Sigstore", package: "sigstore-swift"),
             ],
             resources: [.copy("Fixtures")],

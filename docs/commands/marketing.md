@@ -11,6 +11,7 @@ Rendering uses appitool's built-in MarketingRenderer library (HarfBuzz text shap
 
 ```bash
 appitool marketing render --layout <source> --content <path> [options]
+appitool marketing schema [-t layout|content]
 appitool marketing template [-o <path>]
 appitool marketing validate --layout <source>
 ```
@@ -31,6 +32,26 @@ Renders one image.
 | `--rtl` | Off | Lays out header, footer and tags right-to-left: texts are right-aligned and tags start from the right edge. The text's language is not inspected; use it for Arabic, Hebrew, etc. |
 
 Warnings (truncated text, dropped tags, low contrast, missing glyphs, …) are printed with 🟡 and do not fail the command. Errors (missing keys, invalid values, unreadable images or fonts) exit with a non-zero status.
+
+## `appitool marketing schema`
+
+Prints every layout or content JSON key with its JSON type (`integer`, `number`, `string`, `object`, `array`, `enum`) and its rules (ranges, allowed values, what an empty value means), one line per key. Array items are written as `[]`, e.g. `images[].path`. Use it to write or check JSON files without opening this page; the [Content JSON](#content-json) and [Layout JSON](#layout-json) sections below explain the same keys in more detail.
+
+| Option | Default | Description |
+|:---|:---|:---|
+| `-t, --type <layout\|content>` | Both | Which JSON to describe. Without it, the layout reference is printed, then the content reference. |
+
+```text
+$ appitool marketing schema -t content
+Content JSON: what goes on one image. Every key is required, even when empty ("" or []); …
+
+width              integer  100...8000. Output width in pixels.
+height             integer  100...8000. Output height in pixels.
+header             string   Headline. "" leaves the header slot blank.
+images             array    Screenshots; images[i] goes into the layout's images[i] slot. …
+images[].path      string   Image source. "" leaves the slot blank (no bezel either).
+…
+```
 
 ## `appitool marketing template`
 
@@ -66,6 +87,9 @@ appitool marketing render --layout layout.json --content promo.json \
 
 # Check a layout before using it
 appitool marketing validate --layout my-layout.json
+
+# List every content key with its type and rules
+appitool marketing schema -t content
 ```
 
 ## Example files

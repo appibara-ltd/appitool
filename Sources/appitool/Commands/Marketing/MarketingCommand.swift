@@ -10,6 +10,7 @@ struct MarketingCommand: AsyncParsableCommand {
         abstract: "Render store marketing images from a layout JSON and a content JSON.",
         subcommands: [
             MarketingRenderCommand.self,
+            MarketingSchemaCommand.self,
             MarketingTemplateCommand.self,
             MarketingValidateCommand.self,
         ]

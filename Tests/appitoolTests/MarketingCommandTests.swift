@@ -1,5 +1,6 @@
 import ArgumentParser
 import Foundation
+import MarketingRenderer
 import Testing
 @testable import appitool
 
@@ -12,13 +13,13 @@ struct MarketingCommandTests {
         .deletingLastPathComponent()  // Tests
         .deletingLastPathComponent()
 
-    @Test("marketing groups render, template, and validate")
+    @Test("marketing groups render, schema, template, and validate")
     func configuration() {
         #expect(MarketingCommand.configuration.commandName == "marketing")
         let registered = appitool.configuration.subcommands.map { ObjectIdentifier($0) }
         #expect(registered.contains(ObjectIdentifier(MarketingCommand.self)))
         let subcommands: [String] = MarketingCommand.configuration.subcommands.map { $0._commandName }
-        #expect(subcommands == ["render", "template", "validate"])
+        #expect(subcommands == ["render", "schema", "template", "validate"])
     }
 
     @Test("render parses every option")
@@ -93,5 +94,25 @@ struct MarketingCommandTests {
         let keys: Set<String> = Set(json.keys)
         let expected: Set<String> = ["width", "height", "header", "images", "footer", "tags", "bg_color", "bg_image", "bezel", "laurel"]
         #expect(keys == expected)
+    }
+
+    @Test("schema takes the document as -t/--type, never positionally, and defaults to both")
+    func schemaOptions() throws {
+        let layout = try #require(try appitool.parseAsRoot(["marketing", "schema", "-t", "layout"]) as? MarketingSchemaCommand)
+        #expect(layout.type == .layout)
+        let content = try #require(try appitool.parseAsRoot(["marketing", "schema", "--type", "content"]) as? MarketingSchemaCommand)
+        #expect(content.type == .content)
+        let both = try #require(try appitool.parseAsRoot(["marketing", "schema"]) as? MarketingSchemaCommand)
+        #expect(both.type == nil)
+        #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["marketing", "schema", "layout"]) }
+        #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["marketing", "schema", "-t", "theme"]) }
+    }
+
+    @Test("schema prints without failing for every document")
+    func schemaExecutes() async throws {
+        for arguments in [["-t", "layout"], ["-t", "content"], []] {
+            let command = try MarketingSchemaCommand.parse(arguments)
+            try await command.execute()
+        }
     }
 }

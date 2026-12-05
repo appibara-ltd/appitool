@@ -135,7 +135,7 @@ Run `appitool -h` or `appitool <command> [<subcommand> ...] -h` for the live opt
 | `google` | `apps`, `signing-certs`, `users`, `invitations`, `assets`, `metadata` | Manages Google Play Console apps, signing certificates, users, invitations, store assets, and listing text. |
 | `firebase` | `apps`, `fingerprints`, `releases`, `groups`, `users`, `firestore` | Manages Firebase apps, App Distribution, Auth users, and Cloud Firestore. |
 | `inspect` | — | Shows local iOS and Android identifiers, versions, build numbers, and flavors (`--json` available). |
-| `marketing` | `render`, `template`, `validate` | Renders store marketing images from a layout JSON and a content JSON. |
+| `marketing` | `render`, `schema`, `template`, `validate` | Renders store marketing images from a layout JSON and a content JSON. |
 | `clean` | — | Removes cached builds, Xcode DerivedData, and downloaded store assets under `~/.appitool`. |
 | `notes` | — | Generates release notes from Git conventional commits. |
 | `slack` | — | Sends a Slack message through a webhook or a bot token. |

@@ -73,7 +73,7 @@ enum AgentSkill {
        - Index of all pages: https://appitool.appibara.com/llms.txt
        - Everything in one plain-text file: https://appitool.appibara.com/llms-full.txt
        - All commands and shared options: https://appitool.appibara.com/commands/overview
-       - One command: https://appitool.appibara.com/commands/<command>, where `<command>` is one of flow, build, check (latest store and distribution build info), match, apple, google, firebase, inspect (local project metadata), marketing (render store marketing images from a layout and a content JSON), clean, notes (release notes from git), kokono (KokoNo push notifications), slack, self-update, attestation (verify build provenance, manage signing keys), skills
+       - One command: https://appitool.appibara.com/commands/<command>, where `<command>` is one of flow, build, check (latest store and distribution build info), match, apple, google, firebase, inspect (local project metadata), marketing (render store marketing images from a layout and a content JSON; `appitool marketing schema` lists every JSON key with its type), clean, notes (release notes from git), kokono (KokoNo push notifications), slack, self-update, attestation (verify build provenance, manage signing keys), skills
        - Environment variables and `.env`: https://appitool.appibara.com/guide/configuration
 
     ## Conventions
