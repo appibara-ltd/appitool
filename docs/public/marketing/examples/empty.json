@@ -1,0 +1,23 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "",
+  "images": [],
+  "footer": "",
+  "tags": [],
+  "bg_color": "#EEF3E2",
+  "bg_image": {
+    "path": "",
+    "position": "top left",
+    "offset_x": 0,
+    "offset_y": 0,
+    "opacity": 1
+  },
+  "bezel": {
+    "path": ""
+  },
+  "laurel": {
+    "leading": "assets/laurel-leading.png",
+    "trailing": "assets/laurel-trailing.png"
+  }
+}

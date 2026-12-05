@@ -516,12 +516,12 @@ struct StoreScreenshotsTests {
         #expect(chunkRequests[0].method == "PUT")
         #expect(chunkRequests[0].url.absoluteString == "https://upload.example.apple.com/chunk1")
         #expect(chunkRequests[0].headers["X-Chunk"] == "1")
-        #expect(String(data: chunkRequests[0].body ?? Data(), encoding: .utf8) == "12345")
+        if urlProtocolSeesUploadBodies { #expect(String(data: chunkRequests[0].body ?? Data(), encoding: .utf8) == "12345") }
 
         #expect(chunkRequests[1].method == "PUT")
         #expect(chunkRequests[1].url.absoluteString == "https://upload.example.apple.com/chunk2")
         #expect(chunkRequests[1].headers["X-Chunk"] == "2")
-        #expect(String(data: chunkRequests[1].body ?? Data(), encoding: .utf8) == "6789")
+        if urlProtocolSeesUploadBodies { #expect(String(data: chunkRequests[1].body ?? Data(), encoding: .utf8) == "6789") }
     }
 
     @Test("deletePlacement returns true on 204 and false on 404")
@@ -651,7 +651,7 @@ struct StoreScreenshotsTests {
         #expect(uploadReq.url.query == "uploadType=media")
         #expect(uploadReq.headers["Content-Type"] == "image/png")
         #expect(uploadReq.headers["Authorization"] == "Bearer test_play_token")
-        #expect(uploadReq.body == pngBytes)
+        if urlProtocolSeesUploadBodies { #expect(uploadReq.body == pngBytes) }
 
         // 2. Rollback deletes edit when closure throws
         let transportRollback = CapturingTransport(responses: [

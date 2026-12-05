@@ -21,6 +21,7 @@ Full documentation: **[appitool.appibara.com](https://appitool.appibara.com/)** 
 - **Git-backed code signing (`match`):** encrypted sync of iOS certificates and profiles and Android keystores through a private Git repository (Fastlane Match V1/V2 compatible), plus Android keystore creation without `keytool`.
 - **Store and Firebase management:** App Store Connect apps, versions, identifiers, capabilities, profiles, certificates, devices, users, invitations, store assets, and listing metadata; Google Play store assets, listing text, users, and invitations; Firebase apps, App Distribution releases and groups, Auth users, and Cloud Firestore.
 - **Build provenance:** `flow --attest` signs SLSA provenance for the built artifact with Sigstore (keyless in GitHub Actions, or with your own key), and `attestation verify` checks it.
+- **Marketing images (`marketing`):** renders store screenshots with headlines, tags, laurels, phone frames, color emoji, and right-to-left text from a layout JSON and a content JSON, with the same output on macOS and Linux.
 - **Notifications:** Slack (webhook or bot token) and KokoNo, with optional end-to-end encryption.
 - **Release notes:** categorized Markdown notes from Git conventional commits.
 - **Self-update:** `self-update` upgrades the binary in place after SHA256 and build provenance checks (sigstore-swift, cross-checked with `gh` when installed).
@@ -134,6 +135,7 @@ Run `appitool -h` or `appitool <command> [<subcommand> ...] -h` for the live opt
 | `google` | `apps`, `signing-certs`, `users`, `invitations`, `assets`, `metadata` | Manages Google Play Console apps, signing certificates, users, invitations, store assets, and listing text. |
 | `firebase` | `apps`, `fingerprints`, `releases`, `groups`, `users`, `firestore` | Manages Firebase apps, App Distribution, Auth users, and Cloud Firestore. |
 | `inspect` | — | Shows local iOS and Android identifiers, versions, build numbers, and flavors (`--json` available). |
+| `marketing` | `render`, `template`, `validate` | Renders store marketing images from a layout JSON and a content JSON. |
 | `clean` | — | Removes cached builds, Xcode DerivedData, and downloaded store assets under `~/.appitool`. |
 | `notes` | — | Generates release notes from Git conventional commits. |
 | `slack` | — | Sends a Slack message through a webhook or a bot token. |
@@ -209,6 +211,7 @@ appitool firebase firestore query --path users -w 'status == active'
 
 ```bash
 appitool inspect -p ios -c Release --json
+appitool marketing render --layout layout.json --content promo.json --font Roboto.ttf -o promo.jpg
 appitool clean --derived-data --dry-run
 appitool notes --from v0.8.0 --to v0.9.0 -o CHANGELOG_DRAFT.md
 appitool slack -m "Build completed successfully."
@@ -220,12 +223,24 @@ appitool skills install
 
 ## Development
 
-The test suite (Swift Testing) runs fully offline: App Store Connect, Google Play, and Firebase calls are answered by in-process HTTP stubs (`Tests/appitoolTests/Support/HTTPStubs.swift`), and file work happens in temporary directories.
+The test suite (Swift Testing) never calls the store APIs: App Store Connect, Google Play, and Firebase calls are answered by in-process HTTP stubs (`Tests/appitoolTests/Support/HTTPStubs.swift`), and file work happens in temporary directories. `MarketingRendererTests` download their fonts (Roboto, Noto Naskh Arabic, Noto Color Emoji, about 16 MB) once per run from pinned GitHub commits, so they need network access.
 
 ```bash
 swift test --enable-code-coverage
 node scripts/coverage.mjs "$(swift test --show-codecov-path)" --markdown
 ```
+
+### Linux (Docker)
+
+`Docker/Dockerfile` builds the image CI uses (`swift:6.4.3-noble`) plus the Static Linux SDK. Build products stay in the `appitool-linux-build` Docker volume, never in the macOS `.build`.
+
+```bash
+docker build -t appitool-linux Docker
+docker run --rm -v "$PWD":/src -v appitool-linux-build:/build appitool-linux test
+docker run --rm -v "$PWD":/src -v appitool-linux-build:/build appitool-linux build
+```
+
+`test` runs `swift test` (pass options after it, e.g. `test --filter MarketingRendererTests`); `build` makes the static musl release binary exactly like CI (same `scripts/patch-musl.sh`) and copies it to `.build/linux/appitool-<arch>`. The image and the build volume take several GB of disk; `docker volume rm appitool-linux-build` frees the build products.
 
 Coverage per module is on [Codecov](https://codecov.io/gh/appibara-ltd/appitool) (components in `codecov.yml`). Code that drives real system tools or user state is intentionally not unit-tested: the macOS keychain, `xcodebuild` / Gradle builds, Match Git clones under `~/.appitool`, provisioning profile installation, and `self-update` binary replacement.
 

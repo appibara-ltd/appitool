@@ -167,11 +167,33 @@ let package = Package(
             ],
             swiftSettings: defaultSwiftSettings
         ),
+        // Marketing image renderer: layout + content JSON → JPEG, the same on macOS and Linux.
+        .target(
+            name: "MarketingRenderer",
+            dependencies: ["CHarfBuzz", "CStb"],
+            swiftSettings: defaultSwiftSettings
+        ),
+        // Text shaping, font variations and glyph outlines (vendored HarfBuzz amalgamation, C++).
+        .target(
+            name: "CHarfBuzz",
+            exclude: ["src", "COPYING"],
+            sources: ["harfbuzz-build.cc"],
+            publicHeadersPath: "include",
+            cxxSettings: [.headerSearchPath("src")]
+        ),
+        // PNG/JPEG decoding and JPEG/PNG encoding (vendored stb, C).
+        .target(
+            name: "CStb",
+            exclude: ["stb_image.h", "stb_image_write.h"],
+            sources: ["stb.c"],
+            publicHeadersPath: "include"
+        ),
         .executableTarget(
             name: "appitool",
             dependencies: [
                 "AppleServices",
                 "GoogleServices",
+                "MarketingRenderer",
                 "AppStoreConnectAPI",
                 "GooglePlayStoreAPI",
                 "GooglePlayReportingAPI",
@@ -219,5 +241,10 @@ let package = Package(
             resources: [.copy("Fixtures")],
 //            swiftSettings: defaultSwiftSettings
         ),
-    ]
+        .testTarget(
+            name: "MarketingRendererTests",
+            dependencies: ["MarketingRenderer"]
+        ),
+    ],
+    cxxLanguageStandard: .cxx17
 )

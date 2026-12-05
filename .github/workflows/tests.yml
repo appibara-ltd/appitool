@@ -64,7 +64,7 @@ jobs:
           "$LLVM_COV" export -format=lcov \
             -instr-profile "$CODECOV_DIR/default.profdata" \
             "$TEST_BIN" \
-            -ignore-filename-regex='(\.build|Tests)/' > coverage.lcov
+            -ignore-filename-regex='(\.build|Tests|Sources/CHarfBuzz|Sources/CStb)/' > coverage.lcov
           node scripts/coverage.mjs "$CODECOV_DIR/appitool.json" --markdown >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Results to Codecov

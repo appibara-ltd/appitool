@@ -1,0 +1,46 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "The only writing app you'll need.",
+  "images": [
+    {
+      "path": "assets/sample-screenshot.png",
+      "offset_x": 0,
+      "offset_y": 0,
+      "opacity": 1
+    }
+  ],
+  "footer": "Edit and proofread with our built-in grammar and style check.",
+  "tags": [
+    {
+      "text": "Apple Design Award",
+      "style": "",
+      "max_lines": 2
+    },
+    {
+      "text": "App of the Day",
+      "style": "",
+      "max_lines": 0
+    },
+    {
+      "text": "Editors' Choice",
+      "style": "",
+      "max_lines": 1
+    }
+  ],
+  "bg_color": "#1B1B3A",
+  "bg_image": {
+    "path": "assets/sample-background.jpg",
+    "position": "bottom center",
+    "offset_x": 0,
+    "offset_y": 0,
+    "opacity": 1
+  },
+  "bezel": {
+    "path": "mist_blue.png"
+  },
+  "laurel": {
+    "leading": "assets/laurel-leading.png",
+    "trailing": "assets/laurel-trailing.png"
+  }
+}

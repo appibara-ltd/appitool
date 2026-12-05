@@ -60,20 +60,8 @@ runs:
     # PathKit and XcodeProj import Glibc and use GLOB_BRACE, which musl does not have.
     - name: Patch Dependencies for musl
       shell: bash
-      run: |
-        set -euo pipefail
-        swift package resolve
-        chmod -R u+w .build/checkouts/PathKit .build/checkouts/XcodeProj
-        PATHKIT=.build/checkouts/PathKit/Sources/PathKit.swift
-        PATH_EXTRAS=.build/checkouts/XcodeProj/Sources/XcodeProj/Extensions/Path+Extras.swift
-        for file in "$PATHKIT" "$PATH_EXTRAS"; do
-          if ! grep -q 'Glibc' "$file"; then
-            echo "::error file=$file::No Glibc import left to patch; the musl patch needs updating for this dependency version."
-            exit 1
-          fi
-          sed -i 's/Glibc/Musl/g; s/GLOB_BRACE/0/g' "$file"
-        done
-        sed -i '1i import Musl' "$PATH_EXTRAS"
+      # Shared with Docker/linux.sh, so local Linux builds patch exactly like CI.
+      run: bash scripts/patch-musl.sh .build
 
     - name: Build and Package
       id: package

@@ -1,4 +1,5 @@
-import CommonCrypto
+import Crypto
+import CryptoExtras
 import Foundation
 import Testing
 @testable import appitool
@@ -9,26 +10,9 @@ private enum MatchFixtures {
     /// A minimal DER-looking payload (ASN.1 SEQUENCE header) that `isValidDecryptedPayload` accepts.
     static let derPayload = Data([0x30, 0x82, 0x01, 0x0A, 0x02, 0x01, 0x01, 0x05, 0x00, 0xAA, 0xBB])
 
+    /// AES-256-CBC with PKCS#7 padding (swift-crypto, so the tests also build on Linux).
     static func aes256CbcEncrypt(_ data: Data, key: Data, iv: Data) -> Data {
-        var out = Data(count: data.count + kCCBlockSizeAES128)
-        var moved: size_t = 0
-        let outCount = out.count
-        let status = key.withUnsafeBytes { k in
-            iv.withUnsafeBytes { i in
-                data.withUnsafeBytes { d in
-                    out.withUnsafeMutableBytes { o in
-                        CCCrypt(
-                            CCOperation(kCCEncrypt), CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionPKCS7Padding),
-                            k.baseAddress, key.count, i.baseAddress, d.baseAddress, data.count,
-                            o.baseAddress, outCount, &moved
-                        )
-                    }
-                }
-            }
-        }
-        precondition(status == kCCSuccess)
-        out.count = moved
-        return out
+        try! AES._CBC.encrypt(data, using: SymmetricKey(data: key), iv: AES._CBC.IV(ivBytes: iv))
     }
 
     enum V1Derivation { case md5, sha256, pbkdf2 }

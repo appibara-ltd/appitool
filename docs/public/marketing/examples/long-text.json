@@ -1,0 +1,56 @@
+{
+  "width": 1320,
+  "height": 2868,
+  "header": "Yazmak için ihtiyacınız olan tek uygulama: hedefler, son teslim tarihleri, dilbilgisi kontrolü ve çok daha fazlası tek bir yerde toplandı.",
+  "images": [
+    {
+      "path": "assets/sample-screenshot.png",
+      "offset_x": 0,
+      "offset_y": 0,
+      "opacity": 1
+    }
+  ],
+  "footer": "Günlük hedefler, odak modu ve son teslim tarihleriyle düzenli yazın; ilerlemenizi paylaşın ve motivasyonunuzu hiç kaybetmeyin.",
+  "tags": [
+    {
+      "text": "Apple Tasarım Ödülü",
+      "style": "laurel",
+      "max_lines": 2
+    },
+    {
+      "text": "Günün Uygulaması",
+      "style": "",
+      "max_lines": 0
+    },
+    {
+      "text": "Editörün Seçimi",
+      "style": "",
+      "max_lines": 0
+    },
+    {
+      "text": "Yılın Uygulaması",
+      "style": "",
+      "max_lines": 0
+    },
+    {
+      "text": "4.8 ★★★★★",
+      "style": "plain",
+      "max_lines": 1
+    }
+  ],
+  "bg_color": "#1B1B3A",
+  "bg_image": {
+    "path": "",
+    "position": "top left",
+    "offset_x": 0,
+    "offset_y": 0,
+    "opacity": 1
+  },
+  "bezel": {
+    "path": ""
+  },
+  "laurel": {
+    "leading": "assets/laurel-leading.png",
+    "trailing": "assets/laurel-trailing.png"
+  }
+}

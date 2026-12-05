@@ -11,6 +11,8 @@ coverage:
 ignore:
   - ".build/**"
   - "Tests/**"
+  - "Sources/CHarfBuzz/**"
+  - "Sources/CStb/**"
 
 component_management:
   individual_components:
@@ -20,6 +22,9 @@ component_management:
     - component_id: google_services
       name: GoogleServices
       paths: ["Sources/GoogleServices/**"]
+    - component_id: marketing_renderer
+      name: MarketingRenderer
+      paths: ["Sources/MarketingRenderer/**"]
     - component_id: commands
       name: Commands
       paths: ["Sources/appitool/Commands/**"]

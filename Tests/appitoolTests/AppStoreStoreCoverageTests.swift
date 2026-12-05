@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import OpenAPIRuntime
 import Testing
 @testable import appitool
@@ -559,7 +562,7 @@ struct AppStoreServiceAssetLibraryCoverageTests {
             #expect(message == "BAD: too big")
         }
         let put = try #require(failed.log.first { $0.method == "PUT" })
-        #expect(put.bodyString == "abcd")
+        if urlProtocolSeesUploadBodies { #expect(put.bodyString == "abcd") }
 
         // No wait → returns the committed state.
         let noWait = makeRouter(commit: imageJSON("img1", state: "UPLOAD_COMPLETE"))
@@ -868,11 +871,11 @@ struct AppStoreServiceScreenshotsCoverageTests {
             }
         }
         let first = try #require(router.log.first { $0.url.absoluteString.contains("default") })
-        #expect(first.bodyString == "456789")
+        if urlProtocolSeesUploadBodies { #expect(first.bodyString == "456789") }
         #expect(first.headers["X-A"] == "1")
         let retries = router.log.requests.filter { $0.url.absoluteString.contains("retry") }
         #expect(retries.count == 2)
-        #expect(retries.last?.bodyString == "01")
+        if urlProtocolSeesUploadBodies { #expect(retries.last?.bodyString == "01") }
         #expect(router.log.requests.filter { $0.url.absoluteString.contains("fail") }.count == 3)
     }
 }

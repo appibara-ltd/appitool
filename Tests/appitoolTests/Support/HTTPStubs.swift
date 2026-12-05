@@ -68,6 +68,14 @@ enum TestCredentials {
 
 // MARK: - Recorded Request
 
+/// swift-corelibs-foundation (Linux) does not hand `URLSession.upload(for:from:)` bodies to
+/// `URLProtocol`, so stubbed requests only record upload bodies on Apple platforms.
+#if os(Linux)
+let urlProtocolSeesUploadBodies = false
+#else
+let urlProtocolSeesUploadBodies = true
+#endif
+
 struct StubRequest: Sendable {
     let method: String
     let url: URL

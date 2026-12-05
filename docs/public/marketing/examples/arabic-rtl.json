@@ -1,0 +1,41 @@
+{
+  "width": 1242,
+  "height": 2688,
+  "header": "تطبيق الكتابة الوحيد الذي ستحتاجه.",
+  "images": [
+    {
+      "path": "assets/sample-screenshot.png",
+      "offset_x": 0,
+      "offset_y": 0,
+      "opacity": 1
+    }
+  ],
+  "footer": "حرّر وراجع نصوصك مع التدقيق النحوي المدمج.",
+  "tags": [
+    {
+      "text": "اختيار المحررين",
+      "style": "",
+      "max_lines": 0
+    },
+    {
+      "text": "تطبيق اليوم",
+      "style": "",
+      "max_lines": 0
+    }
+  ],
+  "bg_color": "#FFE8C2",
+  "bg_image": {
+    "path": "",
+    "position": "top left",
+    "offset_x": 0,
+    "offset_y": 0,
+    "opacity": 1
+  },
+  "bezel": {
+    "path": ""
+  },
+  "laurel": {
+    "leading": "assets/laurel-leading.png",
+    "trailing": "assets/laurel-trailing.png"
+  }
+}

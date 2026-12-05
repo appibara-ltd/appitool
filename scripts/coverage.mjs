@@ -5,7 +5,8 @@
 //   swift test --enable-code-coverage
 //   node scripts/coverage.mjs "$(swift test --show-codecov-path)" [--markdown] [--files]
 //
-// Generated OpenAPI sources (under .build/) and test files are excluded.
+// Generated OpenAPI sources (under .build/), vendored C/C++ libraries (Sources/CHarfBuzz,
+// Sources/CStb) and test files are excluded.
 // Uses only Node.js built-in modules.
 
 import { readFileSync } from "node:fs";
@@ -21,6 +22,7 @@ const data = JSON.parse(readFileSync(input, "utf8"));
 
 const files = data.data[0].files
   .filter(({ filename }) => !filename.includes("/.build/") && !filename.includes("/Tests/") && filename.includes("/Sources/"))
+  .filter(({ filename }) => !/\/Sources\/(CHarfBuzz|CStb)\//.test(filename))
   .map(({ filename, summary }) => ({
     name: filename.split("/Sources/").pop(),
     count: summary.lines.count,

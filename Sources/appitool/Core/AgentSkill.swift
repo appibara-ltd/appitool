@@ -59,7 +59,7 @@ enum AgentSkill {
     static let content = """
     ---
     name: appitool
-    description: Use when a task involves the appitool CLI (alias aptl) - building, code signing (match), or releasing (flow) iOS and Android apps, managing App Store Connect, Google Play Console, or Firebase resources such as apps, versions, profiles, certificates, devices, users, screenshots, store metadata, App Distribution, Auth, and Firestore, inspecting a local iOS or Android project, writing release notes from git, sending Slack or KokoNo push notifications, or signing and verifying build provenance.
+    description: Use when a task involves the appitool CLI (alias aptl) - building, code signing (match), or releasing (flow) iOS and Android apps, managing App Store Connect, Google Play Console, or Firebase resources such as apps, versions, profiles, certificates, devices, users, screenshots, store metadata, App Distribution, Auth, and Firestore, inspecting a local iOS or Android project, rendering store marketing images, writing release notes from git, sending Slack or KokoNo push notifications, or signing and verifying build provenance.
     ---
 
     # appitool
@@ -73,7 +73,7 @@ enum AgentSkill {
        - Index of all pages: https://appitool.appibara.com/llms.txt
        - Everything in one plain-text file: https://appitool.appibara.com/llms-full.txt
        - All commands and shared options: https://appitool.appibara.com/commands/overview
-       - One command: https://appitool.appibara.com/commands/<command>, where `<command>` is one of flow, build, check (latest store and distribution build info), match, apple, google, firebase, inspect (local project metadata), clean, notes (release notes from git), kokono (KokoNo push notifications), slack, self-update, attestation (verify build provenance, manage signing keys), skills
+       - One command: https://appitool.appibara.com/commands/<command>, where `<command>` is one of flow, build, check (latest store and distribution build info), match, apple, google, firebase, inspect (local project metadata), marketing (render store marketing images from a layout and a content JSON), clean, notes (release notes from git), kokono (KokoNo push notifications), slack, self-update, attestation (verify build provenance, manage signing keys), skills
        - Environment variables and `.env`: https://appitool.appibara.com/guide/configuration
 
     ## Conventions
