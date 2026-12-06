@@ -18,3 +18,6 @@ docs/.vitepress/cache/
 
 # Marketing gallery output (scripts/render-marketing-gallery.sh)
 # /examples/marketing/rendered/
+# Per-run files (timings, timestamps, local paths): rewritten on every render, so not tracked.
+/examples/marketing/rendered/log.txt
+/examples/marketing/rendered/results.js
