@@ -202,6 +202,8 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.ref }}
+          # Full history and tags: the release notes cover the commits since the previous tag.
+          fetch-depth: 0
 
       - name: Download All Artifacts
         uses: actions/download-artifact@v8
@@ -221,6 +223,23 @@ jobs:
         with:
           subject-path: 'appitool-*.tar.gz'
 
+      # Release notes from the commits since the previous v* tag, written by this release's own
+      # `appitool notes` (Conventional Commit categories, commit links). Without a previous tag
+      # (first release, or after old tags were removed) they cover the last 20 commits.
+      - name: Write Release Notes
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/appitool-bin"
+          tar -xzf appitool-linux-x86_64.tar.gz -C "$RUNNER_TEMP/appitool-bin"
+          PREV=$(git describe --tags --abbrev=0 --match 'v*' "$TAG^" 2>/dev/null || true)
+          FROM=${PREV:-$(git rev-list --max-count=21 "$TAG" | tail -n 1)}
+          "$RUNNER_TEMP/appitool-bin/appitool" notes --from "$FROM" --to "$TAG" -o release-notes.md || true
+          [ -s release-notes.md ] || echo "No changes since ${PREV:-the previous release}." > release-notes.md
+          if [ -n "$PREV" ]; then
+            printf '\n**Full Changelog**: %s/%s/compare/%s...%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PREV" "$TAG" >> release-notes.md
+          fi
+          cat release-notes.md
+
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -233,7 +252,7 @@ jobs:
             checksums.txt \
             --verify-tag \
             --title "$TAG" \
-            --generate-notes
+            --notes-file release-notes.md
 
       - name: Install appitool
         env:
