@@ -376,7 +376,7 @@
             "footer": "No account needed. No ads, ever.",
             "tags": [
               {
-                "text": "4.8 / 5 · 120K ratings",
+                "text": "4.8 / 5\n120K ratings",
                 "style": "laurel"
               }
             ]
@@ -401,7 +401,7 @@
             "footer": "بدون حساب. بدون إعلانات، أبدًا.",
             "tags": [
               {
-                "text": "٤٫٨ من ٥ · ١٢٠ ألف تقييم",
+                "text": "٤٫٨ من ٥\n١٢٠ ألف تقييم",
                 "style": "laurel"
               }
             ]

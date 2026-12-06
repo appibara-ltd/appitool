@@ -56,3 +56,34 @@
 .vp-doc th {
   white-space: nowrap;
 }
+
+/* Marketing gallery (docs/commands/marketing.md): rows of rendered store images. */
+.vp-doc .marketing-strip p {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin: 0.75rem 0 0.25rem;
+  padding-bottom: 6px;
+}
+
+.vp-doc .marketing-strip img {
+  flex: 0 0 auto;
+  height: 340px;
+  width: auto;
+  border-radius: 8px;
+  border: 1px solid var(--vp-c-divider);
+}
+
+/* Right-to-left order through `direction` (not row-reverse, whose overflow can't be scrolled to). */
+.vp-doc .marketing-strip.rtl p {
+  direction: rtl;
+}
+
+.vp-doc .marketing-strip.panorama p {
+  gap: 0;
+}
+
+.vp-doc .marketing-strip.panorama img {
+  border-radius: 0;
+  border: 0;
+}

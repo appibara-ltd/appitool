@@ -11,6 +11,7 @@
 # Fonts: Roboto (variable) and Noto Naskh Arabic are downloaded once into .build/marketing-fonts/.
 # The system's color emoji font and a CJK font are added as fallbacks when installed.
 # Usage: scripts/render-marketing-gallery.sh [filter]   (case names, set names, "sets", "batch", "invalid")
+# With a filter, earlier output is kept; log.txt and results.js (the HTML gallery) list only this run.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -84,7 +85,7 @@ CASES=(
 SETS=(
   "inkwell|Inkwell|Notes & Journal|#5B3E9E|Dark premium set: gradients per slide, gold accents with spans, laurels, a per-image gold bezel, frameless cards and a radial glow. English and Turkish."
   "pulse|Pulse|Habit Tracker|#FF6B6B|Colorful set: a different gradient on every slide and white text. English and Arabic (right-to-left, Arabic fallback font)."
-  "lumen-panorama|Lumen|Photo Editor|#E0475B|Panorama: each slide's gradient runs from one sunset color to the next (angle 90), so side by side the backgrounds join into one."
+  "lumen-panorama|Lumen|Photo Editor|#E0475B|Panorama: each slide's gradient runs from one sunset color to the next (angle 90), each slide has a large phone (iPad: a tablet) in front, and a smaller tilted one sits behind on every slide boundary, half on each slide, so side by side backgrounds and devices join into one."
 )
 
 matches() { [[ -z "$FILTER" || "$1" == *"$FILTER"* ]]; }
@@ -103,7 +104,9 @@ for font in "/System/Library/Fonts/Apple Color Emoji.ttc" /usr/share/fonts/truet
   [[ -f "$font" ]] && { fallbacks+=(--fallback-font "$font"); break; }
 done
 
-rm -rf "$OUT"
+# A full run starts from an empty folder; a filtered run only overwrites what it renders, so
+# earlier output (e.g. the images export-marketing-docs-images.sh reads) stays.
+if [[ -z "$FILTER" ]]; then rm -rf "$OUT"; fi
 mkdir -p "$OUT"
 LOG="$OUT/log.txt"
 : > "$LOG"

@@ -46,6 +46,13 @@ import Testing
         #expect(TextShaper.resolveDirections(Array("abc אבג".unicodeScalars), rightToLeft: false) == [false, false, false, false, true, true, true])
     }
 
+    /// Arabic decimal and thousands separators keep a number in one left-to-right run.
+    @Test func arabicNumberSeparatorsStayInTheNumber() {
+        // "٤٫٨ من ١٬٢٠٠": digits and separators left-to-right, the word and spaces right-to-left.
+        let directions = TextShaper.resolveDirections(Array("٤٫٨ من ١٬٢٠٠".unicodeScalars), rightToLeft: true)
+        #expect(directions == [false, false, false, true, true, true, true, false, false, false, false, false])
+    }
+
     /// Characters the main font lacks come from the fallback font: no missing-glyph warning.
     @Test func fallbackFontDrawsMissingCharacters() async throws {
         let arabic = TestFont.arabic.path

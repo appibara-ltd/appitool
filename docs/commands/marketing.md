@@ -135,6 +135,109 @@ The docs site serves example layouts, content files and assets, so they can be u
 
 `scripts/render-marketing-examples.sh` renders every example content file with every example layout, and every `*-manifest.json` with `marketing batch`, into `.build/marketing-examples/`.
 
+## Gallery
+
+Rendered by `marketing batch` and `marketing render` from the test cases in [`examples/marketing/`](https://github.com/appibara-ltd/appitool/tree/main/examples/marketing) of the repository (dummy screenshots, real iPhone bezels). Images are scaled down for the page; the sets are 1320×2868 unless a size is named, the single cases 1290×2796.
+
+### Store sets
+
+Batch manifests in `examples/marketing/sets/`, 5 slides each, rendered per locale for iPhone 6.9" and 6.1", iPad 13" and an Android phone.
+
+**Inkwell** (`inkwell.json`, `en-US`): a gradient per slide, colored spans, laurel tags, a per-image bezel in the third slide, frameless cards and a radial glow.
+
+<div class="marketing-strip">
+
+![Inkwell slide 1](/marketing/gallery/inkwell-01-hero.jpg)
+![Inkwell slide 2](/marketing/gallery/inkwell-02-organize.jpg)
+![Inkwell slide 3](/marketing/gallery/inkwell-03-sync.jpg)
+![Inkwell slide 4](/marketing/gallery/inkwell-04-focus.jpg)
+![Inkwell slide 5](/marketing/gallery/inkwell-05-loved.jpg)
+
+</div>
+
+**Pulse** (`pulse.json`, `ar` with `rtl: true` and an Arabic fallback font): shown right to left, in reading order.
+
+<div class="marketing-strip rtl">
+
+![Pulse Arabic slide 1](/marketing/gallery/pulse-ar-01-hero.jpg)
+![Pulse Arabic slide 2](/marketing/gallery/pulse-ar-02-streaks.jpg)
+![Pulse Arabic slide 3](/marketing/gallery/pulse-ar-03-insights.jpg)
+![Pulse Arabic slide 4](/marketing/gallery/pulse-ar-04-together.jpg)
+![Pulse Arabic slide 5](/marketing/gallery/pulse-ar-05-free.jpg)
+
+</div>
+
+**Lumen** (`lumen-panorama.json`, `en-US`): a panorama. Each slide's `bg_gradient` (angle 90) starts with the color the previous one ends with, each slide has a large phone of its own in front, and a smaller tilted phone sits behind them on every slide boundary: slide *n*'s layout puts an image slot at `x` = canvas width, slide *n + 1*'s the same slot (size, `y`, rotation, screenshot) at `x` = 0, so each slide draws one half and the slides join into one picture in the store. Layout coordinates scale with the output size, so the halves also meet at other sizes.
+
+<div class="marketing-strip panorama">
+
+![Lumen slide 1](/marketing/gallery/lumen-01-hero.jpg)
+![Lumen slide 2](/marketing/gallery/lumen-02-presets.jpg)
+![Lumen slide 3](/marketing/gallery/lumen-03-compare.jpg)
+![Lumen slide 4](/marketing/gallery/lumen-04-batch.jpg)
+![Lumen slide 5](/marketing/gallery/lumen-05-pro.jpg)
+
+</div>
+
+**One slide, four targets** (Inkwell's first slide): iPhone 6.9" (1320×2868), iPhone 6.1" (1179×2556), the named target `ipad` (2048×2732, with its own layout, bezel and screenshot) and `android` (1080×1920, with a slide target layout and the generic bezel). See [Batch manifest](#batch-manifest).
+
+<div class="marketing-strip">
+
+![iPhone 6.9 inch](/marketing/gallery/targets-iphone-69.jpg)
+![iPhone 6.1 inch](/marketing/gallery/targets-iphone-61.jpg)
+![iPad 13 inch](/marketing/gallery/targets-ipad-pro-129.jpg)
+![Android phone](/marketing/gallery/targets-android-phone.jpg)
+
+</div>
+
+### Layouts and content
+
+Phones and frames: a centered hero with laurel tags and a drop shadow; every content key; span colors and opacity; two tilted phones with a per-image bezel; a fan of three (default bezel, per-image bezel, frameless); frameless screenshots with `corner_radius`; tilted phones bleeding off the canvas.
+
+<div class="marketing-strip">
+
+![Hero](/marketing/gallery/case-03-hero.jpg)
+![Every key](/marketing/gallery/case-04-classic-every-key.jpg)
+![Span colors and opacity](/marketing/gallery/case-07-span-colors-opacity.jpg)
+![Two phones](/marketing/gallery/case-14-two-phones-per-image-bezel.jpg)
+![Three phones](/marketing/gallery/case-15-three-phones-mixed-frames.jpg)
+![Frameless corners](/marketing/gallery/case-16-frameless-corners.jpg)
+![Bleed](/marketing/gallery/case-31-bleed-tilted.jpg)
+
+</div>
+
+Scripts and emoji: Arabic with `--rtl`, CJK and color emoji through fallback fonts.
+
+<div class="marketing-strip">
+
+![Arabic](/marketing/gallery/case-21-arabic-rtl.jpg)
+![CJK](/marketing/gallery/case-24-cjk.jpg)
+![Emoji](/marketing/gallery/case-20-emoji.jpg)
+
+</div>
+
+Background gradients: linear, radial, a scrim above `bg_image` (`layer: above_image`) and hard stops.
+
+<div class="marketing-strip">
+
+![Linear gradient](/marketing/gallery/case-40-gradient-linear.jpg)
+![Radial gradient](/marketing/gallery/case-41-gradient-radial.jpg)
+![Scrim above the image](/marketing/gallery/case-42-gradient-scrim-above-image.jpg)
+![Hard stops](/marketing/gallery/case-44-gradient-hard-stops.jpg)
+
+</div>
+
+Other canvases: iPad 13" (2048×2732) and landscape (2556×1179).
+
+<div class="marketing-strip">
+
+![iPad](/marketing/gallery/case-29-tablet.jpg)
+![Landscape](/marketing/gallery/case-30-landscape.jpg)
+
+</div>
+
+`scripts/render-marketing-gallery.sh` (`mise run marketing-gallery`) renders every case and set with a release build into `examples/marketing/rendered/`, with an HTML gallery and the warnings and errors of each case. `scripts/export-marketing-docs-images.sh` (`mise run marketing-docs-images`) then copies the images above into `docs/public/marketing/gallery/`.
+
 ## Content JSON
 
 Only `width` and `height` are required. Every other key may be left out and then takes its empty value (`""`, `[]`, or an object with empty values); an empty value leaves its slot blank. Nested objects work the same way: an `images[]` item needs only `path`, a `tags[]` item only `text`, and `bg_gradient`, `bg_image`, `bezel` and `laurel` keys are all optional. Keys are snake_case. The smallest useful content:
@@ -290,7 +393,7 @@ The screen area is found from the PNG's alpha channel: the transparent region ar
 | `opacity` | 0–1, default `1`. |
 
 - A one-span array styles the whole text, e.g. a faded footer: `[{ "text": "Free for 30 days", "opacity": 0.7 }]`.
-- Line breaking runs on the joined text, so a word made of several spans is never split between them. Spaces at the start and end of each line are dropped, so centered and trailing lines line up with the frame.
+- Line breaking runs on the joined text, so a word made of several spans is never split between them. To keep a whole tag on one line, give it `"max_lines": 1`; to keep only some words together, join them with no-break spaces (`\u00a0`, also U+2007 and U+202F). Spaces at the start and end of each line are dropped, so centered and trailing lines line up with the frame.
 - Different weights are shaped separately (HarfBuzz) with the same font file; the whole line stays the shaping context, so Arabic letters still join across a style change.
 - The text shrinks and truncates as one block; "…" takes the style of the last character kept.
 - Text without spans is written back as a plain string by `template` and the library's encoder.

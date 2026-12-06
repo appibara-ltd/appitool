@@ -31,13 +31,37 @@ echo "Bumped version ($usage_part): $CURRENT -> $NEXT"
 '''
 
 [tasks.release]
-description = "Push current branch and create/push version git tag"
+description = "Regenerate and commit docs assets (marketing gallery images, llms.txt), push, and create/push the version tag"
 quiet = true
+shell = "bash -c"
 run = '''
+set -euo pipefail
 VERSION=$(sed -n 's/.*version: "\([^"]*\)".*/\1/p' Sources/appitool/appitool.swift)
+if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+  echo "Tag v$VERSION already exists. Bump the version first (mise run bump)." && exit 1
+fi
+
+# Docs assets: render the marketing gallery (release build; fails on any broken case),
+# copy its selection into docs/public/marketing/gallery/, regenerate llms.txt / llms-full.txt.
+scripts/render-marketing-gallery.sh
+bash scripts/export-marketing-docs-images.sh
+(cd docs && node scripts/generate-llms.mjs)
+
+# Commit only the generated paths (other staged or unstaged work is left alone).
+GENERATED=(docs/public/marketing/gallery docs/public/llms.txt docs/public/llms-full.txt docs/package.json)
+git add -A -- "${GENERATED[@]}"
+if git diff --cached --quiet -- "${GENERATED[@]}"; then
+  echo "Docs assets are up to date."
+else
+  git commit -m "chore: regenerate docs for v$VERSION" -- "${GENERATED[@]}"
+fi
+
 git push
 git tag "v$VERSION"
 git push origin "v$VERSION"
 echo "Released v$VERSION"
 '''
 
+[tasks.marketing-docs-images]
+description = "Copy a selection of examples/marketing/rendered/ into docs/public/marketing/gallery/"
+run = 'bash scripts/export-marketing-docs-images.sh'

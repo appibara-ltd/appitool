@@ -218,12 +218,13 @@ struct StyledText {
         return result
     }
 
-    /// Words separated by whitespace.
+    /// Words separated by whitespace (no-break spaces join words, see `LineBreaks`).
     func words() -> [StyledText] {
         var result: [StyledText] = []
         var start: Int?
         for index in 0...characters.count {
-            let isSpace = index == characters.count || characters[index].isWhitespace
+            let isSpace = index == characters.count
+                || (characters[index].isWhitespace && !LineBreaks.isNoBreakSpace(characters[index]))
             if isSpace, let begin = start {
                 result.append(self[begin..<index])
                 start = nil

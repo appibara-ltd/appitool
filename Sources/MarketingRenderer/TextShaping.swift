@@ -161,6 +161,9 @@ enum TextShaper {
         let value = scalar.value
         // Arabic-Indic digits read left-to-right like other numbers.
         if (0x0660...0x0669).contains(value) || (0x06F0...0x06F9).contains(value) { return false }
+        // The Arabic decimal and thousands separators (٫ ٬) are number separators, not letters:
+        // neutral, so between two digits they join the number ("٤٫٨" stays one run).
+        if value == 0x066B || value == 0x066C { return nil }
         if (0x0590...0x08FF).contains(value) || (0xFB1D...0xFDFF).contains(value) || (0xFE70...0xFEFF).contains(value)
             || (0x10800...0x10FFF).contains(value) || (0x1E800...0x1EFFF).contains(value) {
             return isMark(scalar) ? nil : true
@@ -256,13 +259,19 @@ enum LineBreaks {
         for index in 1..<characters.count {
             let before = characters[index - 1], after = characters[index]
             if after.isWhitespace { continue }
-            if before.isWhitespace {
+            if before.isWhitespace && !isNoBreakSpace(before) {
                 result.append(index)
             } else if (isIdeographic(before) || isIdeographic(after)) && !noBreakBefore.contains(after) && !noBreakAfter.contains(before) {
                 result.append(index)
             }
         }
         return result
+    }
+
+    /// No-break spaces (U+00A0, U+2007 figure space, U+202F narrow no-break space) keep the
+    /// words around them on one line.
+    static func isNoBreakSpace(_ character: Character) -> Bool {
+        character == "\u{A0}" || character == "\u{2007}" || character == "\u{202F}"
     }
 
     static func isIdeographic(_ character: Character) -> Bool {

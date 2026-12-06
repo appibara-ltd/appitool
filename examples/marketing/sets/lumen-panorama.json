@@ -32,16 +32,10 @@
       "path": "{locale}/ipad-pro-129",
       "width": 2048,
       "height": 2732,
-      "layout": "../layouts/tablet-portrait.json",
       "content": {
         "bezel": {
           "path": "../assets/bezel-tablet.png"
-        },
-        "images": [
-          {
-            "path": "../assets/screenshot-tablet.png"
-          }
-        ]
+        }
       }
     },
     {
@@ -59,7 +53,7 @@
   "slides": [
     {
       "name": "01-hero",
-      "layout": "../layouts/hero-center.json",
+      "layout": "../layouts/panorama-phone-1.json",
       "content": {
         "bg_gradient": {
           "type": "linear",
@@ -76,6 +70,9 @@
           ]
         },
         "images": [
+          {
+            "path": "../assets/screenshot-blue.png"
+          },
           {
             "path": "../assets/screenshot-orange.png"
           }
@@ -99,14 +96,24 @@
         ]
       },
       "targets": {
-        "android": {
-          "layout": "../layouts/android-phone.json"
+        "ipad": {
+          "layout": "../layouts/panorama-tablet-1.json",
+          "content": {
+            "images": [
+              {
+                "path": "../assets/screenshot-tablet.png"
+              },
+              {
+                "path": "../assets/screenshot-tablet.png"
+              }
+            ]
+          }
         }
       }
     },
     {
       "name": "02-presets",
-      "layout": "../layouts/frameless-pair.json",
+      "layout": "../layouts/panorama-phone-2.json",
       "content": {
         "bg_gradient": {
           "type": "linear",
@@ -124,14 +131,13 @@
         },
         "images": [
           {
-            "path": "../assets/screenshot-purple.png",
-            "bezel": "none",
-            "corner_radius": 48
+            "path": "../assets/screenshot-blue.png"
           },
           {
-            "path": "../assets/screenshot-blue.png",
-            "bezel": "none",
-            "corner_radius": 48
+            "path": "../assets/screenshot-orange.png"
+          },
+          {
+            "path": "../assets/screenshot-purple.png"
           }
         ],
         "header": "200+ film presets",
@@ -147,11 +153,29 @@
             "text": "Mono"
           }
         ]
+      },
+      "targets": {
+        "ipad": {
+          "layout": "../layouts/panorama-tablet-2.json",
+          "content": {
+            "images": [
+              {
+                "path": "../assets/screenshot-tablet.png"
+              },
+              {
+                "path": "../assets/screenshot-tablet.png"
+              },
+              {
+                "path": "../assets/screenshot-tablet.png"
+              }
+            ]
+          }
+        }
       }
     },
     {
       "name": "03-compare",
-      "layout": "../layouts/two-phones-rotated.json",
+      "layout": "../layouts/panorama-phone-3.json",
       "content": {
         "bg_gradient": {
           "type": "linear",
@@ -172,6 +196,9 @@
             "path": "../assets/screenshot-orange.png"
           },
           {
+            "path": "../assets/screenshot-purple.png"
+          },
+          {
             "path": "../assets/screenshot-green.png"
           }
         ],
@@ -187,11 +214,29 @@
             "style": "laurel"
           }
         ]
+      },
+      "targets": {
+        "ipad": {
+          "layout": "../layouts/panorama-tablet-3.json",
+          "content": {
+            "images": [
+              {
+                "path": "../assets/screenshot-tablet.png"
+              },
+              {
+                "path": "../assets/screenshot-tablet.png"
+              },
+              {
+                "path": "../assets/screenshot-tablet.png"
+              }
+            ]
+          }
+        }
       }
     },
     {
       "name": "04-batch",
-      "layout": "../layouts/three-phones-fan.json",
+      "layout": "../layouts/panorama-phone-4.json",
       "content": {
         "bg_gradient": {
           "type": "linear",
@@ -209,13 +254,13 @@
         },
         "images": [
           {
-            "path": "../assets/screenshot-blue.png"
-          },
-          {
             "path": "../assets/screenshot-purple.png"
           },
           {
-            "path": "../assets/screenshot-orange.png"
+            "path": "../assets/screenshot-green.png"
+          },
+          {
+            "path": "../assets/screenshot-blue.png"
           }
         ],
         "header": "Edit a whole shoot",
@@ -225,11 +270,29 @@
             "text": "Batch edits"
           }
         ]
+      },
+      "targets": {
+        "ipad": {
+          "layout": "../layouts/panorama-tablet-4.json",
+          "content": {
+            "images": [
+              {
+                "path": "../assets/screenshot-tablet.png"
+              },
+              {
+                "path": "../assets/screenshot-tablet.png"
+              },
+              {
+                "path": "../assets/screenshot-tablet.png"
+              }
+            ]
+          }
+        }
       }
     },
     {
       "name": "05-pro",
-      "layout": "../layouts/text-only.json",
+      "layout": "../layouts/panorama-phone-5.json",
       "content": {
         "bg_gradient": {
           "type": "linear",
@@ -245,7 +308,14 @@
             }
           ]
         },
-        "images": [],
+        "images": [
+          {
+            "path": "../assets/screenshot-green.png"
+          },
+          {
+            "path": "../assets/screenshot-orange.png"
+          }
+        ],
         "header": [
           {
             "text": "Go\n",
@@ -266,15 +336,23 @@
                 "weight": "black"
               }
             ],
-            "style": "laurel"
+            "style": "laurel",
+            "max_lines": 1
           }
         ]
       },
       "targets": {
         "ipad": {
-          "layout": "../layouts/tablet-text-only.json",
+          "layout": "../layouts/panorama-tablet-5.json",
           "content": {
-            "images": []
+            "images": [
+              {
+                "path": "../assets/screenshot-tablet.png"
+              },
+              {
+                "path": "../assets/screenshot-tablet.png"
+              }
+            ]
           }
         }
       }

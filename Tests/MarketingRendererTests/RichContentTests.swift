@@ -133,6 +133,13 @@ private let redSquare = solidPNG(width: 400, height: 400, red: 1, green: 0, blue
         #expect(text.weights == [.black, .regular])
     }
 
+    @Test func noBreakSpacesKeepWordsTogether() {
+        let text = StyledText("4.9\u{A0}/\u{A0}5 rating", style: TextStyle(weight: .regular, color: nil, opacity: 1))
+        #expect(text.words().map(\.string) == ["4.9\u{A0}/\u{A0}5", "rating"])
+        // The only break is the normal space before "rating".
+        #expect(LineBreaks.opportunities(Array("4.9\u{A0}/\u{A0}5 rating")) == [8])
+    }
+
     @Test func mixedWeightsShapeWithTheirOwnWeight() {
         let font = testFonts.font(size: 100, weight: .regular)
         let regular = TextShaper.shape("CASECLOSED", font: font, rightToLeft: false)

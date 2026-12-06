@@ -452,7 +452,8 @@
                     "color": "#F5C451"
                   }
                 ],
-                "style": "laurel"
+                "style": "laurel",
+                "max_lines": 1
               },
               {
                 "text": [
@@ -498,7 +499,8 @@
                     "color": "#F5C451"
                   }
                 ],
-                "style": "laurel"
+                "style": "laurel",
+                "max_lines": 1
               },
               {
                 "text": [
