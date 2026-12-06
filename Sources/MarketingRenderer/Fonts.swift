@@ -246,23 +246,47 @@ final class FontProvider: @unchecked Sendable {
     /// Loads the main font and the fallbacks (file path, `file://` or http(s) URL, `data:` URL or base64).
     /// Without a main font (nil or blank), the system font is used; without fallbacks, the
     /// system's color emoji font is the fallback. Each only if installed.
+    /// A source that names a `files` entry uses those bytes. With a `cache`, a font set loaded
+    /// before (same bytes) is reused with its font instances.
     static func load(
         _ source: String?, fallbacks: [String] = [], baseDirectory: URL? = nil,
+        files: [String: Data] = [:], cache: RenderCache? = nil,
         systemFont: FontFace? = systemFontFace, systemEmoji: FontFace? = systemEmojiFace
     ) async throws -> FontProvider {
         let trimmed = source?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if trimmed.isEmpty, systemFont == nil { throw MarketingRenderError.fontRequired }
-        async let given: FontFace? = trimmed.isEmpty ? nil : loadFace(trimmed, baseDirectory: baseDirectory)
-        var loadedFallbacks: [FontFace] = []
         let givenFallbacks = fallbacks.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        async let mainData: Data? = trimmed.isEmpty ? nil : fontData(trimmed, baseDirectory: baseDirectory, files: files)
+        var fallbackData: [Data] = []
         for fallback in givenFallbacks {
-            loadedFallbacks.append(try await loadFace(fallback, baseDirectory: baseDirectory))
+            fallbackData.append(try await fontData(fallback, baseDirectory: baseDirectory, files: files))
         }
-        if givenFallbacks.isEmpty, let systemEmoji {
-            loadedFallbacks.append(systemEmoji)
+        let main = try await mainData
+        let fallbackSources = givenFallbacks
+        let emoji = givenFallbacks.isEmpty ? systemEmoji : nil
+
+        func build() throws -> FontProvider {
+            func face(_ data: Data, _ source: String) throws -> FontFace {
+                guard let cache else { return try FontFace(data: data, source: source) }
+                return try cache.face(for: data) { try FontFace(data: data, source: source) }
+            }
+            var loadedFallbacks = try zip(fallbackData, fallbackSources).map { try face($0, $1) }
+            if let emoji { loadedFallbacks.append(emoji) }
+            guard let mainFace = try main.map({ try face($0, trimmed) }) ?? systemFont else { throw MarketingRenderError.fontRequired }
+            return FontProvider(main: mainFace, fallbacks: loadedFallbacks)
         }
-        guard let main = try await given ?? systemFont else { throw MarketingRenderError.fontRequired }
-        return FontProvider(main: main, fallbacks: loadedFallbacks)
+        guard let cache else { return try build() }
+        // System faces are process-wide, so only whether they take part goes in the key.
+        let key = RenderCache.FontSetKey(main: main, fallbacks: fallbackData, usesSystemEmoji: emoji != nil)
+        return try cache.provider(for: key, build: build)
+    }
+
+    private static func fontData(_ source: String, baseDirectory: URL?, files: [String: Data]) async throws -> Data {
+        if let data = files[source] { return data }
+        guard let data = try await ResourceLoader.data(for: source, baseDirectory: baseDirectory) else {
+            throw MarketingRenderError.fontNotFound(source)
+        }
+        return data
     }
 
     /// Where the system's default sans-serif font is: macOS (San Francisco, variable with
@@ -300,13 +324,6 @@ final class FontProvider: @unchecked Sendable {
             if let face = try? FontFace(mappingFile: path), accept(face) { return face }
         }
         return nil
-    }
-
-    private static func loadFace(_ source: String, baseDirectory: URL?) async throws -> FontFace {
-        guard let data = try await ResourceLoader.data(for: source, baseDirectory: baseDirectory) else {
-            throw MarketingRenderError.fontNotFound(source)
-        }
-        return try FontFace(data: data, source: source)
     }
 
     /// Whether the main font can change its weight (has a `wght` axis).

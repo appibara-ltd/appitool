@@ -18,7 +18,45 @@ enum ShadowBlur {
             let radius = (size - 1) / 2
             guard radius > 0 else { continue }
             boxPass(from: values, into: &scratch, count: height, length: width, stride: 1, lineStride: width, radius: radius)
-            boxPass(from: scratch, into: &values, count: width, length: height, stride: width, lineStride: 1, radius: radius)
+            if columnsInRowOrder {
+                verticalBoxPass(from: scratch, into: &values, width: width, height: height, radius: radius)
+            } else {
+                boxPass(from: scratch, into: &values, count: width, length: height, stride: width, lineStride: 1, radius: radius)
+            }
+        }
+    }
+
+    /// Runs the vertical pass row by row (all columns at once) instead of column by column,
+    /// which reads memory in order. Each column gets exactly the same additions in the same
+    /// order, so the result is identical; off only to compare against `boxPass` in tests.
+    @TaskLocal static var columnsInRowOrder = true
+
+    /// `boxPass` down every column of a `width` x `height` grid, one row at a time.
+    private static func verticalBoxPass(from source: [Float], into target: inout [Float], width: Int, height: Int, radius: Int) {
+        let scale = 1 / Float(2 * radius + 1)
+        var sums = [Float](repeating: 0, count: width)
+        source.withUnsafeBufferPointer { src in
+            target.withUnsafeMutableBufferPointer { dst in
+                sums.withUnsafeMutableBufferPointer { sums in
+                    for i in 0..<min(radius, height) {
+                        let row = i * width
+                        for column in 0..<width { sums[column] += src[row + column] }
+                    }
+                    for i in 0..<height {
+                        let entering = i + radius, leaving = i - radius - 1
+                        if entering < height {
+                            let row = entering * width
+                            for column in 0..<width { sums[column] += src[row + column] }
+                        }
+                        if leaving >= 0 {
+                            let row = leaving * width
+                            for column in 0..<width { sums[column] -= src[row + column] }
+                        }
+                        let row = i * width
+                        for column in 0..<width { dst[row + column] = max(0, sums[column] * scale) }
+                    }
+                }
+            }
         }
     }
 

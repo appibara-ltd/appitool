@@ -107,7 +107,7 @@ public struct MarketingContent: Codable, Equatable, Sendable {
             "text", "weight", "color", "style", "max_lines", "path", "bezel", "corner_radius", "position", "offset_x", "offset_y",
             "opacity", "leading", "trailing",
         ], overrides: [
-            "images": ["path", "offset_x", "offset_y", "opacity", "bezel", "corner_radius"],
+            "images": ["path", "offset_x", "offset_y", "opacity", "bezel", "corner_radius", "screen_anchor"],
             "bg_gradient": ["type", "angle", "center_x", "center_y", "radius", "stops", "color", "position", "opacity", "layer"],
         ])
     }
@@ -268,24 +268,34 @@ public struct ScreenshotImage: Codable, Equatable, Sendable {
     /// Rounds the corners of a frameless screenshot (output pixels). Ignored with a frame,
     /// whose screen area already gives the shape.
     public var cornerRadius: Double
+    /// With a frame, the screenshot covers the frame's screen area and the rest is cut off:
+    /// this point of the screenshot stays on the same point of the screen area (e.g. `top
+    /// center` keeps the top and cuts the bottom). Ignored without a frame.
+    public var screenAnchor: BackgroundPosition
 
     enum CodingKeys: String, CodingKey {
         case path, opacity, bezel
         case offsetX = "offset_x"
         case offsetY = "offset_y"
         case cornerRadius = "corner_radius"
+        case screenAnchor = "screen_anchor"
     }
 
-    public init(path: String = "", offsetX: Double = 0, offsetY: Double = 0, opacity: Double = 1, bezel: String = "", cornerRadius: Double = 0) {
+    public init(
+        path: String = "", offsetX: Double = 0, offsetY: Double = 0, opacity: Double = 1, bezel: String = "", cornerRadius: Double = 0,
+        screenAnchor: BackgroundPosition = .center
+    ) {
         self.path = path
         self.offsetX = offsetX
         self.offsetY = offsetY
         self.opacity = opacity
         self.bezel = bezel
         self.cornerRadius = cornerRadius
+        self.screenAnchor = screenAnchor
     }
 
-    /// Only `path` is required: no offsets, opaque, the content's bezel, square corners.
+    /// Only `path` is required: no offsets, opaque, the content's bezel, square corners,
+    /// centered on the screen area (`screen_anchor` "" also means `center`).
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         path = try container.decode(String.self, forKey: .path)
@@ -294,6 +304,9 @@ public struct ScreenshotImage: Codable, Equatable, Sendable {
         opacity = try container.decodeIfPresent(Double.self, forKey: .opacity) ?? 1
         bezel = try container.decodeIfPresent(String.self, forKey: .bezel) ?? ""
         cornerRadius = try container.decodeIfPresent(Double.self, forKey: .cornerRadius) ?? 0
+        let anchor = try container.decodeIfPresent(String.self, forKey: .screenAnchor) ?? ""
+        screenAnchor = anchor.trimmingCharacters(in: .whitespaces).isEmpty
+            ? .center : try container.decode(BackgroundPosition.self, forKey: .screenAnchor)
     }
 
     /// The frame source this image uses: its own, the content's, or nil for none.

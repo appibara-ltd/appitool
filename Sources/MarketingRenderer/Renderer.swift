@@ -26,6 +26,13 @@ public struct RenderOptions: Sendable {
     /// Lays out header, footer and tags right-to-left (right-aligned, tags placed from the
     /// right edge). The text's language is not inspected; the caller decides.
     public var rightToLeft: Bool
+    /// Image and font bytes by name: an image path or font source equal to a key uses these
+    /// bytes instead of a file, URL or base64 (e.g. the WebAssembly module, which has no
+    /// file system).
+    public var files: [String: Data]
+    /// Keeps decoded images and loaded fonts for the next render with the same `cache`.
+    /// nil decodes everything on every render.
+    public var cache: RenderCache?
 
     public init(
         font: String? = nil,
@@ -33,7 +40,9 @@ public struct RenderOptions: Sendable {
         textColor: String? = nil,
         jpegQuality: Double = 0.9,
         baseDirectory: URL? = nil,
-        rightToLeft: Bool = false
+        rightToLeft: Bool = false,
+        files: [String: Data] = [:],
+        cache: RenderCache? = nil
     ) {
         self.font = font
         self.fallbackFonts = fallbackFonts
@@ -41,6 +50,8 @@ public struct RenderOptions: Sendable {
         self.jpegQuality = jpegQuality
         self.baseDirectory = baseDirectory
         self.rightToLeft = rightToLeft
+        self.files = files
+        self.cache = cache
     }
 }
 
@@ -86,6 +97,8 @@ public struct RenderResult: Sendable {
     public let warnings: [RenderWarning]
     /// Color used for each drawn text field ("header", "tags", "footer").
     public let textColors: [String: RGBColor]
+    /// Time spent per stage, in the order the stages first ran.
+    public internal(set) var timings: [RenderTiming] = []
 }
 
 /// Renders a marketing image as JPEG with a layout loaded by `MarketingLayout.load(from:)`
@@ -108,46 +121,73 @@ func renderMarketingImage(
     options: RenderOptions,
     fonts loadedFonts: FontProvider?
 ) async throws -> RenderResult {
+    let timer = StageTimer()
+    var result = try await StageTimer.$current.withValue(timer) {
+        try await render(layout: layout, content: content, options: options, fonts: loadedFonts, timer: timer)
+    }
+    result.timings = timer.timings
+    return result
+}
+
+private func render(
+    layout: MarketingLayout, content: MarketingContent, options: RenderOptions, fonts loadedFonts: FontProvider?, timer: StageTimer
+) async throws -> RenderResult {
+    let loadStart = timer.now
     // Validate everything cheap before a possible download.
     let prepared = try PreparedRender(layout: layout, content: content, options: options)
     // Only images that have a slot are loaded.
     let sources = content.images.prefix(layout.images.count).map(\.path)
     async let fonts = fontsForRender(loadedFonts, options: options)
-    async let screenshots = loadAll(sources, baseDirectory: options.baseDirectory)
-    async let background = ImageLoader.load(content.bgImage.path, baseDirectory: options.baseDirectory)
+    async let screenshots = loadAll(sources, options: options)
+    async let background = ImageLoader.load(content.bgImage.path, baseDirectory: options.baseDirectory, files: options.files, cache: options.cache)
     // Each distinct frame is loaded and analyzed once, however many images use it. The
     // content's bezel is checked even when no image uses it, so a broken frame is reported.
     let contentBezel = content.bezel.path.trimmingCharacters(in: .whitespacesAndNewlines)
     let bezelSources = Array(Set(prepared.bezelSources.compactMap { $0 } + (contentBezel.isEmpty ? [] : [contentBezel]))).sorted()
-    async let bezelImages = loadAll(bezelSources, baseDirectory: options.baseDirectory)
-    async let leadingLaurel = prepared.needsLaurel ? ImageLoader.load(content.laurel.leading, baseDirectory: options.baseDirectory) : nil
-    async let trailingLaurel = prepared.needsLaurel ? ImageLoader.load(content.laurel.trailing, baseDirectory: options.baseDirectory) : nil
+    async let bezelImages = loadAllWithData(bezelSources, options: options)
+    async let leadingLaurel = prepared.needsLaurel ? ImageLoader.load(content.laurel.leading, baseDirectory: options.baseDirectory, files: options.files, cache: options.cache) : nil
+    async let trailingLaurel = prepared.needsLaurel ? ImageLoader.load(content.laurel.trailing, baseDirectory: options.baseDirectory, files: options.files, cache: options.cache) : nil
     var bezels: [String: BezelGeometry] = [:]
-    for (source, image) in zip(bezelSources, try await bezelImages) {
-        if let image { bezels[source] = try BezelGeometry.analyze(image, source: source) }
+    for (source, loaded) in zip(bezelSources, try await bezelImages) {
+        guard let (image, data) = loaded else { continue }
+        if let cache = options.cache {
+            bezels[source] = try cache.bezel(for: data) { try BezelGeometry.analyze(image, source: source) }
+        } else {
+            bezels[source] = try BezelGeometry.analyze(image, source: source)
+        }
     }
     var laurel: LaurelArt?
     if let leading = try await leadingLaurel, let trailing = try await trailingLaurel {
         laurel = LaurelArt(leading: leading, trailing: trailing)
     }
+    let (loadedFontSet, backgroundImage, screenshotImages) = (try await fonts, try await background, try await screenshots)
+    timer.record("load images and fonts", since: loadStart)
     return try prepared.render(
-        fonts: try await fonts, background: try await background, screenshots: try await screenshots, bezels: bezels, laurel: laurel
+        fonts: loadedFontSet, background: backgroundImage, screenshots: screenshotImages, bezels: bezels, laurel: laurel
     )
 }
 
 /// The given fonts, or the fonts of `options`, loaded.
 private func fontsForRender(_ fonts: FontProvider?, options: RenderOptions) async throws -> FontProvider {
     if let fonts { return fonts }
-    return try await FontProvider.load(options.font, fallbacks: options.fallbackFonts, baseDirectory: options.baseDirectory)
+    return try await FontProvider.load(
+        options.font, fallbacks: options.fallbackFonts, baseDirectory: options.baseDirectory, files: options.files, cache: options.cache
+    )
 }
 
 /// Loads every source concurrently, keeping their order (nil for empty sources).
-private func loadAll(_ sources: [String], baseDirectory: URL?) async throws -> [RasterImage?] {
-    try await withThrowingTaskGroup(of: (Int, RasterImage?).self) { group in
+private func loadAll(_ sources: [String], options: RenderOptions) async throws -> [RasterImage?] {
+    try await loadAllWithData(sources, options: options).map { $0?.image }
+}
+
+/// Like `loadAll`, with the bytes each image was decoded from.
+private func loadAllWithData(_ sources: [String], options: RenderOptions) async throws -> [(image: RasterImage, data: Data)?] {
+    let baseDirectory = options.baseDirectory, files = options.files, cache = options.cache
+    return try await withThrowingTaskGroup(of: (Int, (image: RasterImage, data: Data)?).self) { group in
         for (index, source) in sources.enumerated() {
-            group.addTask { (index, try await ImageLoader.load(source, baseDirectory: baseDirectory)) }
+            group.addTask { (index, try await ImageLoader.loadWithData(source, baseDirectory: baseDirectory, files: files, cache: cache)) }
         }
-        var images = [RasterImage?](repeating: nil, count: sources.count)
+        var images = [(image: RasterImage, data: Data)?](repeating: nil, count: sources.count)
         for try await (index, image) in group { images[index] = image }
         return images
     }
@@ -165,6 +205,8 @@ struct PreparedRender {
     let fixedTextColor: RGBColor?
     let jpegQuality: Double
     let rightToLeft: Bool
+    /// Keeps blurred shadows between renders (see `RenderOptions.cache`).
+    let cache: RenderCache?
     /// Non-empty tags with the layout defaults filled in.
     let tags: [(text: RichText, style: TagStyle, maxLines: Int)]
     /// Frame source of each content image that has a slot and a path (nil: no frame).
@@ -228,6 +270,7 @@ struct PreparedRender {
         }
         jpegQuality = min(1, max(0, options.jpegQuality))
         rightToLeft = options.rightToLeft
+        cache = options.cache
         self.layout = layout
         self.content = content
         metrics = LayoutMetrics(canvas: layout.canvas, width: Double(content.width), height: Double(content.height))
@@ -251,16 +294,20 @@ struct PreparedRender {
 
         // 1. Background color, 2. gradient (below_image), 3. background image (blended by
         //    its opacity), 4. gradient (above_image)
-        canvas.fill(bgColor)
-        if let gradient, gradient.layer == .belowImage { gradient.draw(on: canvas) }
+        // An opaque gradient below the image covers the background color completely.
+        let gradientHidesColor = GradientFill.opaqueShortcuts && gradient.map { $0.layer == .belowImage && $0.isOpaque } == true
+        if !gradientHidesColor { timed("background color") { canvas.fill(bgColor) } }
+        if let gradient, gradient.layer == .belowImage { timed("gradient") { gradient.draw(on: canvas) } }
         if let background, content.bgImage.opacity > 0 {
-            canvas.draw(
-                background,
-                transform: .mapping(size: background.size, to: backgroundRect(for: background)),
-                opacity: content.bgImage.opacity
-            )
+            timed("background image") {
+                canvas.draw(
+                    background,
+                    transform: .mapping(size: background.size, to: backgroundRect(for: background)),
+                    opacity: content.bgImage.opacity
+                )
+            }
         }
-        if let gradient, gradient.layer == .aboveImage { gradient.draw(on: canvas) }
+        if let gradient, gradient.layer == .aboveImage { timed("gradient") { gradient.draw(on: canvas) } }
         // 5. Screenshots in list order (later ones on top), each after its shadow. With a
         //    bezel: screenshot clipped to the bezel's screen area, then the bezel over it,
         //    faded together by the opacity.
@@ -274,9 +321,11 @@ struct PreparedRender {
 
         // 6. Texts: lay out all of them first, then pick colors from the pixels behind
         //    them (before any text is drawn), then draw.
-        let header = layoutText(content.header, slot: layout.header, fonts: fonts)
-        let footer = layoutText(content.footer, slot: layout.footer, fonts: fonts)
-        let tags = layoutTags(fonts: fonts, laurel: laurel)
+        let (header, footer, tags) = timed("text layout") {
+            (layoutText(content.header, slot: layout.header, fonts: fonts),
+             layoutText(content.footer, slot: layout.footer, fonts: fonts),
+             layoutTags(fonts: fonts, laurel: laurel))
+        }
         if header?.block.truncated == true { warnings.append(.textTruncated(field: "header")) }
         if let dropped = tags?.dropped { warnings.append(dropped) }
         if footer?.block.truncated == true { warnings.append(.textTruncated(field: "footer")) }
@@ -305,21 +354,25 @@ struct PreparedRender {
             colors[field] = chosen
             return chosen
         }
-        let headerColor = header.map { color(for: "header", area: $0.block.bounds(in: $0.box), needed: $0.block.usesSlotColor) }
-        let tagsColor = tags.flatMap { $0.items.isEmpty ? nil : color(for: "tags", area: $0.bounds, needed: $0.usesSlotColor) }
-        let footerColor = footer.map { color(for: "footer", area: $0.block.bounds(in: $0.box), needed: $0.block.usesSlotColor) }
-
-        if let header, let headerColor {
-            header.block.draw(in: canvas, box: header.box, color: headerColor)
-        }
-        if let tags, let tagsColor {
-            tags.draw(in: canvas, color: tagsColor, laurel: laurel)
-        }
-        if let footer, let footerColor {
-            footer.block.draw(in: canvas, box: footer.box, color: footerColor)
+        let (headerColor, tagsColor, footerColor) = timed("text color picking") {
+            (header.map { color(for: "header", area: $0.block.bounds(in: $0.box), needed: $0.block.usesSlotColor) },
+             tags.flatMap { $0.items.isEmpty ? nil : color(for: "tags", area: $0.bounds, needed: $0.usesSlotColor) },
+             footer.map { color(for: "footer", area: $0.block.bounds(in: $0.box), needed: $0.block.usesSlotColor) })
         }
 
-        let jpeg = try ImageCodec.encodeJPEG(canvas.image, quality: jpegQuality)
+        timed("text drawing") {
+            if let header, let headerColor {
+                header.block.draw(in: canvas, box: header.box, color: headerColor)
+            }
+            if let tags, let tagsColor {
+                tags.draw(in: canvas, color: tagsColor, laurel: laurel)
+            }
+            if let footer, let footerColor {
+                footer.block.draw(in: canvas, box: footer.box, color: footerColor)
+            }
+        }
+
+        let jpeg = try timed("jpeg encoding") { try ImageCodec.encodeJPEG(canvas.image, quality: jpegQuality) }
         return RenderResult(jpegData: jpeg, warnings: warnings, textColors: colors)
     }
 
@@ -388,7 +441,7 @@ struct PreparedRender {
         let scale = metrics.uniformScale
         let hasShadow = shadow.opacity > 0
         if !hasShadow && item.opacity >= 1 {
-            draw(on: canvas, .identity)
+            timed("screenshots and frames") { draw(on: canvas, .identity) }
             return
         }
 
@@ -405,19 +458,53 @@ struct PreparedRender {
             throw MarketingRenderError.renderFailed("an image slot is too large to draw (\(Int(area.width))x\(Int(area.height)) pixels)")
         }
         let layer = Canvas(width: Int(area.width), height: Int(area.height))
-        draw(on: layer, .translation(-area.minX, -area.minY))
+        timed("screenshots and frames") { draw(on: layer, .translation(-area.minX, -area.minY)) }
 
         if hasShadow {
             let padding = Int(reach)
-            var coverage = layer.alphaCoverage(padding: padding)
-            coverage = Coverage(
+            // The blurred alpha depends only on what was drawn on the layer (images and
+            // geometry) and the blur: a render that changes neither (e.g. a text edit) reuses it.
+            let key = cache.flatMap { _ in
+                shadowKey(screenshot: screenshot, bezel: bezel, phone: phone, plainRect: plainRect, rotation: rotation,
+                          cornerRadius: item.cornerRadius, area: area, padding: padding, sigma: sigma)
+            }
+            let blurred: (width: Int, height: Int, values: [Float])
+            if let key, let cached = cache?.shadow(for: key) {
+                blurred = cached
+            } else {
+                var coverage = timed("shadow coverage") { layer.alphaCoverage(padding: padding) }
+                timed("shadow blur") { ShadowBlur.gaussian(&coverage.values, width: coverage.width, height: coverage.height, sigma: sigma) }
+                blurred = (coverage.width, coverage.height, coverage.values)
+                if let key { cache?.storeShadow(blurred, for: key) }
+            }
+            let coverage = Coverage(
                 originX: Int(area.minX) - padding + Int(offsetX), originY: Int(area.minY) - padding + Int(offsetY),
-                width: coverage.width, height: coverage.height, values: coverage.values
+                width: blurred.width, height: blurred.height, values: blurred.values
             )
-            ShadowBlur.gaussian(&coverage.values, width: coverage.width, height: coverage.height, sigma: sigma)
-            canvas.fill(coverage, color: try RGBColor(hex: shadow.color), opacity: shadow.opacity * item.opacity)
+            let shadowColor = try RGBColor(hex: shadow.color)
+            timed("shadow fill") { canvas.fill(coverage, color: shadowColor, opacity: shadow.opacity * item.opacity) }
         }
-        canvas.composite(layer, x: Int(area.minX), y: Int(area.minY), opacity: item.opacity)
+        timed("layer compositing") { canvas.composite(layer, x: Int(area.minX), y: Int(area.minY), opacity: item.opacity) }
+    }
+
+    /// Identifies a blurred shadow: the images drawn (by their cache tags, so only cached
+    /// images qualify), where and how they were drawn, and the blur. nil without tags.
+    private func shadowKey(
+        screenshot: RasterImage, bezel: BezelGeometry?, phone: (bezel: CGRect, screen: CGRect, screenshot: CGRect)?,
+        plainRect: CGRect, rotation: Transform2D, cornerRadius: Double, area: CGRect, padding: Int, sigma: Double
+    ) -> RenderCache.ShadowKey? {
+        guard let screenshotID = screenshot.validCacheTag?.id else { return nil }
+        var bezelID: Int?
+        if let bezel {
+            guard let id = bezel.image.validCacheTag?.id else { return nil }
+            bezelID = id
+        }
+        var geometry: [Double] = []
+        for rect in [plainRect, area] + (phone.map { [$0.bezel, $0.screen, $0.screenshot] } ?? []) {
+            geometry += [rect.minX, rect.minY, rect.width, rect.height]
+        }
+        geometry += [rotation.a, rotation.b, rotation.c, rotation.d, rotation.tx, rotation.ty, cornerRadius, Double(padding), sigma]
+        return RenderCache.ShadowKey(screenshot: screenshotID, bezel: bezelID, geometry: geometry)
     }
 
     /// Background image rectangle in top-left coordinates.
@@ -457,8 +544,9 @@ struct PreparedRender {
     /// The bezel is scaled so its screen area is exactly as wide as the image slot, and the
     /// screen area's center sits on the slot's center. The slot uses the screen area's
     /// aspect ratio, so the phone's position doesn't depend on the screenshot. The
-    /// screenshot keeps its aspect ratio and is scaled from that center just enough to
-    /// cover the whole screen area; whatever falls outside it is clipped by the mask.
+    /// screenshot keeps its aspect ratio and is scaled just enough to cover the whole screen
+    /// area, its `screen_anchor` point on the same point of the screen area; whatever falls
+    /// outside it is clipped by the mask.
     func phoneLayout(
         bezel: BezelGeometry, screenshot: RasterImage, slot imageSlot: MarketingLayout.ImageSlot, item: ScreenshotImage
     ) -> (bezel: CGRect, screen: CGRect, screenshot: CGRect) {
@@ -478,7 +566,12 @@ struct PreparedRender {
         )
         let cover = max(screen.width / Double(screenshot.width), screen.height / Double(screenshot.height))
         let size = CGSize(width: Double(screenshot.width) * cover, height: Double(screenshot.height) * cover)
-        let screenshotRect = CGRect(x: screen.midX - size.width / 2, y: screen.midY - size.height / 2, width: size.width, height: size.height)
+        let anchor = item.screenAnchor
+        let screenshotRect = CGRect(
+            x: screen.minX + (screen.width - size.width) * anchor.horizontal,
+            y: screen.minY + (screen.height - size.height) * anchor.vertical,
+            width: size.width, height: size.height
+        )
         return (frame, screen, screenshotRect)
     }
 

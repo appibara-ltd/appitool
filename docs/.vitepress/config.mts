@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfigWithTheme, type DefaultTheme } from 'vitepress';
 import { readAppitoolVersion } from '../scripts/version.mjs';
 
@@ -13,6 +16,23 @@ const base = '/';
 // Single source of truth: `version:` in Sources/appitool/appitool.swift.
 const appitoolVersion = readAppitoolVersion();
 
+// docs/internal/ is gitignored: its pages exist only in local builds, never on GitHub Actions.
+// The sidebar lists them only when they exist, so CI builds have no dead links. Public pages
+// must never link to them. Each page's title is its first `# ` heading (else the file name).
+const docsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const internalDir = path.join(docsDir, 'internal');
+const internalPages: DefaultTheme.SidebarItem[] = fs.existsSync(internalDir)
+  ? fs
+      .readdirSync(internalDir)
+      .filter((file) => file.endsWith('.md'))
+      .sort()
+      .map((file) => {
+        const heading = fs.readFileSync(path.join(internalDir, file), 'utf8').match(/^#\s+(.+)$/m)?.[1];
+        const name = file.replace(/\.md$/, '');
+        return { text: heading?.trim() ?? name, link: `/internal/${name === 'index' ? '' : name}` };
+      })
+  : [];
+
 export default defineConfigWithTheme<AppitoolThemeConfig>({
   title: 'appitool',
   description: 'A unified CLI utility and release orchestration engine for Apple App Store Connect and Google Play operations.',
@@ -23,6 +43,14 @@ export default defineConfigWithTheme<AppitoolThemeConfig>({
   lastUpdated: true,
   sitemap: {
     hostname: siteUrl,
+  },
+
+  vite: {
+    server: {
+      // The local-only docs/internal pages load files from the repository (the WebAssembly build in
+      // .build/marketing-wasm, fonts, examples/marketing assets); Vite only serves docs/ by default.
+      fs: { allow: [path.resolve(docsDir, '..')] },
+    },
   },
 
   head: [
@@ -119,6 +147,7 @@ export default defineConfigWithTheme<AppitoolThemeConfig>({
           { text: 'llms-full.txt', link: `${base}llms-full.txt`, target: '_blank' },
         ],
       },
+      ...(internalPages.length > 0 ? [{ text: 'Internal (local only)', items: internalPages }] : []),
     ],
 
     socialLinks: [

@@ -288,7 +288,7 @@ A filled `images` list (each item goes into the layout's image slot with the sam
 
 ```json
 "images": [
-  { "path": "shot1.png", "offset_x": 0, "offset_y": 0, "opacity": 1, "bezel": "", "corner_radius": 0 },
+  { "path": "shot1.png", "offset_x": 0, "offset_y": 0, "opacity": 1, "bezel": "", "corner_radius": 0, "screen_anchor": "top center" },
   { "path": "shot2.png", "offset_x": -40, "offset_y": 60, "opacity": 0.85, "bezel": "none", "corner_radius": 48 }
 ]
 ```
@@ -317,6 +317,7 @@ A filled `tags` list:
 | `images[].opacity` | 0–1, default `1`. The image blends with what is behind it. With a bezel, screenshot and frame fade together as one piece (with the layout's shadow). |
 | `images[].bezel` | This image's frame: `""` (or left out) uses `bezel.path`, `"none"` draws no frame, anything else is a frame source (same sources as `images[].path`). Lets one image mix a framed phone with frameless cards, or different devices. |
 | `images[].corner_radius` | Rounds the corners of a frameless screenshot, in output pixels (clamped to half its shorter side). Default `0`. Ignored with a frame, whose screen area already gives the shape. |
+| `images[].screen_anchor` | With a frame, the screenshot is scaled to cover the frame's screen area and whatever doesn't fit is cut off. This point of the screenshot stays on the same point of the screen area: `"top center"` keeps the top (status bar) and cuts the bottom, `"center left"` keeps the left side. Same values as `bg_image.position`; `""` or left out means `"center"`. Ignored without a frame (nothing is cut off). |
 | `tags` | Tag objects. As many as fit are drawn on one row; a warning names how many were dropped. |
 | `tags[].text` | Tag text: a string or [styled spans](#styled-text-spans). `\n` forces a line break. Empty or whitespace-only tags are skipped. Laurels take the color and opacity of the tag's first span. |
 | `tags[].style` | `laurel` (text centered between two laurel branches), `plain` (text only) or `""` (the layout's default). |
@@ -562,13 +563,16 @@ Loading the module sets `globalThis.appitoolMarketing`:
 
 | Function | Returns |
 |:---|:---|
-| `render(layout, content, options?)` | `Promise<{ jpeg: Uint8Array, warnings: string[], textColors: Record<string, string> }>` |
+| `render(layout, content, options?)` | `Promise<{ jpeg: Uint8Array, warnings: string[], textColors: Record<string, string>, timings: { stage: string, ms: number }[] }>` |
 | `schema(type?)` | `{ document, path, type, description }[]` for `"layout"`, `"content"`, `"batch"` or all (the same fields as `appitool marketing schema`) |
+| `clearCache()` | Drops the decoded images and fonts kept between renders |
 
 - `layout` and `content` are JSON strings, the same formats as the files above (spans, alignment, shadows and per-image bezels included). Batch rendering is CLI-only.
 - `options.font` (required, since there is no system font) and `options.fallbackFonts` take a `Uint8Array`, a `data:` URL or base64. Add a color emoji font to `fallbackFonts` for emoji.
 - `options.files` maps image paths in the content (screenshots, `images[].bezel`, background, bezel, laurels) to `Uint8Array`s. Images can also be `data:` URLs or base64 in the content itself. The module has no network or file access, so URLs and plain paths can't be loaded.
 - `options.textColor`, `options.quality` (0–1, default 0.9) and `options.rightToLeft` work like `--text-color`, `--quality` and `--rtl`.
+- `timings` lists the time spent per render stage (loading, background, screenshots and frames, downscaling, shadows, text, JPEG encoding), in the order the stages first ran. Each stage counts only its own time, so they add up to the whole render.
+- The module keeps decoded images (and their versions shrunk to slot size), frame analyses, blurred shadows and loaded fonts between renders, keyed by their bytes (shadows also by where the device is drawn): rendering the same files again (an editor re-rendering on every change) skips decoding them, and a file replaced under the same name is decoded again. Decoded images are kept up to 256 MB (least recently used dropped first). `clearCache()` frees them; WebAssembly memory doesn't shrink, but freed memory is reused.
 
 ```js
 import { init } from "./appitool-marketing/index.js";
@@ -591,7 +595,7 @@ swift sdk install https://download.swift.org/swift-6.4.3-release/wasm-sdk/swift-
 bash scripts/build-marketing-wasm.sh <version>
 ```
 
-The script writes `.build/marketing-wasm/appitool-marketing` and `appitool-marketing-wasm.tar.gz`, the same as the release. The Docker image's `wasm` command runs it on Linux. On WebAssembly the renderer uses FoundationEssentials instead of Foundation, which leaves out ICU and keeps the module tens of MB smaller.
+The script writes `.build/marketing-wasm/appitool-marketing` and `appitool-marketing-wasm.tar.gz`, the same as the release. `mise run marketing-wasm` runs it with the current CLI version. The Docker image's `wasm` command runs it on Linux. On WebAssembly the renderer uses FoundationEssentials instead of Foundation, which leaves out ICU and keeps the module tens of MB smaller. The renderer, stb and HarfBuzz are compiled with WebAssembly SIMD (`-msimd128`), so the module needs a runtime that supports it: every current browser and Node.js 16.4+.
 
 ## Vendored libraries
 

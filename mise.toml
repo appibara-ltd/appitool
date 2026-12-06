@@ -62,6 +62,13 @@ git push origin "v$VERSION"
 echo "Released v$VERSION"
 '''
 
+[tasks.marketing-wasm]
+description = "Build the marketing renderer as WebAssembly into .build/marketing-wasm/appitool-marketing (used by the local docs/internal studio page)"
+run = '''
+VERSION=$(sed -n 's/.*version: "\([^"]*\)".*/\1/p' Sources/appitool/appitool.swift)
+bash scripts/build-marketing-wasm.sh "$VERSION"
+'''
+
 [tasks.marketing-docs-images]
 description = "Copy a selection of examples/marketing/rendered/ into docs/public/marketing/gallery/"
 run = 'bash scripts/export-marketing-docs-images.sh'

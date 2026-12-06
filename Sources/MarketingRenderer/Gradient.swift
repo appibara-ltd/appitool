@@ -63,6 +63,14 @@ struct GradientFill {
         self.stops = stops
     }
 
+    /// Every stop (and the gradient) is fully opaque, so the gradient replaces whatever is
+    /// under it: an opaque pixel's result doesn't depend on the canvas.
+    var isOpaque: Bool { stops.allSatisfy { $0.color.a == 1 } }
+
+    /// Shortcuts that give the same pixels (an opaque pixel isn't blended); off only to
+    /// compare against the plain path in tests.
+    @TaskLocal static var opaqueShortcuts = true
+
     /// Entries of the color lookup table over t = 0...1.
     private static let tableSize = 4096
 
@@ -115,6 +123,7 @@ struct GradientFill {
         let table = colorTable()
         let last = Float(Self.tableSize - 1)
         let linear = kind == .linear
+        let shortcuts = Self.opaqueShortcuts
 
         canvas.pixels.withUnsafeMutableBufferPointer { pixels in
             table.withUnsafeBufferPointer { table in
@@ -135,6 +144,14 @@ struct GradientFill {
                         guard alpha > 0 else { continue }
                         let offset = Self.dither[(y & 3) * 4 + (x & 3)]
                         let index = rowStart + x * 4
+                        if shortcuts && alpha == 1 {
+                            // keep = 0: the canvas pixel times 0 adds exactly 0 below.
+                            for channel in 0..<3 {
+                                pixels[index + channel] = UInt8(min(255, max(0, table[entry + channel] + offset + 0.5)))
+                            }
+                            pixels[index + 3] = 255
+                            continue
+                        }
                         let keep = 1 - alpha
                         for channel in 0..<3 {
                             let value = table[entry + channel] + Float(pixels[index + channel]) * keep + offset

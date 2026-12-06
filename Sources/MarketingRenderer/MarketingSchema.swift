@@ -227,6 +227,7 @@ public enum MarketingSchema {
         MarketingSchemaField("images[].opacity", "number", "0...1. With a bezel, screenshot and frame fade together. Default 1."),
         MarketingSchemaField("images[].bezel", "string", "Frame for this image: \"\" uses bezel.path, \"none\" draws none, else an image source."),
         MarketingSchemaField("images[].corner_radius", "number", ">= 0. Rounds a frameless screenshot's corners (output pixels). Default 0."),
+        MarketingSchemaField("images[].screen_anchor", "string", "With a frame, the screenshot point kept on the same point of the screen area when it's cut off (\"top center\" keeps the top). Same values as bg_image.position. Default \"center\"."),
         MarketingSchemaField("footer", "string | array", "Secondary text: a string or spans (see header[]). \"\" leaves the footer slot blank."),
         MarketingSchemaField("tags", "array", "Short labels on one row; tags that don't fit are dropped (warning)."),
         MarketingSchemaField("tags[].text", "string | array", "Required. Label, a string or spans (see header[]); \\n forces a line break. Empty tags are skipped. The first span's color and opacity also tint the laurels."),

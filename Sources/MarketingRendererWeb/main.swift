@@ -10,8 +10,9 @@ import MarketingRenderer
 JavaScriptEventLoop.installGlobalExecutor()
 
 /// `globalThis.appitoolMarketing`:
-/// - `render(layout, content, options?) -> Promise<{ jpeg: Uint8Array, warnings: string[], textColors: Record<string, string> }>`
+/// - `render(layout, content, options?) -> Promise<{ jpeg: Uint8Array, warnings: string[], textColors: Record<string, string>, timings: { stage, ms }[] }>`
 /// - `schema(type?) -> { path, type, description }[]` (`type`: "layout" or "content"; both when omitted)
+/// - `clearCache()`: drops the decoded images and fonts kept between renders
 let api = JSObject()
 api["render"] = JSClosure.async { (arguments: sending [JSValue]) async throws(JSException) -> JSValue in
     do {
@@ -22,12 +23,20 @@ api["render"] = JSClosure.async { (arguments: sending [JSValue]) async throws(JS
         throw JSException(message: String(describing: error))
     }
 }.jsValue
+api["clearCache"] = JSClosure { _ in
+    MarketingWeb.cache.removeAll()
+    return .undefined
+}.jsValue
 api["schema"] = JSClosure { arguments in
     MarketingWeb.schema(arguments.first?.string)
 }.jsValue
 JSObject.global["appitoolMarketing"] = api.jsValue
 
 enum MarketingWeb {
+    /// Decoded images, frame analyses and fonts kept between renders, keyed by their bytes:
+    /// an editor re-rendering the same files decodes each of them once.
+    static let cache = RenderCache()
+
     /// `layout` and `content` are JSON strings. Images in the content are `data:` URLs, raw
     /// base64, or names of `options.files` entries; there is no file system or network.
     ///
@@ -41,19 +50,22 @@ enum MarketingWeb {
         let options = arguments.count > 2 ? arguments[2].object : nil
 
         let layout = try MarketingLayout.decode(from: Data(layoutJSON.utf8))
-        var content = try MarketingContent.decode(from: Data(contentJSON.utf8))
-        if let files = options?.files.object {
-            content = try substitutingFiles(in: content, files: files)
-        }
+        let content = try MarketingContent.decode(from: Data(contentJSON.utf8))
+        var files = try fileBytes(options?.files.object)
 
         let quality = options?.quality.number ?? 0.9
         guard (0...1).contains(quality) else { throw MarketingRenderError.invalidQuality(quality) }
+        var font: String?
+        if let options { font = try fontSource(options.font, name: "font", files: &files) }
+        let fallbacks = try fallbackFonts(options?.fallbackFonts, files: &files)
         let renderOptions = RenderOptions(
-            font: try options.flatMap { try fontSource($0.font, name: "font") },
-            fallbackFonts: try fallbackFonts(options?.fallbackFonts),
+            font: font,
+            fallbackFonts: fallbacks,
             textColor: options?.textColor.string,
             jpegQuality: quality,
-            rightToLeft: options?.rightToLeft.boolean ?? false
+            rightToLeft: options?.rightToLeft.boolean ?? false,
+            files: files,
+            cache: cache
         )
         let result = try await renderMarketingImage(layout: layout, content: content, options: renderOptions)
 
@@ -63,6 +75,12 @@ enum MarketingWeb {
         let colors = JSObject()
         for (field, color) in result.textColors { colors[field] = color.description.jsValue }
         response["textColors"] = colors.jsValue
+        response["timings"] = result.timings.map { timing -> JSValue in
+            let object = JSObject()
+            object["stage"] = timing.stage.jsValue
+            object["ms"] = timing.milliseconds.jsValue
+            return object.jsValue
+        }.jsValue
         return response.jsValue
     }
 
@@ -81,44 +99,53 @@ enum MarketingWeb {
         return fields.jsValue
     }
 
-    /// Replaces image paths that name an `options.files` entry with that file as a `data:` URL.
-    private static func substitutingFiles(in content: MarketingContent, files: JSObject) throws -> MarketingContent {
-        func resolve(_ path: String) throws -> String {
-            guard !path.isEmpty, !files[path].isUndefined else { return path }
-            return try dataURL(files[path], name: "files[\"\(path)\"]")
+    /// `options.files` as bytes. Image paths that name an entry use them directly (no base64).
+    private static func fileBytes(_ files: JSObject?) throws -> [String: Data] {
+        guard let files, let keys = JSObject.global.Object.keys(files).object,
+              let count = keys.length.number else { return [:] }
+        var result: [String: Data] = [:]
+        for index in 0..<Int(count) {
+            guard let name = keys[index].string, !name.isEmpty else { continue }
+            let value = files[name]
+            if let string = value.string {
+                // A data: URL or base64 string under a name still works as before.
+                result[name] = try decodedString(string, name: "files[\"\(name)\"]")
+            } else {
+                result[name] = try bytes(value, name: "files[\"\(name)\"]")
+            }
         }
-        var content = content
-        for index in content.images.indices {
-            content.images[index].path = try resolve(content.images[index].path)
-            content.images[index].bezel = try resolve(content.images[index].bezel)
-        }
-        content.bgImage.path = try resolve(content.bgImage.path)
-        content.bezel.path = try resolve(content.bezel.path)
-        content.laurel.leading = try resolve(content.laurel.leading)
-        content.laurel.trailing = try resolve(content.laurel.trailing)
-        return content
+        return result
     }
 
-    private static func fallbackFonts(_ value: JSValue?) throws -> [String] {
+    private static func fallbackFonts(_ value: JSValue?, files: inout [String: Data]) throws -> [String] {
         guard let array = value?.object, let length = array.length.number else { return [] }
-        return try (0..<Int(length)).compactMap { try fontSource(array[$0], name: "fallbackFonts[\($0)]") }
+        return try (0..<Int(length)).compactMap { try fontSource(array[$0], name: "fallbackFonts[\($0)]", files: &files) }
     }
 
-    /// A font as the renderer takes it: strings pass through, bytes become a `data:` URL.
-    private static func fontSource(_ value: JSValue, name: String) throws -> String? {
+    /// A font as the renderer takes it: strings pass through, bytes go into `files` under a
+    /// reserved name (no base64 round trip).
+    private static func fontSource(_ value: JSValue, name: String, files: inout [String: Data]) throws -> String? {
         if value.isUndefined || value.isNull { return nil }
         if let string = value.string { return string }
-        return try dataURL(value, name: name)
+        let key = "\u{0}\(name)"
+        files[key] = try bytes(value, name: name)
+        return key
     }
 
-    /// Strings pass through (`data:` URL or base64); a Uint8Array becomes a base64 `data:` URL.
-    private static func dataURL(_ value: JSValue, name: String) throws -> String {
-        if let string = value.string { return string }
-        guard let object = value.object, let bytes = JSTypedArray<UInt8>(from: .object(object)) else {
+    private static func bytes(_ value: JSValue, name: String) throws -> Data {
+        guard let object = value.object, let array = JSTypedArray<UInt8>(from: .object(object)) else {
             throw JSException(message: "\(name) must be a Uint8Array, a data: URL or base64")
         }
-        let data = bytes.withUnsafeBytes { Data(buffer: $0) }
-        return "data:application/octet-stream;base64," + data.base64EncodedString()
+        return array.withUnsafeBytes { Data(buffer: $0) }
+    }
+
+    /// A `data:` URL or raw base64 string as bytes.
+    private static func decodedString(_ string: String, name: String) throws -> Data {
+        let payload = string.hasPrefix("data:") ? string.split(separator: ",", maxSplits: 1).last.map(String.init) ?? "" : string
+        guard let data = Data(base64Encoded: payload, options: .ignoreUnknownCharacters), !data.isEmpty else {
+            throw JSException(message: "\(name) must be a Uint8Array, a data: URL or base64")
+        }
+        return data
     }
 }
 #endif

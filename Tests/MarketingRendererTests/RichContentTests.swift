@@ -71,7 +71,7 @@ private let redSquare = solidPNG(width: 400, height: 400, red: 1, green: 0, blue
         content.images = [ScreenshotImage(path: "a.png")]
         let object = try JSONSerialization.jsonObject(with: content.encodedJSON()) as? [String: Any]
         let image = (object?["images"] as? [[String: Any]])?.first
-        #expect(Set(image?.keys ?? [:].keys) == ["path", "offset_x", "offset_y", "opacity", "bezel", "corner_radius"])
+        #expect(Set(image?.keys ?? [:].keys) == ["path", "offset_x", "offset_y", "opacity", "bezel", "corner_radius", "screen_anchor"])
     }
 
     @Test func layoutsWithoutTheNewKeysStillDecode() throws {
@@ -261,6 +261,28 @@ private let redSquare = solidPNG(width: 400, height: 400, red: 1, green: 0, blue
         let none = try await render(layout(), MarketingContent(images: [ScreenshotImage(path: redSquare, bezel: "none")], bezel: PhoneBezel(path: Self.bezelPNG))).0
         let plain = try await render(layout(), MarketingContent(images: [ScreenshotImage(path: redSquare)])).0
         #expect(none.jpegData == plain.jpegData)
+    }
+
+    @Test func screenAnchorPicksTheVisiblePartOfTheScreenshot() async throws {
+        // The screen area (400x933 at x 445..<845) cuts the left and right of the square
+        // screenshot (933x933): red left half, blue right half.
+        let halves = png(width: 400, height: 400) { context in
+            context.setFillColor(TestColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 200, height: 400))
+            context.setFillColor(TestColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+            context.fill(CGRect(x: 200, y: 0, width: 200, height: 400))
+        }.base64EncodedString()
+        func screen(_ anchor: BackgroundPosition) async throws -> DecodedImage {
+            try await render(layout(), MarketingContent(images: [ScreenshotImage(path: halves, screenAnchor: anchor)], bezel: PhoneBezel(path: Self.bezelPNG))).1
+        }
+        let center = try await screen(.center), left = try await screen(.centerLeft), right = try await screen(.bottomRight)
+        #expect(center.pixel(x: 500, y: 900).r > 200 && center.pixel(x: 790, y: 900).b > 200)
+        for x in [460, 645, 830] {
+            #expect(left.pixel(x: x, y: 900).r > 200 && left.pixel(x: x, y: 900).b < 60)
+            #expect(right.pixel(x: x, y: 900).b > 200 && right.pixel(x: x, y: 900).r < 60)
+        }
+        let decoded = try MarketingContent.decode(from: Data(#"{"width":1,"height":1,"images":[{"path":"a","screen_anchor":" Top  Center "},{"path":"b","screen_anchor":""}]}"#.utf8))
+        #expect(decoded.images.map(\.screenAnchor) == [.topCenter, .center])
     }
 
     @Test func cornerRadiusRoundsFramelessScreenshots() async throws {

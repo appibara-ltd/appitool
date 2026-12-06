@@ -93,6 +93,22 @@ struct RasterImage {
     let width: Int
     let height: Int
     var pixels: [UInt8]
+    /// Set on images kept by a `RenderCache`: their downscaled versions are kept there too.
+    /// Only valid while `pixels` is the cached buffer (see `validCacheTag`).
+    var cacheTag: RenderCache.ImageTag?
+
+    /// `cacheTag` if the pixels are still the cached ones. The cache keeps its own copy, so
+    /// changing a copy's pixels moves them to a new buffer (copy-on-write) and the tag no
+    /// longer matches.
+    var validCacheTag: RenderCache.ImageTag? {
+        guard let tag = cacheTag else { return nil }
+        return tag.storage == pixelStorage ? tag : nil
+    }
+
+    /// Address of the pixel buffer, which identifies it between copies.
+    var pixelStorage: UInt {
+        pixels.withUnsafeBufferPointer { UInt(bitPattern: $0.baseAddress) }
+    }
 
     init(width: Int, height: Int, pixels: [UInt8]) {
         precondition(pixels.count == width * height * 4)
@@ -164,9 +180,20 @@ struct RasterImage {
 
     /// Area-averaging downscale (each target pixel averages exactly the source area it covers).
     /// Sizes larger than the source in a dimension keep that dimension.
+    /// Images kept by a `RenderCache` are downscaled once per target size.
     func downscaled(width newWidth: Int, height newHeight: Int) -> RasterImage {
         let targetWidth = max(1, min(width, newWidth)), targetHeight = max(1, min(height, newHeight))
         if targetWidth == width && targetHeight == height { return self }
+        if let tag = validCacheTag, let cache = tag.cache {
+            return cache.downscaled(tag, width: targetWidth, height: targetHeight) {
+                areaAveraged(width: targetWidth, height: targetHeight)
+            }
+        }
+        return areaAveraged(width: targetWidth, height: targetHeight)
+    }
+
+    /// `downscaled` without the cache; both sizes are at most the source size.
+    private func areaAveraged(width targetWidth: Int, height targetHeight: Int) -> RasterImage {
         // Horizontal pass, then vertical pass, both in Float.
         let horizontal = Self.boxWeights(source: width, target: targetWidth)
         let vertical = Self.boxWeights(source: height, target: targetHeight)
@@ -237,6 +264,56 @@ struct Coverage {
     var values: [Float]
 }
 
+/// Which 8x8 tiles of an image have any non-transparent pixel, to tell in O(1) whether a
+/// bicubic sample (a 4x4 footprint, clamped at the edges like `sampleBicubic`) reads only
+/// transparent pixels.
+struct TransparentTiles {
+    static let tileShift = 3
+    let width: Int
+    let height: Int
+    let columns: Int
+    /// true where the tile has a pixel with alpha > 0.
+    let occupied: [Bool]
+
+    init?(_ image: RasterImage) {
+        let width = image.width, height = image.height
+        let columns = (width + 7) >> Self.tileShift
+        let rows = (height + 7) >> Self.tileShift
+        var occupied = [Bool](repeating: false, count: columns * rows)
+        var anyClear = false
+        image.pixels.withUnsafeBufferPointer { pixels in
+            for y in 0..<height {
+                let tileRow = (y >> Self.tileShift) * columns
+                for x in 0..<width {
+                    if pixels[(y * width + x) * 4 + 3] != 0 {
+                        occupied[tileRow + (x >> Self.tileShift)] = true
+                    } else {
+                        anyClear = true
+                    }
+                }
+            }
+        }
+        // Nothing to skip in an image without transparent pixels.
+        guard anyClear else { return nil }
+        self.width = width
+        self.height = height
+        self.columns = columns
+        self.occupied = occupied
+    }
+
+    /// Whether every pixel `sampleBicubic` reads at (x, y) is transparent.
+    @inline(__always)
+    func isClear(around x: Double, _ y: Double) -> Bool {
+        let x0 = Int(floor(x)), y0 = Int(floor(y))
+        let left = min(width - 1, max(0, x0 - 1)) >> Self.tileShift, right = min(width - 1, max(0, x0 + 2)) >> Self.tileShift
+        let top = min(height - 1, max(0, y0 - 1)) >> Self.tileShift, bottom = min(height - 1, max(0, y0 + 2)) >> Self.tileShift
+        for row in top...bottom {
+            for column in left...right where occupied[row * columns + column] { return false }
+        }
+        return true
+    }
+}
+
 /// The drawing surface: an 8-bit premultiplied RGBA bitmap.
 final class Canvas {
     let width: Int
@@ -271,6 +348,10 @@ final class Canvas {
         return x0 < x1 && y0 < y1 ? (x0, y0, x1, y1) : nil
     }
 
+    /// Skips bicubic samples that read only transparent pixels (same output); off only to
+    /// compare against the plain path in tests.
+    @TaskLocal static var skipsTransparentSamples = true
+
     /// Draws `image` mapped onto the canvas by `transform` (image pixels → canvas pixels),
     /// with `opacity` and an optional clip `mask` placed by its own transform.
     /// Shrinking uses area averaging; enlarging and rotation use bicubic sampling.
@@ -283,7 +364,7 @@ final class Canvas {
         let targetWidth = Int((Double(image.width) * scales.x).rounded(.up))
         let targetHeight = Int((Double(image.height) * scales.y).rounded(.up))
         if targetWidth < image.width || targetHeight < image.height {
-            source = image.downscaled(width: targetWidth, height: targetHeight)
+            source = timed("downscaling") { image.downscaled(width: targetWidth, height: targetHeight) }
             toCanvas = Transform2D.scale(Double(image.width) / Double(source.width), Double(image.height) / Double(source.height))
                 .then(transform)
         }
@@ -292,6 +373,9 @@ final class Canvas {
         else { return }
         let maskFromCanvas = mask.flatMap { $0.1.inverted }
         let alpha = Float(min(1, opacity))
+        // Where every source pixel a sample reads is transparent, bicubic gives exactly 0:
+        // such samples are skipped (e.g. a frame's see-through screen), same result.
+        let transparency = Self.skipsTransparentSamples ? TransparentTiles(source) : nil
         // Canvas pixels per source pixel, for antialiasing the image's own edges.
         let edgeScale = toCanvas.axisScales
         let sourceWidth = Double(source.width), sourceHeight = Double(source.height)
@@ -305,14 +389,17 @@ final class Canvas {
                         let coverX = min(1, (min(point.x, sourceWidth - point.x) * edgeScale.x + 0.5))
                         let coverY = min(1, (min(point.y, sourceHeight - point.y) * edgeScale.y + 0.5))
                         if coverX <= 0 || coverY <= 0 { continue }
-                        var sample = Self.sampleBicubic(src, source.width, source.height, point.x - 0.5, point.y - 0.5)
-                        if sample.3 <= 0 { continue }
+                        // The mask first: where it is 0 the pixel is skipped either way,
+                        // without the 16 bicubic reads.
                         var factor = alpha * Float(coverX * coverY)
                         if let mask, let maskFromCanvas {
                             let maskPoint = maskFromCanvas.apply(Double(x) + 0.5, Double(y) + 0.5)
                             factor *= Self.sampleMask(mask.0, maskPoint.x - 0.5, maskPoint.y - 0.5)
                             if factor <= 0 { continue }
                         }
+                        if let transparency, transparency.isClear(around: point.x - 0.5, point.y - 0.5) { continue }
+                        var sample = Self.sampleBicubic(src, source.width, source.height, point.x - 0.5, point.y - 0.5)
+                        if sample.3 <= 0 { continue }
                         if factor < 1 {
                             sample.0 *= factor; sample.1 *= factor; sample.2 *= factor; sample.3 *= factor
                         }

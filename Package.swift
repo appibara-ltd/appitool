@@ -8,6 +8,10 @@ let defaultSwiftSettings: [SwiftSetting] = [
     .unsafeFlags(["-Osize", "-gnone"], .when(configuration: .release)),
 ]
 
+/// WebAssembly SIMD (128-bit vectors) lets the compiler vectorize the renderer's pixel loops
+/// on WASI; every current browser and Node.js supports it.
+let wasmSIMDSwift: SwiftSetting = .unsafeFlags(["-Xcc", "-msimd128"], .when(platforms: [.wasi]))
+
 let apiSwiftSettings: [SwiftSetting] = [
     .enableUpcomingFeature("ApproachableConcurrency"),
     .unsafeFlags(["-Osize", "-gnone"], .when(configuration: .release)),
@@ -173,7 +177,7 @@ let package = Package(
         .target(
             name: "MarketingRenderer",
             dependencies: ["CHarfBuzz", "CStb"],
-            swiftSettings: defaultSwiftSettings
+            swiftSettings: defaultSwiftSettings + [wasmSIMDSwift]
         ),
         // Text shaping, font variations and glyph outlines (vendored HarfBuzz amalgamation, C++).
         .target(
@@ -185,6 +189,7 @@ let package = Package(
                 .headerSearchPath("src"),
                 // WebAssembly (wasip1) has no threads: build HarfBuzz single-threaded there.
                 .define("HB_NO_MT", .when(platforms: [.wasi])),
+                .unsafeFlags(["-msimd128"], .when(platforms: [.wasi])),
             ]
         ),
         // MarketingRenderer as a JavaScript API (WebAssembly). Build it with
@@ -204,7 +209,8 @@ let package = Package(
             name: "CStb",
             exclude: ["stb_image.h", "stb_image_write.h"],
             sources: ["stb.c"],
-            publicHeadersPath: "include"
+            publicHeadersPath: "include",
+            cSettings: [.unsafeFlags(["-msimd128"], .when(platforms: [.wasi]))]
         ),
         .executableTarget(
             name: "appitool",
