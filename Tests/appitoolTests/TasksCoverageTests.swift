@@ -474,11 +474,11 @@ struct GenerateReleaseNotesTaskCoverageTests {
             if let expected = testCase.expected {
                 #expect(output.notes.contains(expected))
             } else {
-                #expect(output.notes.contains("(#"))
                 #expect(!output.notes.contains("/commit/"))
             }
+            #expect(!output.notes.contains("(#")) // plain hashes: `#` would read as a PR/issue number on GitHub
             #expect(output.notes.contains("### 🚀 Features"))
-            #expect(output.notes.contains("* **ui**:"))
+            #expect(output.notes.contains("- **ui**:"))
             #expect(output.notes.contains("### 🔧 Other Changes"))
         }
     }
@@ -494,7 +494,7 @@ struct GenerateReleaseNotesTaskCoverageTests {
 
         let full = try await GenerateReleaseNotesTask().run(.init(workingDirectory: repo.path, outputPath: "NOTES.md", autoDetectLatestTag: false, plainText: true))
         #expect(full.source == .fullHistory)
-        #expect(try String(contentsOf: repo.appendingPathComponent("NOTES.md"), encoding: .utf8) == full.notes)
+        #expect(try String(contentsOf: repo.appendingPathComponent("NOTES.md"), encoding: .utf8) == full.notes + "\n")
 
         let absolute = repo.appendingPathComponent("abs.txt").path
         let unlimited = try await GenerateReleaseNotesTask().run(.init(workingDirectory: repo.path, outputPath: absolute, fallbackMaxCommits: 0, plainText: true))

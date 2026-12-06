@@ -11,7 +11,7 @@ struct NotesCommand: AsyncParsableCommand {
     @Option(name: .long, help: "Starting tag or revision (e.g., v1.0.0).")
     var from: String?
 
-    @Option(name: .long, help: "Ending tag or revision (defaults to HEAD if --from is given).")
+    @Option(name: .long, help: "Ending tag or revision (defaults to HEAD). A tag here starts the notes at the previous tag when --from is omitted.")
     var to: String?
 
     @Option(name: .shortAndLong, help: "Path to write the generated markdown file.")
@@ -20,6 +20,9 @@ struct NotesCommand: AsyncParsableCommand {
     @Option(name: .long, help: "Filter auto-detected tags by prefix (e.g., v, ios-v, android-).")
     var tagPrefix: String?
 
+    @Flag(name: .long, help: "Append a **Full Changelog** compare link (needs a starting tag or --from, and a web origin remote).")
+    var compareLink: Bool = false
+
     func run() async throws {
         let task = GenerateReleaseNotesTask()
         let result = try await task.run(
@@ -27,7 +30,8 @@ struct NotesCommand: AsyncParsableCommand {
                 from: from,
                 to: to,
                 outputPath: output,
-                tagPrefix: tagPrefix
+                tagPrefix: tagPrefix,
+                compareLink: compareLink
             )
         )
         let markdown = result.notes

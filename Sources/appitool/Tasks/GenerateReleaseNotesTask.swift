@@ -25,6 +25,9 @@ public struct GenerateReleaseNotesTask: Task, Sendable {
         public let includeCommitLinks: Bool?
         /// Optional maximum character length; truncates cleanly at line boundaries when exceeded.
         public let maxLength: Int?
+        /// Append a `**Full Changelog**` compare link (Markdown only) when the range starts at a tag or
+        /// `from` and `remote.origin.url` resolves to a web host. Never truncated by `maxLength`.
+        public let compareLink: Bool
 
         public init(
             from: String? = nil,
@@ -37,7 +40,8 @@ public struct GenerateReleaseNotesTask: Task, Sendable {
             fallbackMaxCommits: Int? = 20,
             plainText: Bool = false,
             includeCommitLinks: Bool? = nil,
-            maxLength: Int? = nil
+            maxLength: Int? = nil,
+            compareLink: Bool = false
         ) {
             self.from = from
             self.to = to
@@ -50,6 +54,7 @@ public struct GenerateReleaseNotesTask: Task, Sendable {
             self.plainText = plainText
             self.includeCommitLinks = includeCommitLinks
             self.maxLength = maxLength
+            self.compareLink = compareLink
         }
     }
 
@@ -93,22 +98,33 @@ public struct GenerateReleaseNotesTask: Task, Sendable {
     @discardableResult
     public func run(_ input: Input) async throws -> Output {
         let shouldIncludeLinks = input.includeCommitLinks ?? !input.plainText
-        let commitBaseURL = shouldIncludeLinks
-            ? await Self.resolveWebCommitBaseURL(workingDirectory: input.workingDirectory)
+        let wantsCompareLink = input.compareLink && !input.plainText
+        let repositoryURL = (shouldIncludeLinks || wantsCompareLink)
+            ? await Self.resolveWebRepositoryURL(workingDirectory: input.workingDirectory)
             : nil
+        let commitBaseURL = shouldIncludeLinks ? repositoryURL.map { "\($0)/commit" } : nil
 
-        var args = ["--no-pager", "log", "--no-merges", "--pretty=format:%h|%s"]
-        let targetRef = (input.to?.isEmpty == false) ? input.to! : "HEAD"
+        // Fields: short hash, subject, body (for BREAKING CHANGE footers); records end with RS.
+        var args = ["--no-pager", "log", "--no-merges", "--pretty=format:%h%x1f%s%x1f%b%x1e"]
+        let explicitTo = input.to.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+        let targetRef = explicitTo ?? "HEAD"
         let source: Source
 
         if let from = input.from?.trimmingCharacters(in: .whitespacesAndNewlines), !from.isEmpty {
             args.append("\(from)..\(targetRef)")
             source = .explicitFrom(from)
         } else if input.autoDetectLatestTag {
+            let matchArgs = Self.describeMatchArguments(tagPrefix: input.tagPrefix, excludeTagPatterns: input.excludeTagPatterns)
+            // An explicit `to` that is itself a matching tag (e.g. `--to v1.2.0`) is a release: its notes
+            // start at the previous matching tag. Without `to`, HEAD on a tag still means "nothing new".
+            var tagSearchRef = targetRef
+            if explicitTo != nil,
+               await Self.isExactlyTagged(targetRef, matchArgs: matchArgs, workingDirectory: input.workingDirectory) {
+                tagSearchRef = "\(targetRef)^"
+            }
             if let latestTag = await Self.resolveLatestTag(
-                for: targetRef,
-                tagPrefix: input.tagPrefix,
-                excludeTagPatterns: input.excludeTagPatterns,
+                for: tagSearchRef,
+                matchArgs: matchArgs,
                 workingDirectory: input.workingDirectory
             ) {
                 args.append("\(latestTag)..\(targetRef)")
@@ -134,49 +150,60 @@ public struct GenerateReleaseNotesTask: Task, Sendable {
             throw ReleaseNotesError.gitExecutionFailed(exitCode: gitResult.exitCode, message: errorMsg)
         }
 
-        let lines = gitResult.stdout.components(separatedBy: .newlines)
+        let records = gitResult.stdout.components(separatedBy: "\u{1e}")
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
 
+        var breaking = CategoryBucket()
         var features = CategoryBucket()
         var bugFixes = CategoryBucket()
+        var performance = CategoryBucket()
+        var documentation = CategoryBucket()
         var others = CategoryBucket()
 
-        for line in lines {
-            let parts = line.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
-            guard parts.count == 2 else { continue }
-            let hash = String(parts[0]).trimmingCharacters(in: .whitespaces)
-            let subject = String(parts[1]).trimmingCharacters(in: .whitespaces)
+        for record in records {
+            let fields = record.components(separatedBy: "\u{1f}")
+            guard fields.count >= 2 else { continue }
+            let hash = fields[0].trimmingCharacters(in: .whitespaces)
+            let subject = fields[1].trimmingCharacters(in: .whitespaces)
+            let body = fields.count > 2 ? fields[2] : ""
 
-            let (type, scope, description) = Self.parseCommit(subject)
+            let commit = Self.parseCommit(subject)
+            let isBreaking = commit.breaking || Self.hasBreakingFooter(body)
 
             let fullDescription: String
             if shouldIncludeLinks {
-                let hashFormatted = commitBaseURL.map { "([#\(hash)](\($0)/\(hash)))" } ?? "(#\(hash))"
-                fullDescription = "\(description) \(hashFormatted)"
+                let hashFormatted = commitBaseURL.map { "([\(hash)](\($0)/\(hash)))" } ?? "(\(hash))"
+                fullDescription = "\(commit.description) \(hashFormatted)"
             } else {
-                fullDescription = description
+                fullDescription = commit.description
             }
 
-            switch type {
-            case "feat":
-                features.add(scope: scope, description: fullDescription)
-            case "fix":
-                bugFixes.add(scope: scope, description: fullDescription)
-            default:
-                others.add(scope: scope, description: fullDescription)
+            if isBreaking {
+                breaking.add(scope: commit.scope, description: fullDescription)
+                continue
+            }
+            switch commit.type {
+            case "feat": features.add(scope: commit.scope, description: fullDescription)
+            case "fix": bugFixes.add(scope: commit.scope, description: fullDescription)
+            case "perf": performance.add(scope: commit.scope, description: fullDescription)
+            case "docs": documentation.add(scope: commit.scope, description: fullDescription)
+            default: others.add(scope: commit.scope, description: fullDescription)
             }
         }
 
         var sections: [String] = []
-        let categoryDefinitions: [(bucket: CategoryBucket, markdownTitle: String, plainTitle: String)] = [
-            (features, "### 🚀 Features", "🚀 Features"),
-            (bugFixes, "### 🐛 Bug Fixes", "🐛 Bug Fixes"),
-            (others, "### 🔧 Other Changes", "🔧 Other Changes"),
+        let categoryDefinitions: [(bucket: CategoryBucket, title: String)] = [
+            (breaking, "⚠️ Breaking Changes"),
+            (features, "🚀 Features"),
+            (bugFixes, "🐛 Bug Fixes"),
+            (performance, "⚡ Performance"),
+            (documentation, "📝 Documentation"),
+            (others, "🔧 Other Changes"),
         ]
 
         for category in categoryDefinitions {
-            let title = input.plainText ? category.plainTitle : category.markdownTitle
+            let title = input.plainText ? category.title : "### \(category.title)"
             if let rendered = category.bucket.render(title: title, plainText: input.plainText) {
                 sections.append(rendered)
             }
@@ -185,6 +212,22 @@ public struct GenerateReleaseNotesTask: Task, Sendable {
         var formattedNotes = sections.joined(separator: "\n\n")
         if let maxLength = input.maxLength {
             formattedNotes = Self.truncate(formattedNotes, maxLength: maxLength)
+        }
+
+        if wantsCompareLink, !formattedNotes.isEmpty, let repositoryURL {
+            let startRef: String? = switch source {
+            case .explicitFrom(let ref), .tag(let ref): ref
+            default: nil
+            }
+            if let startRef {
+                var endRef = targetRef
+                if let explicitTo {
+                    endRef = explicitTo
+                } else if let hash = await Self.shortHash(of: targetRef, workingDirectory: input.workingDirectory) {
+                    endRef = hash
+                }
+                formattedNotes += "\n\n**Full Changelog**: \(repositoryURL)/compare/\(startRef)...\(endRef)"
+            }
         }
 
         if let outputPath = input.outputPath {
@@ -197,7 +240,8 @@ public struct GenerateReleaseNotesTask: Task, Sendable {
             }
 
             do {
-                try formattedNotes.write(to: fileURL, atomically: true, encoding: .utf8)
+                // Files end with a newline, so text appended to them starts on its own line.
+                try (formattedNotes.isEmpty ? "" : formattedNotes + "\n").write(to: fileURL, atomically: true, encoding: .utf8)
             } catch {
                 throw ReleaseNotesError.fileWriteFailed(path: fileURL.path, error: error.localizedDescription)
             }
@@ -220,14 +264,8 @@ public struct GenerateReleaseNotesTask: Task, Sendable {
         )
     }
 
-    /// Resolves the latest matching tag at or before `targetRef` (optionally filtered by `tagPrefix` and `excludeTagPatterns`).
-    /// If `targetRef` itself sits on a matching tag, that tag is returned so `<tag>..<targetRef>` yields no commits.
-    private static func resolveLatestTag(
-        for targetRef: String,
-        tagPrefix: String?,
-        excludeTagPatterns: [String],
-        workingDirectory: String?
-    ) async -> String? {
+    /// `git describe` `--match` / `--exclude` arguments for the tag prefix and exclude patterns.
+    private static func describeMatchArguments(tagPrefix: String?, excludeTagPatterns: [String]) -> [String] {
         var matchArgs: [String] = []
         if let rawPrefix = tagPrefix?.trimmingCharacters(in: .whitespacesAndNewlines), !rawPrefix.isEmpty {
             let glob = rawPrefix.hasSuffix("*") ? rawPrefix : "\(rawPrefix)*"
@@ -239,7 +277,29 @@ public struct GenerateReleaseNotesTask: Task, Sendable {
                 matchArgs.append(contentsOf: ["--exclude", pattern])
             }
         }
+        return matchArgs
+    }
 
+    /// Whether `ref` itself carries a tag matching `matchArgs`.
+    private static func isExactlyTagged(_ ref: String, matchArgs: [String], workingDirectory: String?) async -> Bool {
+        let result = try? await runGit(arguments: ["describe", "--tags", "--exact-match"] + matchArgs + [ref], workingDirectory: workingDirectory)
+        return result?.exitCode == 0
+    }
+
+    private static func shortHash(of ref: String, workingDirectory: String?) async -> String? {
+        guard let result = try? await runGit(arguments: ["rev-parse", "--short", ref], workingDirectory: workingDirectory),
+              result.exitCode == 0 else { return nil }
+        let hash = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+        return hash.isEmpty ? nil : hash
+    }
+
+    /// Resolves the latest tag matching `matchArgs` at or before `targetRef`.
+    /// If `targetRef` itself sits on a matching tag, that tag is returned so `<tag>..<targetRef>` yields no commits.
+    private static func resolveLatestTag(
+        for targetRef: String,
+        matchArgs: [String],
+        workingDirectory: String?
+    ) async -> String? {
         guard let latest = try? await runGit(
             arguments: ["describe", "--tags", "--abbrev=0"] + matchArgs + [targetRef],
             workingDirectory: workingDirectory
@@ -253,7 +313,8 @@ public struct GenerateReleaseNotesTask: Task, Sendable {
 
     // MARK: - Remote URL Resolution
 
-    private static func resolveWebCommitBaseURL(workingDirectory: String?) async -> String? {
+    /// Web URL of `remote.origin.url` (e.g. `https://github.com/owner/repo`), nil for local or unknown remotes.
+    private static func resolveWebRepositoryURL(workingDirectory: String?) async -> String? {
         guard let result = try? await runGit(arguments: ["config", "--get", "remote.origin.url"], workingDirectory: workingDirectory),
               result.exitCode == 0 else {
             return nil
@@ -271,17 +332,17 @@ public struct GenerateReleaseNotesTask: Task, Sendable {
             if let colonIndex = withoutPrefix.firstIndex(of: ":") {
                 let host = String(withoutPrefix[..<colonIndex])
                 let path = String(withoutPrefix[withoutPrefix.index(after: colonIndex)...])
-                return "https://\(host)/\(path)/commit"
+                return "https://\(host)/\(path)"
             }
         }
 
         if raw.hasPrefix("ssh://git@") {
             let withoutPrefix = String(raw.dropFirst("ssh://git@".count))
-            return "https://\(withoutPrefix)/commit"
+            return "https://\(withoutPrefix)"
         }
 
         if raw.hasPrefix("http://") || raw.hasPrefix("https://") {
-            return "\(raw)/commit"
+            return raw
         }
 
         return nil
@@ -346,7 +407,7 @@ public struct GenerateReleaseNotesTask: Task, Sendable {
 
             for scope in scopeOrder {
                 guard let items = scoped[scope], !items.isEmpty else { continue }
-                lines.append(plainText ? "- \(scope):" : "* **\(scope)**:")
+                lines.append(plainText ? "- \(scope):" : "- **\(scope)**:")
                 for item in items {
                     lines.append("  - \(item)")
                 }
@@ -356,10 +417,10 @@ public struct GenerateReleaseNotesTask: Task, Sendable {
         }
     }
 
-    private static func parseCommit(_ line: String) -> (type: String, scope: String?, description: String) {
-        guard let regex = try? NSRegularExpression(pattern: #"^([a-zA-Z0-9_-]+)(?:\(([^)]+)\))?!?:[ \t]*(.*)$"#),
+    private static func parseCommit(_ line: String) -> (type: String, scope: String?, breaking: Bool, description: String) {
+        guard let regex = try? NSRegularExpression(pattern: #"^([a-zA-Z0-9_-]+)(?:\(([^)]+)\))?(!)?:[ \t]*(.*)$"#),
               let match = regex.firstMatch(in: line, range: NSRange(line.startIndex..<line.endIndex, in: line)) else {
-            return ("other", nil, line)
+            return ("other", nil, false, line)
         }
 
         func substring(at index: Int) -> String? {
@@ -371,8 +432,17 @@ public struct GenerateReleaseNotesTask: Task, Sendable {
 
         let type = substring(at: 1)?.lowercased() ?? "other"
         let scope = substring(at: 2)
-        let description = substring(at: 3) ?? line
+        let breaking = substring(at: 3) != nil
+        let description = substring(at: 4) ?? line
 
-        return (type, scope, description)
+        return (type, scope, breaking, description)
+    }
+
+    /// A Conventional Commits `BREAKING CHANGE:` (or `BREAKING-CHANGE:`) footer in the commit body.
+    private static func hasBreakingFooter(_ body: String) -> Bool {
+        body.components(separatedBy: .newlines).contains { line in
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            return trimmed.hasPrefix("BREAKING CHANGE:") || trimmed.hasPrefix("BREAKING-CHANGE:")
+        }
     }
 }

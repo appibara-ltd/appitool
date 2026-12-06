@@ -224,20 +224,15 @@ jobs:
           subject-path: 'appitool-*.tar.gz'
 
       # Release notes from the commits since the previous v* tag, written by this release's own
-      # `appitool notes` (Conventional Commit categories, commit links). Without a previous tag
-      # (first release, or after old tags were removed) they cover the last 20 commits.
+      # `appitool notes` (`--to <tag>` starts at the previous tag; categories, commit links and a
+      # compare link). Without a previous tag they cover the last 20 commits, with no compare link.
       - name: Write Release Notes
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/appitool-bin"
           tar -xzf appitool-linux-x86_64.tar.gz -C "$RUNNER_TEMP/appitool-bin"
-          PREV=$(git describe --tags --abbrev=0 --match 'v*' "$TAG^" 2>/dev/null || true)
-          FROM=${PREV:-$(git rev-list --max-count=21 "$TAG" | tail -n 1)}
-          "$RUNNER_TEMP/appitool-bin/appitool" notes --from "$FROM" --to "$TAG" -o release-notes.md || true
-          [ -s release-notes.md ] || echo "No changes since ${PREV:-the previous release}." > release-notes.md
-          if [ -n "$PREV" ]; then
-            printf '\n\n**Full Changelog**: %s/%s/compare/%s...%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PREV" "$TAG" >> release-notes.md
-          fi
+          "$RUNNER_TEMP/appitool-bin/appitool" notes --to "$TAG" --tag-prefix v --compare-link -o release-notes.md
+          [ -s release-notes.md ] || echo "No changes since the previous release." > release-notes.md
           cat release-notes.md
 
       - name: Create GitHub Release
