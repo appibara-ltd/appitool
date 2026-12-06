@@ -99,11 +99,9 @@ The most used variables:
 APPLE_KEY_ID=2X9R4HXF34
 APPLE_ISSUER_ID=57246542-96fe-1a63-e053-0824d011072a
 APPLE_KEY=./AuthKey_2X9R4HXF34.p8
-APPLE_BUNDLE_ID=com.example.app
 
 # Google Play / Firebase service account
 GOOGLE_KEY=./service-account.json
-GOOGLE_PACKAGE_NAME=com.example.app
 
 # Firebase App Distribution (adhoc)
 FIREBASE_IOS_APP_ID=1:1234567890:ios:abcdef1234567890
