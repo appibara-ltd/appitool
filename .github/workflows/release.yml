@@ -60,7 +60,9 @@ jobs:
           echo "ref=refs/tags/$TAG" >> "$GITHUB_OUTPUT"
 
   # Release gate: the full test suite on the tagged commit. Coverage is not uploaded, so a Codecov
-  # outage cannot block a release.
+  # outage cannot block a release. The builds below run alongside it (they don't wait for it);
+  # publish-release waits for both, so nothing is published unless the tests pass. Its static Linux
+  # build check is skipped: build-linux builds every architecture.
   test:
     name: Tests
     needs: prepare
@@ -68,11 +70,12 @@ jobs:
     with:
       ref: ${{ needs.prepare.outputs.ref }}
       coverage: false
+      skip-linux-build: true
     secrets: inherit
 
   build-macos:
     name: Build macOS (arm64)
-    needs: [prepare, test]
+    needs: prepare
     runs-on: macos-latest
     steps:
       - name: Checkout Code
@@ -102,7 +105,7 @@ jobs:
 
   build-linux:
     name: Build Linux (${{ matrix.arch }})
-    needs: [prepare, test]
+    needs: prepare
     strategy:
       matrix:
         include:
@@ -137,7 +140,7 @@ jobs:
   # MarketingRenderer as a WebAssembly module with JavaScript glue (browsers and Node.js).
   build-wasm:
     name: Build Marketing WebAssembly
-    needs: [prepare, test]
+    needs: prepare
     runs-on: ubuntu-24.04
     # Keep the tag in sync with SWIFT_VERSION: the Wasm SDK must match the toolchain exactly.
     container: swift:6.4.3-noble
@@ -186,7 +189,7 @@ jobs:
 
   publish-release:
     name: Publish GitHub Release
-    needs: [prepare, build-macos, build-linux, build-wasm]
+    needs: [prepare, test, build-macos, build-linux, build-wasm]
     runs-on: ubuntu-latest
     permissions:
       contents: write

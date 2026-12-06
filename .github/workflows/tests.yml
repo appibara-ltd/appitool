@@ -14,6 +14,10 @@ on:
         description: Upload coverage to Codecov. The release gate turns it off so a Codecov outage cannot block a release.
         type: boolean
         default: true
+      skip-linux-build:
+        description: Skip the static Linux build check. The release gate sets it because release.yml builds every Linux architecture itself.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -81,6 +85,8 @@ jobs:
   # before release time. One architecture is enough: both share the same sources and patches.
   build-linux:
     name: Build Linux (x86_64)
+    # Inverted input: on pull_request/workflow_dispatch `inputs.skip-linux-build` is empty, and `!` of empty is true.
+    if: ${{ !inputs.skip-linux-build }}
     runs-on: ubuntu-24.04
     # Official Swift image: no toolchain download. Keep the tag in sync with SWIFT_VERSION.
     container: swift:6.4.3-noble
