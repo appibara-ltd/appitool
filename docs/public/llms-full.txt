@@ -1,7 +1,7 @@
 # appitool — Complete CLI Documentation
 
 > Unified CLI utility for Apple App Store Connect and Google Play operations.
-> Version: 0.12.2
+> Version: 0.12.3
 > Generated automatically from VitePress Markdown documentation.
 
 ---
