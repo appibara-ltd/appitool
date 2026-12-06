@@ -1,0 +1,3 @@
+# Vendored C libraries (MarketingRenderer): left out of GitHub's language statistics.
+Sources/CHarfBuzz/** linguist-vendored
+Sources/CStb/** linguist-vendored

@@ -141,38 +141,38 @@
 == sets/inkwell (examples/marketing/sets/inkwell.json)
 🔄 Rendering 40 image(s): 5 slide(s), 2 locale(s), 8 folder(s)...
   [1/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-61/02-organize.jpg
-  [2/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-69/02-organize.jpg
-  [3/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/android-phone/01-hero.jpg
+  [2/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/android-phone/01-hero.jpg
+  [3/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-69/02-organize.jpg
   [4/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/android-phone/01-hero.jpg
-  [5/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-61/01-hero.jpg
-  [6/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-61/01-hero.jpg
+  [5/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-61/01-hero.jpg
+  [6/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-61/01-hero.jpg
   [7/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-69/01-hero.jpg
   [8/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-69/01-hero.jpg
   [9/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/android-phone/02-organize.jpg
-  [10/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-69/02-organize.jpg
-  [11/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-61/02-organize.jpg
-  [12/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/android-phone/02-organize.jpg
-  [13/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/ipad-pro-129/01-hero.jpg
-  [14/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/ipad-pro-129/01-hero.jpg
+  [10/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-61/02-organize.jpg
+  [11/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/android-phone/02-organize.jpg
+  [12/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-69/02-organize.jpg
+  [13/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/ipad-pro-129/01-hero.jpg
+  [14/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/ipad-pro-129/01-hero.jpg
   [15/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-61/03-sync.jpg
-  [16/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-69/03-sync.jpg
-  [17/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/android-phone/03-sync.jpg
+  [16/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/android-phone/03-sync.jpg
+  [17/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-69/03-sync.jpg
   [18/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-61/03-sync.jpg
-  [19/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/ipad-pro-129/02-organize.jpg
-  [20/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-69/03-sync.jpg
-  [21/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/ipad-pro-129/02-organize.jpg
-  [22/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/android-phone/03-sync.jpg
+  [19/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/ipad-pro-129/02-organize.jpg
+  [20/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/ipad-pro-129/02-organize.jpg
+  [21/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-69/03-sync.jpg
+  [22/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-69/04-focus.jpg
   [23/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-61/04-focus.jpg
-  [24/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-69/04-focus.jpg
+  [24/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/android-phone/03-sync.jpg
   [25/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/android-phone/04-focus.jpg
   [26/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-61/04-focus.jpg
-  [27/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/ipad-pro-129/03-sync.jpg
-  [28/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-69/05-loved.jpg
+  [27/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-61/05-loved.jpg
+  [28/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/ipad-pro-129/03-sync.jpg
   [29/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-69/04-focus.jpg
-  [30/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-61/05-loved.jpg
+  [30/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-69/05-loved.jpg
   [31/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/android-phone/04-focus.jpg
-  [32/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-69/05-loved.jpg
-  [33/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-61/05-loved.jpg
+  [32/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-61/05-loved.jpg
+  [33/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-69/05-loved.jpg
   [34/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/android-phone/05-loved.jpg
   [35/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/android-phone/05-loved.jpg
   [36/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/ipad-pro-129/05-loved.jpg
@@ -187,39 +187,39 @@
   [2/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/android-phone/01-hero.jpg
   [3/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-61/01-hero.jpg
   [4/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-61/01-hero.jpg
-  [5/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-69/01-hero.jpg
-  [6/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-69/01-hero.jpg
-  [7/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-61/02-streaks.jpg
+  [5/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-69/01-hero.jpg
+  [6/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-61/02-streaks.jpg
+  [7/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-69/01-hero.jpg
   [8/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-69/02-streaks.jpg
-  [9/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/ipad-pro-129/01-hero.jpg
+  [9/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/ipad-pro-129/01-hero.jpg
   [10/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/android-phone/02-streaks.jpg
-  [11/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/ipad-pro-129/01-hero.jpg
-  [12/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-61/02-streaks.jpg
-  [13/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/android-phone/02-streaks.jpg
-  [14/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-69/02-streaks.jpg
+  [11/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/ipad-pro-129/01-hero.jpg
+  [12/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/android-phone/02-streaks.jpg
+  [13/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-69/02-streaks.jpg
+  [14/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-61/02-streaks.jpg
   [15/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/ipad-pro-129/02-streaks.jpg
-  [16/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/ipad-pro-129/02-streaks.jpg
+  [16/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-69/03-insights.jpg
   [17/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-61/03-insights.jpg
-  [18/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-69/03-insights.jpg
+  [18/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/ipad-pro-129/02-streaks.jpg
   [19/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/android-phone/03-insights.jpg
-  [20/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/android-phone/03-insights.jpg
-  [21/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-61/03-insights.jpg
-  [22/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-69/04-together.jpg
-  [23/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-61/04-together.jpg
-  [24/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/ipad-pro-129/03-insights.jpg
-  [25/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-69/03-insights.jpg
-  [26/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-69/05-free.jpg
-  [27/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/android-phone/04-together.jpg
+  [20/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-69/04-together.jpg
+  [21/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/android-phone/03-insights.jpg
+  [22/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/ipad-pro-129/03-insights.jpg
+  [23/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/android-phone/04-together.jpg
+  [24/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-61/04-together.jpg
+  [25/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-61/03-insights.jpg
+  [26/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-69/03-insights.jpg
+  [27/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-69/05-free.jpg
   [28/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-61/05-free.jpg
   [29/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/ipad-pro-129/03-insights.jpg
-  [30/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/android-phone/05-free.jpg
-  [31/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-69/05-free.jpg
-  [32/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-69/04-together.jpg
-  [33/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/android-phone/04-together.jpg
+  [30/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-69/04-together.jpg
+  [31/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/android-phone/05-free.jpg
+  [32/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-69/05-free.jpg
+  [33/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-61/04-together.jpg
   [34/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-61/05-free.jpg
-  [35/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/ipad-pro-129/05-free.jpg
-  [36/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-61/04-together.jpg
-  [37/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/android-phone/05-free.jpg
+  [35/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/android-phone/05-free.jpg
+  [36/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/ipad-pro-129/05-free.jpg
+  [37/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/android-phone/04-together.jpg
   [38/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/ipad-pro-129/05-free.jpg
   [39/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/ipad-pro-129/04-together.jpg
   [40/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/ipad-pro-129/04-together.jpg
@@ -229,51 +229,51 @@
   [1/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/android-phone/01-hero.jpg
   [2/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-61/01-hero.jpg
   [3/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/android-phone/02-presets.jpg
-  [4/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-61/02-presets.jpg
+  [4/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-61/03-compare.jpg
   [5/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-69/01-hero.jpg
-  [6/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-61/03-compare.jpg
+  [6/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-61/02-presets.jpg
   [7/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-69/03-compare.jpg
   [8/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-69/02-presets.jpg
   [9/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/android-phone/03-compare.jpg
-  [10/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-61/04-batch.jpg
-  [11/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/ipad-pro-129/02-presets.jpg
-  [12/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/android-phone/05-pro.jpg
-  [13/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/ipad-pro-129/01-hero.jpg
-  [14/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-69/05-pro.jpg
-  [15/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/android-phone/04-batch.jpg
-  [16/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-61/05-pro.jpg
-  [17/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-69/04-batch.jpg
-  [18/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/ipad-pro-129/04-batch.jpg
-  [19/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/ipad-pro-129/05-pro.jpg
-  [20/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/ipad-pro-129/03-compare.jpg
+  [10/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-61/05-pro.jpg
+  [11/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/android-phone/04-batch.jpg
+  [12/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/ipad-pro-129/01-hero.jpg
+  [13/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-61/04-batch.jpg
+  [14/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-69/04-batch.jpg
+  [15/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-69/05-pro.jpg
+  [16/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/ipad-pro-129/02-presets.jpg
+  [17/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/android-phone/05-pro.jpg
+  [18/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/ipad-pro-129/03-compare.jpg
+  [19/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/ipad-pro-129/04-batch.jpg
+  [20/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/ipad-pro-129/05-pro.jpg
 🟢 Rendered 20 image(s).
 == batch/store (examples/marketing/batch/store.json)
 🔄 Rendering 27 image(s): 3 slide(s), 3 locale(s), 9 folder(s)...
-  [1/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/ar/phone/01-hero.jpg
-  [2/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/en-US/phone/01-hero.jpg
+  [1/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/en-US/phone/01-hero.jpg
+  [2/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/ar/phone/01-hero.jpg
   [3/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/tr/phone/01-hero.jpg
-  [4/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/ar/iphone-65/01-hero.jpg
-  [5/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/en-US/iphone-65/01-hero.jpg
+  [4/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/en-US/iphone-65/01-hero.jpg
+  [5/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/ar/iphone-65/01-hero.jpg
   [6/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/en-US/iphone-69/01-hero.jpg
   [7/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/tr/iphone-65/01-hero.jpg
   [8/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/ar/iphone-69/01-hero.jpg
   [9/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/tr/iphone-69/01-hero.jpg
   [10/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/ar/iphone-69/02-sharing.jpg
-  [11/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/ar/phone/02-sharing.jpg
-  [12/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/ar/iphone-65/02-sharing.jpg
-  [13/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/en-US/iphone-65/02-sharing.jpg
-  [14/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/en-US/phone/02-sharing.jpg
-  [15/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/ar/iphone-65/03-focus.jpg
-  [16/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/ar/iphone-69/03-focus.jpg
+  [11/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/ar/iphone-65/02-sharing.jpg
+  [12/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/ar/phone/02-sharing.jpg
+  [13/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/ar/iphone-69/03-focus.jpg
+  [14/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/ar/iphone-65/03-focus.jpg
+  [15/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/en-US/phone/02-sharing.jpg
+  [16/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/en-US/iphone-65/02-sharing.jpg
   [17/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/tr/phone/02-sharing.jpg
   [18/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/en-US/iphone-69/02-sharing.jpg
   [19/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/tr/iphone-65/02-sharing.jpg
-  [20/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/tr/iphone-69/02-sharing.jpg
-  [21/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/en-US/phone/03-focus.jpg
-  [22/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/en-US/iphone-69/03-focus.jpg
-  [23/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/ar/phone/03-focus.jpg
-  [24/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/tr/phone/03-focus.jpg
-  [25/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/en-US/iphone-65/03-focus.jpg
+  [20/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/ar/phone/03-focus.jpg
+  [21/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/tr/iphone-69/02-sharing.jpg
+  [22/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/en-US/phone/03-focus.jpg
+  [23/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/en-US/iphone-69/03-focus.jpg
+  [24/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/en-US/iphone-65/03-focus.jpg
+  [25/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/tr/phone/03-focus.jpg
   [26/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/tr/iphone-65/03-focus.jpg
   [27/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/tr/iphone-69/03-focus.jpg
 🟢 Rendered 27 image(s).
