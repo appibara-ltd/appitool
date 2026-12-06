@@ -1,0 +1,33 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "Opacity and offsets",
+  "footer": "left: opacity 0.4, offset (40, -60) · right: offset (-30, 120)",
+  "images": [
+    {
+      "path": "../assets/screenshot-blue.png",
+      "opacity": 0.4,
+      "offset_x": 40,
+      "offset_y": -60
+    },
+    {
+      "path": "../assets/screenshot-green.png",
+      "offset_x": -30,
+      "offset_y": 120
+    }
+  ],
+  "bg_color": "#2D1B4E",
+  "bezel": {
+    "path": "../assets/iphone-bezels/iPhone 17/lavender.png"
+  },
+  "tags": [
+    {
+      "text": "Faded",
+      "style": "laurel"
+    }
+  ],
+  "laurel": {
+    "leading": "../assets/laurel-leading.png",
+    "trailing": "../assets/laurel-trailing.png"
+  }
+}

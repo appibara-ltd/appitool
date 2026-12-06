@@ -1,0 +1,330 @@
+== 01-minimal: contents/minimal.json + layouts/hero-center.json 
+🔄 Rendering examples/marketing/contents/minimal.json with layout examples/marketing/layouts/hero-center.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/01-minimal.jpg
+== 02-minimal-image: contents/minimal-image.json + layouts/hero-center.json 
+🔄 Rendering examples/marketing/contents/minimal-image.json with layout examples/marketing/layouts/hero-center.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/02-minimal-image.jpg
+== 03-hero: contents/hero.json + layouts/hero-center.json 
+🔄 Rendering examples/marketing/contents/hero.json with layout examples/marketing/layouts/hero-center.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/03-hero.jpg
+== 04-classic-every-key: contents/classic.json + layouts/classic-leading.json 
+🔄 Rendering examples/marketing/contents/classic.json with layout examples/marketing/layouts/classic-leading.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/04-classic-every-key.jpg
+== 05-trailing-text: contents/trailing.json + layouts/trailing-bottom-text.json 
+🔄 Rendering examples/marketing/contents/trailing.json with layout examples/marketing/layouts/trailing-bottom-text.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/05-trailing-text.jpg
+== 06-span-weights: contents/spans-weights.json + layouts/text-only.json 
+🔄 Rendering examples/marketing/contents/spans-weights.json with layout examples/marketing/layouts/text-only.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/06-span-weights.jpg
+== 07-span-colors-opacity: contents/spans-colors.json + layouts/text-only.json 
+🔄 Rendering examples/marketing/contents/spans-colors.json with layout examples/marketing/layouts/text-only.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/07-span-colors-opacity.jpg
+== 08-span-colors-text-color: contents/spans-colors.json + layouts/text-only.json --text-color #FF9F0A
+🔄 Rendering examples/marketing/contents/spans-colors.json with layout examples/marketing/layouts/text-only.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/08-span-colors-text-color.jpg
+== 09-kerning-across-colors: contents/kerning.json + layouts/text-only.json --text-color #FFFFFF
+🔄 Rendering examples/marketing/contents/kerning.json with layout examples/marketing/layouts/text-only.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/09-kerning-across-colors.jpg
+== 10-newlines: contents/newlines.json + layouts/classic-leading.json 
+🔄 Rendering examples/marketing/contents/newlines.json with layout examples/marketing/layouts/classic-leading.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/10-newlines.jpg
+== 11-long-text-truncated: contents/long-text.json + layouts/tight-text.json 
+🔄 Rendering examples/marketing/contents/long-text.json with layout examples/marketing/layouts/tight-text.json...
+🟡 header is too long for its slot and was truncated with "…".
+🟡 footer is too long for its slot and was truncated with "…".
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/11-long-text-truncated.jpg
+== 27-tags-overflow: contents/tags-overflow.json + layouts/classic-leading.json 
+🔄 Rendering examples/marketing/contents/tags-overflow.json with layout examples/marketing/layouts/classic-leading.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/27-tags-overflow.jpg
+== 28-short-hex: contents/short-hex.json + layouts/classic-leading.json 
+🔄 Rendering examples/marketing/contents/short-hex.json with layout examples/marketing/layouts/classic-leading.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/28-short-hex.jpg
+== 39-static-font-weights: contents/spans-weights.json + layouts/text-only.json --font /System/Library/Fonts/Supplemental/Arial.ttf
+🔄 Rendering examples/marketing/contents/spans-weights.json with layout examples/marketing/layouts/text-only.json...
+🟡 The font has no weight axis, so the layout weights (regular, medium, semibold, bold, heavy, black) are not applied. Use a variable font to get them.
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/39-static-font-weights.jpg
+== 14-two-phones-per-image-bezel: contents/two-phones.json + layouts/two-phones-rotated.json 
+🔄 Rendering examples/marketing/contents/two-phones.json with layout examples/marketing/layouts/two-phones-rotated.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/14-two-phones-per-image-bezel.jpg
+== 15-three-phones-mixed-frames: contents/three-phones.json + layouts/three-phones-fan.json 
+🔄 Rendering examples/marketing/contents/three-phones.json with layout examples/marketing/layouts/three-phones-fan.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/15-three-phones-mixed-frames.jpg
+== 16-frameless-corners: contents/frameless.json + layouts/frameless-pair.json 
+🔄 Rendering examples/marketing/contents/frameless.json with layout examples/marketing/layouts/frameless-pair.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/16-frameless-corners.jpg
+== 17-opacity-offsets: contents/opacity-offsets.json + layouts/two-phones-rotated.json 
+🔄 Rendering examples/marketing/contents/opacity-offsets.json with layout examples/marketing/layouts/two-phones-rotated.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/17-opacity-offsets.jpg
+== 18-blank-slot: contents/blank-slot.json + layouts/three-phones-fan.json 
+🔄 Rendering examples/marketing/contents/blank-slot.json with layout examples/marketing/layouts/three-phones-fan.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/18-blank-slot.jpg
+== 19-extra-images-warn: contents/extra-images.json + layouts/hero-center.json 
+🔄 Rendering examples/marketing/contents/extra-images.json with layout examples/marketing/layouts/hero-center.json...
+🟡 The content has 3 images but the layout has only 1 image slots; the rest were not drawn.
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/19-extra-images-warn.jpg
+== 31-bleed-tilted: contents/bleed.json + layouts/bleed-tilted.json 
+🔄 Rendering examples/marketing/contents/bleed.json with layout examples/marketing/layouts/bleed-tilted.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/31-bleed-tilted.jpg
+== 32-anchors-pivots: contents/anchors.json + layouts/anchor-grid.json 
+🔄 Rendering examples/marketing/contents/anchors.json with layout examples/marketing/layouts/anchor-grid.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/32-anchors-pivots.jpg
+== 12-bg-image-cover: contents/bg-night.json + layouts/hero-center.json 
+🔄 Rendering examples/marketing/contents/bg-night.json with layout examples/marketing/layouts/hero-center.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/12-bg-image-cover.jpg
+== 13-bg-small-positioned: contents/bg-checker.json + layouts/classic-leading.json 
+🔄 Rendering examples/marketing/contents/bg-checker.json with layout examples/marketing/layouts/classic-leading.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/13-bg-small-positioned.jpg
+== 26-light-gradient: contents/sunrise.json + layouts/hero-center.json 
+🔄 Rendering examples/marketing/contents/sunrise.json with layout examples/marketing/layouts/hero-center.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/26-light-gradient.jpg
+== 25-auto-text-color: contents/auto-color.json + layouts/trailing-bottom-text.json 
+🔄 Rendering examples/marketing/contents/auto-color.json with layout examples/marketing/layouts/trailing-bottom-text.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/25-auto-text-color.jpg
+== 40-gradient-linear: contents/gradient-linear.json + layouts/hero-center.json 
+🔄 Rendering examples/marketing/contents/gradient-linear.json with layout examples/marketing/layouts/hero-center.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/40-gradient-linear.jpg
+== 41-gradient-radial: contents/gradient-radial.json + layouts/hero-center.json 
+🔄 Rendering examples/marketing/contents/gradient-radial.json with layout examples/marketing/layouts/hero-center.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/41-gradient-radial.jpg
+== 42-gradient-scrim-above-image: contents/gradient-scrim.json + layouts/trailing-bottom-text.json 
+🔄 Rendering examples/marketing/contents/gradient-scrim.json with layout examples/marketing/layouts/trailing-bottom-text.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/42-gradient-scrim-above-image.jpg
+== 43-gradient-below-image: contents/gradient-below-image.json + layouts/classic-leading.json --text-color #1C1C1E
+🔄 Rendering examples/marketing/contents/gradient-below-image.json with layout examples/marketing/layouts/classic-leading.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/43-gradient-below-image.jpg
+== 44-gradient-hard-stops: contents/gradient-hard-stops.json + layouts/text-only.json 
+🔄 Rendering examples/marketing/contents/gradient-hard-stops.json with layout examples/marketing/layouts/text-only.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/44-gradient-hard-stops.jpg
+== 45-gradient-dark-no-banding: contents/gradient-dark-banding.json + layouts/text-only.json 
+🔄 Rendering examples/marketing/contents/gradient-dark-banding.json with layout examples/marketing/layouts/text-only.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/45-gradient-dark-no-banding.jpg
+== 20-emoji: contents/emoji.json + layouts/text-only.json 
+🔄 Rendering examples/marketing/contents/emoji.json with layout examples/marketing/layouts/text-only.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/20-emoji.jpg
+== 21-arabic-rtl: contents/arabic.json + layouts/classic-leading.json --rtl
+🔄 Rendering examples/marketing/contents/arabic.json with layout examples/marketing/layouts/classic-leading.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/21-arabic-rtl.jpg
+== 22-arabic-rtl-centered: contents/arabic.json + layouts/hero-center.json --rtl
+🔄 Rendering examples/marketing/contents/arabic.json with layout examples/marketing/layouts/hero-center.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/22-arabic-rtl-centered.jpg
+== 23-bidi-ltr: contents/bidi.json + layouts/classic-leading.json 
+🔄 Rendering examples/marketing/contents/bidi.json with layout examples/marketing/layouts/classic-leading.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/23-bidi-ltr.jpg
+== 24-cjk: contents/cjk.json + layouts/text-only.json 
+🔄 Rendering examples/marketing/contents/cjk.json with layout examples/marketing/layouts/text-only.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/24-cjk.jpg
+== 29-tablet: contents/tablet.json + layouts/tablet-portrait.json 
+🔄 Rendering examples/marketing/contents/tablet.json with layout examples/marketing/layouts/tablet-portrait.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/29-tablet.jpg
+== 30-landscape: contents/landscape.json + layouts/landscape.json 
+🔄 Rendering examples/marketing/contents/landscape.json with layout examples/marketing/layouts/landscape.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/30-landscape.jpg
+== 33-android: contents/android.json + layouts/android-phone.json 
+🔄 Rendering examples/marketing/contents/android.json with layout examples/marketing/layouts/android-phone.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/33-android.jpg
+== 34-hero-1320x2868: contents/hero-1320x2868.json + layouts/hero-center.json 
+🔄 Rendering examples/marketing/contents/hero-1320x2868.json with layout examples/marketing/layouts/hero-center.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/34-hero-1320x2868.jpg
+== 35-hero-1242x2208: contents/hero-1242x2208.json + layouts/hero-center.json 
+🔄 Rendering examples/marketing/contents/hero-1242x2208.json with layout examples/marketing/layouts/hero-center.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/35-hero-1242x2208.jpg
+== 36-hero-1080x1920: contents/hero-1080x1920.json + layouts/hero-center.json 
+🔄 Rendering examples/marketing/contents/hero-1080x1920.json with layout examples/marketing/layouts/hero-center.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/36-hero-1080x1920.jpg
+== 37-hero-on-android-layout: contents/hero.json + layouts/android-phone.json 
+🔄 Rendering examples/marketing/contents/hero.json with layout examples/marketing/layouts/android-phone.json...
+🟡 Size 1290x2796 has a very different aspect ratio from the layout canvas; the layout may look off.
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/37-hero-on-android-layout.jpg
+== 38-low-quality: contents/hero.json + layouts/hero-center.json --quality 0.3
+🔄 Rendering examples/marketing/contents/hero.json with layout examples/marketing/layouts/hero-center.json...
+🟢 Marketing image saved to: /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/38-low-quality.jpg
+== sets/inkwell (examples/marketing/sets/inkwell.json)
+🔄 Rendering 40 image(s): 5 slide(s), 2 locale(s), 8 folder(s)...
+  [1/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-61/02-organize.jpg
+  [2/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/android-phone/01-hero.jpg
+  [3/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-69/02-organize.jpg
+  [4/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/android-phone/01-hero.jpg
+  [5/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-61/01-hero.jpg
+  [6/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-61/01-hero.jpg
+  [7/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-69/01-hero.jpg
+  [8/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-69/01-hero.jpg
+  [9/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/android-phone/02-organize.jpg
+  [10/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/android-phone/02-organize.jpg
+  [11/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-61/02-organize.jpg
+  [12/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-69/02-organize.jpg
+  [13/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/ipad-pro-129/01-hero.jpg
+  [14/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/ipad-pro-129/01-hero.jpg
+  [15/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-61/03-sync.jpg
+  [16/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-69/03-sync.jpg
+  [17/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/android-phone/03-sync.jpg
+  [18/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/ipad-pro-129/02-organize.jpg
+  [19/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-61/03-sync.jpg
+  [20/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/ipad-pro-129/02-organize.jpg
+  [21/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-69/03-sync.jpg
+  [22/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-61/04-focus.jpg
+  [23/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-69/04-focus.jpg
+  [24/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/android-phone/03-sync.jpg
+  [25/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/ipad-pro-129/03-sync.jpg
+  [26/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/android-phone/04-focus.jpg
+  [27/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-69/05-loved.jpg
+  [28/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/iphone-61/05-loved.jpg
+  [29/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-69/04-focus.jpg
+  [30/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/android-phone/04-focus.jpg
+  [31/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-61/04-focus.jpg
+  [32/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/android-phone/05-loved.jpg
+  [33/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-61/05-loved.jpg
+  [34/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/iphone-69/05-loved.jpg
+  [35/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/android-phone/05-loved.jpg
+  [36/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/ipad-pro-129/05-loved.jpg
+  [37/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/ipad-pro-129/03-sync.jpg
+  [38/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/ipad-pro-129/05-loved.jpg
+  [39/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/en-US/ipad-pro-129/04-focus.jpg
+  [40/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/inkwell/tr/ipad-pro-129/04-focus.jpg
+🟢 Rendered 40 image(s).
+== sets/pulse (examples/marketing/sets/pulse.json)
+🔄 Rendering 40 image(s): 5 slide(s), 2 locale(s), 8 folder(s)...
+  [1/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/android-phone/01-hero.jpg
+  [2/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/android-phone/01-hero.jpg
+  [3/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-61/01-hero.jpg
+  [4/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-61/01-hero.jpg
+  [5/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-69/01-hero.jpg
+  [6/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-61/02-streaks.jpg
+  [7/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-69/01-hero.jpg
+  [8/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-69/02-streaks.jpg
+  [9/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/android-phone/02-streaks.jpg
+  [10/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/ipad-pro-129/01-hero.jpg
+  [11/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/ipad-pro-129/01-hero.jpg
+  [12/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-61/02-streaks.jpg
+  [13/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/android-phone/02-streaks.jpg
+  [14/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-69/02-streaks.jpg
+  [15/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/ipad-pro-129/02-streaks.jpg
+  [16/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-61/03-insights.jpg
+  [17/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/ipad-pro-129/02-streaks.jpg
+  [18/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-69/03-insights.jpg
+  [19/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/android-phone/03-insights.jpg
+  [20/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/ipad-pro-129/03-insights.jpg
+  [21/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/android-phone/03-insights.jpg
+  [22/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-69/04-together.jpg
+  [23/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-61/04-together.jpg
+  [24/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-61/03-insights.jpg
+  [25/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/android-phone/04-together.jpg
+  [26/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-69/03-insights.jpg
+  [27/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-61/05-free.jpg
+  [28/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/ipad-pro-129/03-insights.jpg
+  [29/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/iphone-69/05-free.jpg
+  [30/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-61/04-together.jpg
+  [31/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/android-phone/05-free.jpg
+  [32/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-61/05-free.jpg
+  [33/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-69/05-free.jpg
+  [34/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/android-phone/04-together.jpg
+  [35/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/iphone-69/04-together.jpg
+  [36/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/android-phone/05-free.jpg
+  [37/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/ipad-pro-129/05-free.jpg
+  [38/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/ipad-pro-129/05-free.jpg
+  [39/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/ar/ipad-pro-129/04-together.jpg
+  [40/40] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/pulse/en-US/ipad-pro-129/04-together.jpg
+🟢 Rendered 40 image(s).
+== sets/lumen-panorama (examples/marketing/sets/lumen-panorama.json)
+🔄 Rendering 20 image(s): 5 slide(s), 1 locale(s), 4 folder(s)...
+  [1/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/android-phone/02-presets.jpg
+  [2/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-61/02-presets.jpg
+  [3/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/android-phone/01-hero.jpg
+  [4/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-69/02-presets.jpg
+  [5/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-61/01-hero.jpg
+  [6/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-69/01-hero.jpg
+  [7/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-61/03-compare.jpg
+  [8/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-69/05-pro.jpg
+  [9/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-69/03-compare.jpg
+  [10/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-61/05-pro.jpg
+  [11/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/android-phone/03-compare.jpg
+  [12/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/android-phone/05-pro.jpg
+  [13/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/ipad-pro-129/02-presets.jpg
+  [14/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/ipad-pro-129/01-hero.jpg
+  [15/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/android-phone/04-batch.jpg
+  [16/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/ipad-pro-129/05-pro.jpg
+  [17/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-61/04-batch.jpg
+  [18/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/iphone-69/04-batch.jpg
+  [19/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/ipad-pro-129/03-compare.jpg
+  [20/20] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/sets/lumen-panorama/en-US/ipad-pro-129/04-batch.jpg
+🟢 Rendered 20 image(s).
+== batch/store (examples/marketing/batch/store.json)
+🔄 Rendering 27 image(s): 3 slide(s), 3 locale(s), 9 folder(s)...
+  [1/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/ar/phone/01-hero.jpg
+  [2/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/en-US/phone/01-hero.jpg
+  [3/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/en-US/iphone-65/01-hero.jpg
+  [4/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/tr/phone/01-hero.jpg
+  [5/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/ar/iphone-65/01-hero.jpg
+  [6/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/ar/iphone-69/01-hero.jpg
+  [7/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/tr/iphone-65/01-hero.jpg
+  [8/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/en-US/iphone-69/01-hero.jpg
+  [9/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/tr/iphone-69/01-hero.jpg
+  [10/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/ar/iphone-69/02-sharing.jpg
+  [11/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/ar/phone/02-sharing.jpg
+  [12/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/en-US/phone/02-sharing.jpg
+  [13/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/ar/iphone-65/03-focus.jpg
+  [14/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/ar/iphone-65/02-sharing.jpg
+  [15/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/en-US/iphone-65/02-sharing.jpg
+  [16/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/ar/iphone-69/03-focus.jpg
+  [17/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/tr/phone/02-sharing.jpg
+  [18/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/ar/phone/03-focus.jpg
+  [19/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/en-US/iphone-69/02-sharing.jpg
+  [20/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/tr/iphone-65/02-sharing.jpg
+  [21/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/tr/iphone-69/02-sharing.jpg
+  [22/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/en-US/phone/03-focus.jpg
+  [23/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/en-US/iphone-69/03-focus.jpg
+  [24/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/google/tr/phone/03-focus.jpg
+  [25/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/en-US/iphone-65/03-focus.jpg
+  [26/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/tr/iphone-65/03-focus.jpg
+  [27/27] /Users/tumerorkun/projects/appibara/appitool/examples/marketing/rendered/batch/store/apple/tr/iphone-69/03-focus.jpg
+🟢 Rendered 27 image(s).
+== invalid/content-bad-color
+🔄 Rendering examples/marketing/invalid/content-bad-color.json with layout examples/marketing/layouts/hero-center.json...
+Error: Invalid color "#GGGGGG". Use #RRGGBB or #RGB.
+== invalid/content-broken-bezel
+🔄 Rendering examples/marketing/invalid/content-broken-bezel.json with layout examples/marketing/layouts/hero-center.json...
+Error: Bezel ../assets/bezel-broken.png has no transparent screen area enclosed by the frame at its center.
+== invalid/content-gradient-descending
+🔄 Rendering examples/marketing/invalid/content-gradient-descending.json with layout examples/marketing/layouts/hero-center.json...
+Error: Invalid content: bg_gradient.stops[1].position must not be smaller than the previous stop's (0.8)
+== invalid/content-gradient-one-stop
+🔄 Rendering examples/marketing/invalid/content-gradient-one-stop.json with layout examples/marketing/layouts/hero-center.json...
+Error: Invalid content: bg_gradient.stops needs at least 2 stops, got 1
+== invalid/content-gradient-unknown-layer
+🔄 Rendering examples/marketing/invalid/content-gradient-unknown-layer.json with layout examples/marketing/layouts/hero-center.json...
+Error: Invalid content: invalid value for "bg_gradient.layer": Cannot initialize Layer from invalid String value top
+== invalid/content-laurel-missing
+🔄 Rendering examples/marketing/invalid/content-laurel-missing.json with layout examples/marketing/layouts/hero-center.json...
+Error: Invalid content: some tags use the laurel style but laurel.leading and laurel.trailing is empty
+== invalid/content-missing-image
+🔄 Rendering examples/marketing/invalid/content-missing-image.json with layout examples/marketing/layouts/hero-center.json...
+Error: Image not found or not recognized: "../assets/does-not-exist.png". Use an http(s) URL, file path, file:// URL, data: URL or base64.
+== invalid/content-missing-width
+🔄 Rendering examples/marketing/invalid/content-missing-width.json with layout examples/marketing/layouts/hero-center.json...
+Error: Invalid content: missing key "width"
+== invalid/content-negative-radius
+🔄 Rendering examples/marketing/invalid/content-negative-radius.json with layout examples/marketing/layouts/hero-center.json...
+Error: Invalid content: images[0].corner_radius must be a number >= 0, got -10.0
+== invalid/content-size-too-small
+🔄 Rendering examples/marketing/invalid/content-size-too-small.json with layout examples/marketing/layouts/hero-center.json...
+Error: Invalid size 50x50. Width and height must be between 100 and 8000 pixels.
+== invalid/content-span-bad-color
+🔄 Rendering examples/marketing/invalid/content-span-bad-color.json with layout examples/marketing/layouts/hero-center.json...
+Error: Invalid content: header[0].color "red" is not a valid color. Use #RRGGBB or #RGB.
+== invalid/content-span-opacity
+🔄 Rendering examples/marketing/invalid/content-span-opacity.json with layout examples/marketing/layouts/hero-center.json...
+Error: Invalid content: header[0].opacity must be between 0 and 1, got 1.5
+== invalid/content-unknown-tag-style
+🔄 Rendering examples/marketing/invalid/content-unknown-tag-style.json with layout examples/marketing/layouts/hero-center.json...
+Error: Invalid content: invalid value for "tags[0].style": "pill" is not a valid tag style. Use "laurel", "plain" or "" for the layout default.
+== invalid/layout-frame-outside-canvas
+🔄 Rendering examples/marketing/contents/minimal.json with layout examples/marketing/invalid/layout-frame-outside-canvas.json...
+Error: Invalid layout: footer.frame must be inside the 1290x2796 canvas
+== invalid/layout-shadow-opacity
+🔄 Rendering examples/marketing/contents/minimal.json with layout examples/marketing/invalid/layout-shadow-opacity.json...
+Error: Invalid layout: images[0].shadow.opacity must be between 0 and 1
+== invalid/layout-unknown-alignment
+🔄 Rendering examples/marketing/contents/minimal.json with layout examples/marketing/invalid/layout-unknown-alignment.json...
+Error: Invalid layout: invalid value for "header.alignment": Cannot initialize TextAlignment from invalid String value justify
+== invalid/layout-version-2
+🔄 Rendering examples/marketing/contents/minimal.json with layout examples/marketing/invalid/layout-version-2.json...
+Error: Invalid layout: unsupported version 2, expected 1

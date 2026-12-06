@@ -1,0 +1,283 @@
+{
+  "version": 1,
+  "render": {
+    "font": "https://raw.githubusercontent.com/google/fonts/6183fc0d26361f6ddfd6f6b7a736e1467c6d8a43/ofl/roboto/Roboto%5Bwdth,wght%5D.ttf",
+    "text_color": "#FFFFFF"
+  },
+  "content": {
+    "bezel": {
+      "path": "../assets/iphone-bezels/iPhone 18 Pro Max/Glacier.png"
+    },
+    "laurel": {
+      "leading": "../assets/laurel-leading.png",
+      "trailing": "../assets/laurel-trailing.png"
+    }
+  },
+  "locales": {
+    "en-US": {}
+  },
+  "targets": [
+    {
+      "path": "{locale}/iphone-69",
+      "width": 1320,
+      "height": 2868
+    },
+    {
+      "path": "{locale}/iphone-61",
+      "width": 1179,
+      "height": 2556
+    },
+    {
+      "name": "ipad",
+      "path": "{locale}/ipad-pro-129",
+      "width": 2048,
+      "height": 2732,
+      "layout": "../layouts/tablet-portrait.json",
+      "content": {
+        "bezel": {
+          "path": "../assets/bezel-tablet.png"
+        },
+        "images": [
+          {
+            "path": "../assets/screenshot-tablet.png"
+          }
+        ]
+      }
+    },
+    {
+      "name": "android",
+      "path": "{locale}/android-phone",
+      "width": 1080,
+      "height": 1920,
+      "content": {
+        "bezel": {
+          "path": "../assets/bezel-phone.png"
+        }
+      }
+    }
+  ],
+  "slides": [
+    {
+      "name": "01-hero",
+      "layout": "../layouts/hero-center.json",
+      "content": {
+        "bg_gradient": {
+          "type": "linear",
+          "angle": 90,
+          "stops": [
+            {
+              "color": "#1A0B2E",
+              "position": 0
+            },
+            {
+              "color": "#4A1A5C",
+              "position": 1
+            }
+          ]
+        },
+        "images": [
+          {
+            "path": "../assets/screenshot-orange.png"
+          }
+        ],
+        "header": [
+          {
+            "text": "Lumen",
+            "weight": "black"
+          },
+          {
+            "text": "\nPhoto editor",
+            "weight": "regular"
+          }
+        ],
+        "footer": "Pro edits in a tap.",
+        "tags": [
+          {
+            "text": "Editors' Choice",
+            "style": "laurel"
+          }
+        ]
+      },
+      "targets": {
+        "android": {
+          "layout": "../layouts/android-phone.json"
+        }
+      }
+    },
+    {
+      "name": "02-presets",
+      "layout": "../layouts/frameless-pair.json",
+      "content": {
+        "bg_gradient": {
+          "type": "linear",
+          "angle": 90,
+          "stops": [
+            {
+              "color": "#4A1A5C",
+              "position": 0
+            },
+            {
+              "color": "#9C2A6B",
+              "position": 1
+            }
+          ]
+        },
+        "images": [
+          {
+            "path": "../assets/screenshot-purple.png",
+            "bezel": "none",
+            "corner_radius": 48
+          },
+          {
+            "path": "../assets/screenshot-blue.png",
+            "bezel": "none",
+            "corner_radius": 48
+          }
+        ],
+        "header": "200+ film presets",
+        "footer": "Hand-made looks from classic film stocks.",
+        "tags": [
+          {
+            "text": "Film"
+          },
+          {
+            "text": "Analog"
+          },
+          {
+            "text": "Mono"
+          }
+        ]
+      }
+    },
+    {
+      "name": "03-compare",
+      "layout": "../layouts/two-phones-rotated.json",
+      "content": {
+        "bg_gradient": {
+          "type": "linear",
+          "angle": 90,
+          "stops": [
+            {
+              "color": "#9C2A6B",
+              "position": 0
+            },
+            {
+              "color": "#E0475B",
+              "position": 1
+            }
+          ]
+        },
+        "images": [
+          {
+            "path": "../assets/screenshot-orange.png"
+          },
+          {
+            "path": "../assets/screenshot-green.png"
+          }
+        ],
+        "header": "Before and after",
+        "footer": "Swipe to compare every adjustment.",
+        "tags": [
+          {
+            "text": "Masks",
+            "style": "laurel"
+          },
+          {
+            "text": "Curves",
+            "style": "laurel"
+          }
+        ]
+      }
+    },
+    {
+      "name": "04-batch",
+      "layout": "../layouts/three-phones-fan.json",
+      "content": {
+        "bg_gradient": {
+          "type": "linear",
+          "angle": 90,
+          "stops": [
+            {
+              "color": "#E0475B",
+              "position": 0
+            },
+            {
+              "color": "#F7944B",
+              "position": 1
+            }
+          ]
+        },
+        "images": [
+          {
+            "path": "../assets/screenshot-blue.png"
+          },
+          {
+            "path": "../assets/screenshot-purple.png"
+          },
+          {
+            "path": "../assets/screenshot-orange.png"
+          }
+        ],
+        "header": "Edit a whole shoot",
+        "footer": "Copy edits across hundreds of photos.",
+        "tags": [
+          {
+            "text": "Batch edits"
+          }
+        ]
+      }
+    },
+    {
+      "name": "05-pro",
+      "layout": "../layouts/text-only.json",
+      "content": {
+        "bg_gradient": {
+          "type": "linear",
+          "angle": 90,
+          "stops": [
+            {
+              "color": "#F7944B",
+              "position": 0
+            },
+            {
+              "color": "#FFD36B",
+              "position": 1
+            }
+          ]
+        },
+        "images": [],
+        "header": [
+          {
+            "text": "Go\n",
+            "weight": "regular"
+          },
+          {
+            "text": "Pro",
+            "weight": "black",
+            "color": "#1A0B2E"
+          }
+        ],
+        "footer": "Free 7-day trial · cancel anytime",
+        "tags": [
+          {
+            "text": [
+              {
+                "text": "4.9 / 5",
+                "weight": "black"
+              }
+            ],
+            "style": "laurel"
+          }
+        ]
+      },
+      "targets": {
+        "ipad": {
+          "layout": "../layouts/tablet-text-only.json",
+          "content": {
+            "images": []
+          }
+        }
+      }
+    }
+  ]
+}

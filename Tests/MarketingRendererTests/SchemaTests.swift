@@ -35,6 +35,7 @@ private func keyPaths(of json: Data) throws -> Set<String> {
         content.images = [ScreenshotImage(path: "shot.png")]
         content.header = RichText(spans: [TextSpan(text: "CASE", weight: .black, color: "#F5C451", opacity: 0.9)])
         content.tags = [Tag(text: "Award", style: .laurel, maxLines: 1)]
+        content.bgGradient.stops = [BackgroundGradient.Stop(color: "#000000", position: 0), BackgroundGradient.Stop(color: "#FFFFFF", position: 1)]
         let documented: Set<String> = Set(MarketingSchema.fields(for: .content).map(\.path))
         let encoded: Set<String> = try keyPaths(of: content.encodedJSON())
         #expect(documented == encoded)

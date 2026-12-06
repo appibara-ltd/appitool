@@ -1,0 +1,50 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "bg_color": "#0D2B26",
+  "images": [
+    {
+      "path": "../assets/screenshot-green.png"
+    }
+  ],
+  "bezel": {
+    "path": "../assets/iphone-bezels/iPhone 18 Pro/Burgundy.png"
+  },
+  "header": [
+    {
+      "text": "اكتب ",
+      "weight": "regular"
+    },
+    {
+      "text": "أسرع",
+      "weight": "black",
+      "color": "#F5C451"
+    },
+    {
+      "text": " من أي وقت مضى"
+    }
+  ],
+  "footer": [
+    {
+      "text": "مر",
+      "color": "#64D2FF"
+    },
+    {
+      "text": "حبا بك في iPhone 16 — أكثر من 100 قالب"
+    }
+  ],
+  "tags": [
+    {
+      "text": "تطبيق اليوم",
+      "style": "laurel"
+    },
+    {
+      "text": "اختيار المحررين",
+      "style": "laurel"
+    }
+  ],
+  "laurel": {
+    "leading": "../assets/laurel-leading.png",
+    "trailing": "../assets/laurel-trailing.png"
+  }
+}

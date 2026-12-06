@@ -1,0 +1,33 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "Share lists with family",
+  "footer": "Changes show up instantly.",
+  "images": [
+    {
+      "path": "../assets/screenshot-blue.png"
+    },
+    {
+      "path": "../assets/screenshot-green.png",
+      "bezel": "../assets/iphone-bezels/iPhone Air/Light_Gold.png"
+    }
+  ],
+  "bg_color": "#101828",
+  "bezel": {
+    "path": "../assets/iphone-bezels/iPhone 17 Pro Max/silver.png"
+  },
+  "tags": [
+    {
+      "text": "Family Sharing",
+      "style": "laurel"
+    },
+    {
+      "text": "iCloud Sync",
+      "style": "laurel"
+    }
+  ],
+  "laurel": {
+    "leading": "../assets/laurel-leading.png",
+    "trailing": "../assets/laurel-trailing.png"
+  }
+}

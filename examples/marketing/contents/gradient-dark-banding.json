@@ -1,0 +1,18 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "Slow dark gradient",
+  "footer": "#111114 → #1C1C22 over the full height: dithered, no bands",
+  "bg_gradient": {
+    "stops": [
+      {
+        "color": "#111114",
+        "position": 0
+      },
+      {
+        "color": "#1C1C22",
+        "position": 1
+      }
+    ]
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "canvas": {
+    "width": 1290,
+    "height": 2796
+  },
+  "header": {
+    "frame": {
+      "x": 100,
+      "y": 140,
+      "width": 1090,
+      "height": 420
+    },
+    "font": {
+      "max_size": 140,
+      "min_size": 70,
+      "weight": "heavy"
+    },
+    "line_height": 1.0,
+    "max_lines": 3,
+    "alignment": "leading"
+  },
+  "tags": {
+    "frame": {
+      "x": 100,
+      "y": 790,
+      "width": 1090,
+      "height": 110
+    },
+    "font": {
+      "size": 32,
+      "weight": "semibold"
+    },
+    "style": "plain",
+    "max_lines": 1,
+    "min_gap": 20,
+    "distribution": "leading"
+  },
+  "images": [
+    {
+      "width": 1100,
+      "anchor": "center",
+      "x": 900,
+      "y": 1950,
+      "rotation": {
+        "anchor": "center",
+        "degree": 25
+      },
+      "shadow": {
+        "color": "#FF2D95",
+        "opacity": 0.7,
+        "blur": 200,
+        "offset_x": -60,
+        "offset_y": 80
+      }
+    },
+    {
+      "width": 600,
+      "anchor": "bottom right",
+      "x": 1290,
+      "y": 2796,
+      "rotation": {
+        "anchor": "bottom right",
+        "degree": -30
+      },
+      "shadow": {
+        "color": "#000000",
+        "opacity": 0.5,
+        "blur": 60,
+        "offset_x": 0,
+        "offset_y": 0
+      }
+    }
+  ],
+  "footer": {
+    "frame": {
+      "x": 100,
+      "y": 570,
+      "width": 1090,
+      "height": 200
+    },
+    "font": {
+      "max_size": 56,
+      "min_size": 34,
+      "weight": "medium"
+    },
+    "line_height": 1.15,
+    "max_lines": 2,
+    "alignment": "leading"
+  }
+}

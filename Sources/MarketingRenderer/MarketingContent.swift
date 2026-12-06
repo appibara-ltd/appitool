@@ -28,6 +28,8 @@ public struct MarketingContent: Codable, Equatable, Sendable {
     /// Background color as hex (`#RRGGBB` or `#RGB`). Empty means white.
     /// Drawn behind `bgImage`; visible wherever the image doesn't cover the canvas.
     public var bgColor: String
+    /// Optional gradient over `bgColor`, below or above `bgImage`. No stops means none.
+    public var bgGradient: BackgroundGradient
     /// Optional background image, drawn over `bgColor`. Empty `path` means no image.
     public var bgImage: BackgroundImage
     /// Optional phone frame drawn around the screenshot, above it and below the texts.
@@ -39,6 +41,7 @@ public struct MarketingContent: Codable, Equatable, Sendable {
     enum CodingKeys: String, CodingKey {
         case width, height, header, images, footer, tags
         case bgColor = "bg_color"
+        case bgGradient = "bg_gradient"
         case bgImage = "bg_image"
         case bezel, laurel
     }
@@ -51,6 +54,7 @@ public struct MarketingContent: Codable, Equatable, Sendable {
         footer: RichText = "",
         tags: [Tag] = [],
         bgColor: String = "",
+        bgGradient: BackgroundGradient = BackgroundGradient(),
         bgImage: BackgroundImage = BackgroundImage(),
         bezel: PhoneBezel = PhoneBezel(),
         laurel: LaurelImages = LaurelImages()
@@ -62,6 +66,7 @@ public struct MarketingContent: Codable, Equatable, Sendable {
         self.footer = footer
         self.tags = tags
         self.bgColor = bgColor
+        self.bgGradient = bgGradient
         self.bgImage = bgImage
         self.bezel = bezel
         self.laurel = laurel
@@ -77,6 +82,7 @@ public struct MarketingContent: Codable, Equatable, Sendable {
         footer = try container.decodeIfPresent(RichText.self, forKey: .footer) ?? ""
         tags = try container.decodeIfPresent([Tag].self, forKey: .tags) ?? []
         bgColor = try container.decodeIfPresent(String.self, forKey: .bgColor) ?? ""
+        bgGradient = try container.decodeIfPresent(BackgroundGradient.self, forKey: .bgGradient) ?? BackgroundGradient()
         bgImage = try container.decodeIfPresent(BackgroundImage.self, forKey: .bgImage) ?? BackgroundImage()
         bezel = try container.decodeIfPresent(PhoneBezel.self, forKey: .bezel) ?? PhoneBezel()
         laurel = try container.decodeIfPresent(LaurelImages.self, forKey: .laurel) ?? LaurelImages()
@@ -97,10 +103,106 @@ public struct MarketingContent: Codable, Equatable, Sendable {
     /// Pretty-printed JSON with keys in the documented order.
     public func encodedJSON() throws -> Data {
         try OrderedJSON.encode(self, keyOrder: [
-            "width", "height", "header", "images", "footer", "tags", "bg_color", "bg_image", "bezel", "laurel",
+            "width", "height", "header", "images", "footer", "tags", "bg_color", "bg_gradient", "bg_image", "bezel", "laurel",
             "text", "weight", "color", "style", "max_lines", "path", "bezel", "corner_radius", "position", "offset_x", "offset_y",
             "opacity", "leading", "trailing",
-        ], overrides: ["images": ["path", "offset_x", "offset_y", "opacity", "bezel", "corner_radius"]])
+        ], overrides: [
+            "images": ["path", "offset_x", "offset_y", "opacity", "bezel", "corner_radius"],
+            "bg_gradient": ["type", "angle", "center_x", "center_y", "radius", "stops", "color", "position", "opacity", "layer"],
+        ])
+    }
+}
+
+/// A linear or radial color gradient filling the canvas, drawn over `bg_color` and below
+/// (or above) `bg_image`. Stops are interpolated like CSS gradients (premultiplied sRGB).
+public struct BackgroundGradient: Codable, Equatable, Sendable {
+    public enum Kind: String, Codable, CaseIterable, Sendable {
+        /// Along a line through the canvas center at `angle`.
+        case linear
+        /// Outward from (`center_x`, `center_y`) to `radius`.
+        case radial
+    }
+
+    /// Where the gradient goes relative to the background image.
+    public enum Layer: String, Codable, CaseIterable, Sendable {
+        /// Over `bg_color`, under `bg_image`.
+        case belowImage = "below_image"
+        /// Over `bg_image` (e.g. a scrim behind the texts), under the screenshots.
+        case aboveImage = "above_image"
+    }
+
+    /// One color of the gradient.
+    public struct Stop: Codable, Equatable, Sendable {
+        /// Hex color (`#RRGGBB` or `#RGB`).
+        public var color: String
+        /// 0 (gradient start) ... 1 (end). Stops must be in ascending order.
+        public var position: Double
+        /// 0 (transparent) ... 1 (opaque).
+        public var opacity: Double
+
+        enum CodingKeys: String, CodingKey { case color, position, opacity }
+
+        public init(color: String, position: Double, opacity: Double = 1) {
+            self.color = color
+            self.position = position
+            self.opacity = opacity
+        }
+
+        /// `color` and `position` are required; `opacity` defaults to 1.
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            color = try container.decode(String.self, forKey: .color)
+            position = try container.decode(Double.self, forKey: .position)
+            opacity = try container.decodeIfPresent(Double.self, forKey: .opacity) ?? 1
+        }
+    }
+
+    public var type: Kind
+    /// Linear only: direction in degrees as in CSS (0 up, 90 right, 180 down).
+    public var angle: Double
+    /// Radial only: center as a fraction of the canvas width (0 left ... 1 right).
+    public var centerX: Double
+    /// Radial only: center as a fraction of the canvas height (0 top ... 1 bottom).
+    public var centerY: Double
+    /// Radial only: radius as a fraction of the canvas diagonal.
+    public var radius: Double
+    /// Colors along the gradient; empty means no gradient, otherwise at least 2.
+    public var stops: [Stop]
+    /// 0 ... 1, multiplied with every stop's opacity.
+    public var opacity: Double
+    public var layer: Layer
+
+    enum CodingKeys: String, CodingKey {
+        case type, angle, radius, stops, opacity, layer
+        case centerX = "center_x"
+        case centerY = "center_y"
+    }
+
+    public init(
+        type: Kind = .linear, angle: Double = 180, centerX: Double = 0.5, centerY: Double = 0.5, radius: Double = 0.5,
+        stops: [Stop] = [], opacity: Double = 1, layer: Layer = .belowImage
+    ) {
+        self.type = type
+        self.angle = angle
+        self.centerX = centerX
+        self.centerY = centerY
+        self.radius = radius
+        self.stops = stops
+        self.opacity = opacity
+        self.layer = layer
+    }
+
+    /// Every key is optional: linear, top to bottom, centered, no stops, opaque, below the image.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        type = try container.decodeIfPresent(Kind.self, forKey: .type) ?? .linear
+        angle = try container.decodeIfPresent(Double.self, forKey: .angle) ?? 180
+        centerX = try container.decodeIfPresent(Double.self, forKey: .centerX) ?? 0.5
+        centerY = try container.decodeIfPresent(Double.self, forKey: .centerY) ?? 0.5
+        radius = try container.decodeIfPresent(Double.self, forKey: .radius) ?? 0.5
+        stops = try container.decodeIfPresent([Stop].self, forKey: .stops) ?? []
+        opacity = try container.decodeIfPresent(Double.self, forKey: .opacity) ?? 1
+        layer = try container.decodeIfPresent(Layer.self, forKey: .layer) ?? .belowImage
     }
 }
 

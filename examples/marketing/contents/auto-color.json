@@ -1,0 +1,29 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "Light background, dark text",
+  "footer": "Dark background, light text",
+  "images": [
+    {
+      "path": "../assets/screenshot-blue.png"
+    }
+  ],
+  "bezel": {
+    "path": "../assets/iphone-bezels/iPhone 17/mist_blue.png"
+  },
+  "bg_image": {
+    "path": "../assets/background-split.png",
+    "position": "center",
+    "offset_x": 0,
+    "offset_y": 0,
+    "opacity": 1
+  },
+  "tags": [
+    {
+      "text": "auto"
+    },
+    {
+      "text": "color"
+    }
+  ]
+}

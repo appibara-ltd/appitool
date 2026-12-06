@@ -1,0 +1,21 @@
+{
+  "width": 2796,
+  "height": 1290,
+  "header": "Landscape slides",
+  "footer": "A wide device on the right, text on the left.",
+  "images": [
+    {
+      "path": "../assets/screenshot-landscape.png",
+      "bezel": "../assets/bezel-landscape.png"
+    }
+  ],
+  "bg_color": "#0A1F33",
+  "tags": [
+    {
+      "text": "Widescreen"
+    },
+    {
+      "text": "Landscape"
+    }
+  ]
+}

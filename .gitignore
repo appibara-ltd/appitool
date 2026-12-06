@@ -15,3 +15,6 @@ DerivedData/
 docs/node_modules/
 docs/.vitepress/dist/
 docs/.vitepress/cache/
+
+# Marketing gallery output (scripts/render-marketing-gallery.sh)
+# /examples/marketing/rendered/

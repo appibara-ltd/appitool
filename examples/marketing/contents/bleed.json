@@ -1,0 +1,26 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "Bleeding edges",
+  "footer": "25° and -30° tilts, a pink offset shadow.",
+  "images": [
+    {
+      "path": "../assets/screenshot-blue.png"
+    },
+    {
+      "path": "../assets/screenshot-green.png"
+    }
+  ],
+  "bg_color": "#150A1F",
+  "bezel": {
+    "path": "../assets/iphone-bezels/iPhone 18 Pro Max/Burgundy.png"
+  },
+  "tags": [
+    {
+      "text": "Tilted"
+    },
+    {
+      "text": "Off-canvas"
+    }
+  ]
+}

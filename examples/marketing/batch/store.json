@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "output": "../rendered/batch",
+  "render": {
+    "font": "https://raw.githubusercontent.com/google/fonts/6183fc0d26361f6ddfd6f6b7a736e1467c6d8a43/ofl/roboto/Roboto%5Bwdth,wght%5D.ttf",
+    "quality": 0.9
+  },
+  "content": {
+    "bg_color": "#14161B",
+    "footer": [
+      { "text": "locale: ", "opacity": 0.6 },
+      { "text": "{locale}", "weight": "black" }
+    ],
+    "bezel": { "path": "../assets/iphone-bezels/iPhone 17 Pro Max/silver.png" },
+    "laurel": {
+      "leading": "../assets/laurel-leading.png",
+      "trailing": "../assets/laurel-trailing.png"
+    }
+  },
+  "locales": {
+    "en-US": {},
+    "tr": {
+      "content": { "bg_gradient": { "angle": 160, "stops": [{ "color": "#1F0F12", "position": 0 }, { "color": "#6E1A2B", "position": 1 }] } }
+    },
+    "ar": {
+      "render": {
+        "rtl": true,
+        "fallback_fonts": [
+          "https://raw.githubusercontent.com/google/fonts/066680e8c55ada1a8f9e8ec43970907db2595b7c/ofl/notonaskharabicui/NotoNaskhArabicUI%5Bwght%5D.ttf"
+        ]
+      },
+      "content": { "bg_color": "#0D2B26" }
+    }
+  },
+  "targets": [
+    { "path": "apple/{locale}/iphone-69", "width": 1320, "height": 2868 },
+    { "path": "apple/{locale}/iphone-65", "width": 1242, "height": 2688 },
+    {
+      "name": "google", "path": "google/{locale}/phone", "width": 1080, "height": 1920,
+      "content": { "bezel": { "path": "../assets/bezel-phone.png" } }
+    }
+  ],
+  "slides": [
+    {
+      "name": "01-hero",
+      "layout": "../layouts/hero-center.json",
+      "content": {
+        "images": [{ "path": "../assets/screenshot-blue.png" }],
+        "tags": [{ "text": "App of the Day", "style": "laurel" }]
+      },
+      "locales": {
+        "en-US": {
+          "content": {
+            "header": [{ "text": "Write " }, { "text": "faster", "color": "#F5C451" }]
+          }
+        },
+        "tr": {
+          "content": {
+            "header": [{ "text": "Daha " }, { "text": "hızlı", "color": "#F5C451" }, { "text": " yaz" }],
+            "tags": [{ "text": "Günün Uygulaması", "style": "laurel" }]
+          }
+        },
+        "ar": {
+          "content": {
+            "header": [{ "text": "اكتب " }, { "text": "أسرع", "color": "#F5C451" }],
+            "tags": [{ "text": "تطبيق اليوم", "style": "laurel" }]
+          }
+        }
+      }
+    },
+    {
+      "name": "02-sharing",
+      "layout": "../layouts/two-phones-rotated.json",
+      "content": {
+        "images": [
+          { "path": "../assets/screenshot-green.png" },
+          { "path": "../assets/screenshot-purple.png", "bezel": "../assets/iphone-bezels/iPhone Air/Light_Gold.png" }
+        ]
+      },
+      "targets": {
+        "google": {
+          "content": {
+            "images": [
+              { "path": "../assets/screenshot-green.png" },
+              { "path": "../assets/screenshot-purple.png", "bezel": "../assets/bezel-gold.png" }
+            ]
+          }
+        }
+      },
+      "locales": {
+        "en-US": { "content": { "header": "Share with family" } },
+        "tr": { "content": { "header": "Ailenle paylaş" } },
+        "ar": { "content": { "header": "شارك مع العائلة" } }
+      }
+    },
+    {
+      "name": "03-focus",
+      "layout": "../layouts/frameless-pair.json",
+      "content": {
+        "images": [
+          { "path": "../assets/screenshot-orange.png", "bezel": "none", "corner_radius": 60 },
+          { "path": "../assets/screenshot-blue.png", "bezel": "none", "corner_radius": 60 }
+        ]
+      },
+      "locales": {
+        "en-US": { "content": { "header": "Stay focused" } },
+        "tr": { "content": { "header": "Odaklan" } },
+        "ar": { "content": { "header": "ابقَ مركزًا" } }
+      }
+    }
+  ]
+}

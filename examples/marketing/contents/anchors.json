@@ -1,0 +1,44 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "Anchors and pivots",
+  "footer": "top left · center left · bottom left · top right · center · bottom center",
+  "images": [
+    {
+      "path": "../assets/screenshot-blue.png",
+      "corner_radius": 30
+    },
+    {
+      "path": "../assets/screenshot-green.png",
+      "corner_radius": 30
+    },
+    {
+      "path": "../assets/screenshot-orange.png",
+      "corner_radius": 30
+    },
+    {
+      "path": "../assets/screenshot-purple.png",
+      "corner_radius": 30
+    },
+    {
+      "path": "../assets/screenshot-blue.png",
+      "corner_radius": 30
+    },
+    {
+      "path": "../assets/screenshot-green.png",
+      "corner_radius": 30
+    }
+  ],
+  "bg_color": "#202024",
+  "tags": [
+    {
+      "text": "anchor"
+    },
+    {
+      "text": "rotation"
+    },
+    {
+      "text": "pivot"
+    }
+  ]
+}

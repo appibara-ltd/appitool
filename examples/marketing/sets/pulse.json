@@ -1,0 +1,421 @@
+{
+  "version": 1,
+  "render": {
+    "font": "https://raw.githubusercontent.com/google/fonts/6183fc0d26361f6ddfd6f6b7a736e1467c6d8a43/ofl/roboto/Roboto%5Bwdth,wght%5D.ttf",
+    "text_color": "#FFFFFF"
+  },
+  "content": {
+    "bezel": {
+      "path": "../assets/iphone-bezels/iPhone 17 Pro Max/cosmic_orange.png"
+    },
+    "laurel": {
+      "leading": "../assets/laurel-leading.png",
+      "trailing": "../assets/laurel-trailing.png"
+    }
+  },
+  "locales": {
+    "en-US": {},
+    "ar": {
+      "render": {
+        "rtl": true,
+        "fallback_fonts": [
+          "https://raw.githubusercontent.com/google/fonts/066680e8c55ada1a8f9e8ec43970907db2595b7c/ofl/notonaskharabicui/NotoNaskhArabicUI%5Bwght%5D.ttf"
+        ]
+      }
+    }
+  },
+  "targets": [
+    {
+      "path": "{locale}/iphone-69",
+      "width": 1320,
+      "height": 2868
+    },
+    {
+      "path": "{locale}/iphone-61",
+      "width": 1179,
+      "height": 2556
+    },
+    {
+      "name": "ipad",
+      "path": "{locale}/ipad-pro-129",
+      "width": 2048,
+      "height": 2732,
+      "layout": "../layouts/tablet-portrait.json",
+      "content": {
+        "bezel": {
+          "path": "../assets/bezel-tablet.png"
+        },
+        "images": [
+          {
+            "path": "../assets/screenshot-tablet.png"
+          }
+        ]
+      }
+    },
+    {
+      "name": "android",
+      "path": "{locale}/android-phone",
+      "width": 1080,
+      "height": 1920,
+      "content": {
+        "bezel": {
+          "path": "../assets/bezel-phone.png"
+        }
+      }
+    }
+  ],
+  "slides": [
+    {
+      "name": "01-hero",
+      "layout": "../layouts/hero-center.json",
+      "content": {
+        "bg_gradient": {
+          "type": "linear",
+          "angle": 160,
+          "stops": [
+            {
+              "color": "#FF6B6B",
+              "position": 0
+            },
+            {
+              "color": "#FF8E3C",
+              "position": 1
+            }
+          ]
+        },
+        "images": [
+          {
+            "path": "../assets/screenshot-green.png"
+          }
+        ]
+      },
+      "locales": {
+        "en-US": {
+          "content": {
+            "header": [
+              {
+                "text": "Build habits\n",
+                "weight": "regular"
+              },
+              {
+                "text": "that stick"
+              }
+            ],
+            "footer": "Tiny steps, every single day.",
+            "tags": [
+              {
+                "text": "Apple Design Award",
+                "style": "laurel"
+              },
+              {
+                "text": "Top 10 Health",
+                "style": "laurel"
+              }
+            ]
+          }
+        },
+        "ar": {
+          "content": {
+            "header": [
+              {
+                "text": "ابنِ عادات\n",
+                "weight": "regular"
+              },
+              {
+                "text": "تدوم"
+              }
+            ],
+            "footer": "خطوات صغيرة، كل يوم.",
+            "tags": [
+              {
+                "text": "جائزة التصميم",
+                "style": "laurel"
+              },
+              {
+                "text": "أفضل ١٠ صحة",
+                "style": "laurel"
+              }
+            ]
+          }
+        }
+      },
+      "targets": {
+        "android": {
+          "layout": "../layouts/android-phone.json"
+        }
+      }
+    },
+    {
+      "name": "02-streaks",
+      "layout": "../layouts/three-phones-fan.json",
+      "content": {
+        "bg_gradient": {
+          "type": "linear",
+          "angle": 200,
+          "stops": [
+            {
+              "color": "#11998E",
+              "position": 0
+            },
+            {
+              "color": "#38EF7D",
+              "position": 1
+            }
+          ]
+        },
+        "images": [
+          {
+            "path": "../assets/screenshot-blue.png"
+          },
+          {
+            "path": "../assets/screenshot-orange.png"
+          },
+          {
+            "path": "../assets/screenshot-green.png"
+          }
+        ]
+      },
+      "locales": {
+        "en-US": {
+          "content": {
+            "header": "Keep your streak alive",
+            "footer": "Reminders that know your schedule.",
+            "tags": [
+              {
+                "text": "Smart reminders"
+              },
+              {
+                "text": "Widgets"
+              }
+            ]
+          }
+        },
+        "ar": {
+          "content": {
+            "header": "حافظ على سلسلتك",
+            "footer": "تذكيرات تعرف جدولك.",
+            "tags": [
+              {
+                "text": "تذكيرات ذكية"
+              },
+              {
+                "text": "أدوات"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "03-insights",
+      "layout": "../layouts/bleed-tilted.json",
+      "content": {
+        "bg_gradient": {
+          "type": "linear",
+          "angle": 135,
+          "stops": [
+            {
+              "color": "#7F00FF",
+              "position": 0
+            },
+            {
+              "color": "#E100FF",
+              "position": 1
+            }
+          ]
+        },
+        "images": [
+          {
+            "path": "../assets/screenshot-purple.png"
+          },
+          {
+            "path": "../assets/screenshot-blue.png"
+          }
+        ]
+      },
+      "locales": {
+        "en-US": {
+          "content": {
+            "header": [
+              {
+                "text": "See your\n",
+                "weight": "regular"
+              },
+              {
+                "text": "progress"
+              }
+            ],
+            "footer": "Weekly insights and trends.",
+            "tags": [
+              {
+                "text": "Charts"
+              },
+              {
+                "text": "Trends"
+              }
+            ]
+          }
+        },
+        "ar": {
+          "content": {
+            "header": [
+              {
+                "text": "شاهد\n",
+                "weight": "regular"
+              },
+              {
+                "text": "تقدمك"
+              }
+            ],
+            "footer": "رؤى واتجاهات أسبوعية.",
+            "tags": [
+              {
+                "text": "رسوم بيانية"
+              },
+              {
+                "text": "اتجاهات"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "04-together",
+      "layout": "../layouts/trailing-bottom-text.json",
+      "content": {
+        "bg_gradient": {
+          "type": "linear",
+          "angle": 180,
+          "stops": [
+            {
+              "color": "#1E3C72",
+              "position": 0
+            },
+            {
+              "color": "#2A5298",
+              "position": 1
+            }
+          ]
+        },
+        "images": [
+          {
+            "path": "../assets/screenshot-blue.png"
+          }
+        ]
+      },
+      "locales": {
+        "en-US": {
+          "content": {
+            "header": "Better together",
+            "footer": "Share challenges with friends.",
+            "tags": [
+              {
+                "text": "Friends"
+              },
+              {
+                "text": "Challenges"
+              }
+            ]
+          }
+        },
+        "ar": {
+          "content": {
+            "header": "معًا أفضل",
+            "footer": "شارك التحديات مع أصدقائك.",
+            "tags": [
+              {
+                "text": "أصدقاء"
+              },
+              {
+                "text": "تحديات"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "05-free",
+      "layout": "../layouts/text-only.json",
+      "content": {
+        "bg_gradient": {
+          "type": "radial",
+          "center_x": 0.5,
+          "center_y": 0.35,
+          "radius": 0.6,
+          "stops": [
+            {
+              "color": "#FFB347",
+              "position": 0
+            },
+            {
+              "color": "#FF5F6D",
+              "position": 1
+            }
+          ]
+        }
+      },
+      "locales": {
+        "en-US": {
+          "content": {
+            "header": [
+              {
+                "text": "Start\n",
+                "weight": "regular"
+              },
+              {
+                "text": "free",
+                "weight": "black"
+              },
+              {
+                "text": "\ntoday",
+                "weight": "regular"
+              }
+            ],
+            "footer": "No account needed. No ads, ever.",
+            "tags": [
+              {
+                "text": "4.8 / 5 · 120K ratings",
+                "style": "laurel"
+              }
+            ]
+          }
+        },
+        "ar": {
+          "content": {
+            "header": [
+              {
+                "text": "ابدأ\n",
+                "weight": "regular"
+              },
+              {
+                "text": "مجانًا",
+                "weight": "black"
+              },
+              {
+                "text": "\nاليوم",
+                "weight": "regular"
+              }
+            ],
+            "footer": "بدون حساب. بدون إعلانات، أبدًا.",
+            "tags": [
+              {
+                "text": "٤٫٨ من ٥ · ١٢٠ ألف تقييم",
+                "style": "laurel"
+              }
+            ]
+          }
+        }
+      },
+      "targets": {
+        "ipad": {
+          "layout": "../layouts/tablet-text-only.json",
+          "content": {
+            "images": []
+          }
+        }
+      }
+    }
+  ]
+}

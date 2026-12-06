@@ -1,0 +1,50 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "Tag overflow",
+  "footer": "Tags that don't fit are dropped; empty tags are skipped.",
+  "images": [
+    {
+      "path": "../assets/screenshot-blue.png"
+    }
+  ],
+  "bg_color": "#262626",
+  "bezel": {
+    "path": "../assets/iphone-bezels/iPhone 18 Pro/Black.png"
+  },
+  "tags": [
+    {
+      "text": "One"
+    },
+    {
+      "text": ""
+    },
+    {
+      "text": "Two"
+    },
+    {
+      "text": "Three"
+    },
+    {
+      "text": "Four"
+    },
+    {
+      "text": "Five"
+    },
+    {
+      "text": "Six"
+    },
+    {
+      "text": "Seven"
+    },
+    {
+      "text": "Eight"
+    },
+    {
+      "text": "Nine"
+    },
+    {
+      "text": "Ten"
+    }
+  ]
+}

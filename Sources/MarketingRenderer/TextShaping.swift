@@ -45,8 +45,9 @@ enum TextShaper {
         shape(StyledText(text, style: TextStyle(weight: font.weight, color: nil, opacity: 1)), font: font, rightToLeft: rightToLeft)
     }
 
-    /// Styled text: runs are split where the weight changes too; the whole line stays the
-    /// shaping context, so letters still join (Arabic) across a style change.
+    /// Styled text: runs are split where the weight changes too (color and opacity do not
+    /// split them); the whole line stays the shaping context, so letters still join
+    /// (Arabic) across a style change.
     static func shape(_ styled: StyledText, font: Font, rightToLeft: Bool) -> ShapedLine {
         let text = styled.string
         let scalars = Array(text.unicodeScalars)
@@ -60,23 +61,23 @@ enum TextShaper {
         let styleIndices = styled.scalarStyleIndices
         let weights = styleIndices.map { styled.styles[$0].weight }
 
-        // Runs of equal direction, face, weight and style, grouped into direction segments.
-        // (Color-only changes split runs too, so each glyph knows its style; kerning
-        // across such a boundary is lost, which is rarely visible.)
-        struct Run { var start: Int; var end: Int; var face: Int; var style: Int }
+        // Runs of equal direction, face and weight, grouped into direction segments. Color
+        // and opacity changes do not split runs (kerning and ligatures are kept); each glyph
+        // takes the style of the character its cluster starts at.
+        struct Run { var start: Int; var end: Int; var face: Int; var weight: FontWeight }
         var segments: [(rtl: Bool, runs: [Run])] = []
         for index in scalars.indices {
-            let rtl = directions[index], face = faces[index], style = styleIndices[index]
+            let rtl = directions[index], face = faces[index], weight = weights[index]
             if var last = segments.last, last.rtl == rtl {
                 let previous = last.runs[last.runs.count - 1]
-                if previous.face == face && previous.style == style {
+                if previous.face == face && previous.weight == weight {
                     last.runs[last.runs.count - 1].end = index + 1
                 } else {
-                    last.runs.append(Run(start: index, end: index + 1, face: face, style: style))
+                    last.runs.append(Run(start: index, end: index + 1, face: face, weight: weight))
                 }
                 segments[segments.count - 1] = last
             } else {
-                segments.append((rtl, [Run(start: index, end: index + 1, face: face, style: style)]))
+                segments.append((rtl, [Run(start: index, end: index + 1, face: face, weight: weight)]))
             }
         }
 
@@ -92,7 +93,7 @@ enum TextShaper {
         var glyphs: [PlacedGlyph] = []
         var pen = 0.0
         for (run, rtl) in visualRuns {
-            let weight = weights[run.start]
+            let weight = run.weight
             let runFont = weight == font.weight ? font : font.withWeight(weight)
             let instance = runFont.instance(run.face)
             let scale = runFont.scale(run.face)
@@ -111,11 +112,13 @@ enum TextShaper {
             else { continue }
             for index in 0..<Int(count) {
                 let position = positions[index]
+                // Clusters are scalar offsets into the whole text (the context included).
+                let cluster = min(max(Int(infos[index].cluster), run.start), run.end - 1)
                 glyphs.append(PlacedGlyph(
                     face: run.face, glyph: infos[index].codepoint,
                     x: pen + Double(position.x_offset) * scale,
                     y: -Double(position.y_offset) * scale,
-                    weight: weight, style: run.style
+                    weight: weight, style: styleIndices[cluster]
                 ))
                 pen += Double(position.x_advance) * scale
             }

@@ -1,0 +1,23 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "Focus mode",
+  "footer": "Silence everything except what matters.",
+  "images": [
+    {
+      "path": "../assets/screenshot-orange.png"
+    }
+  ],
+  "bg_color": "#0B0B0F",
+  "tags": [
+    {
+      "text": "Privacy first"
+    },
+    {
+      "text": "Made for iPhone"
+    }
+  ],
+  "bezel": {
+    "path": "../assets/iphone-bezels/iPhone 17/sage.png"
+  }
+}

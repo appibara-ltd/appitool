@@ -1,0 +1,29 @@
+{
+  "width": 2048,
+  "height": 2732,
+  "header": "Built for iPad",
+  "footer": "Split View, Stage Manager and Apple Pencil.",
+  "images": [
+    {
+      "path": "../assets/screenshot-tablet.png"
+    }
+  ],
+  "bg_color": "#1B0F14",
+  "bezel": {
+    "path": "../assets/bezel-tablet.png"
+  },
+  "tags": [
+    {
+      "text": "Apple Pencil",
+      "style": "laurel"
+    },
+    {
+      "text": "Keyboard shortcuts",
+      "style": "laurel"
+    }
+  ],
+  "laurel": {
+    "leading": "../assets/laurel-leading.png",
+    "trailing": "../assets/laurel-trailing.png"
+  }
+}

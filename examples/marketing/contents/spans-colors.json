@@ -1,0 +1,70 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "bg_color": "#14161B",
+  "header": [
+    {
+      "text": "Red ",
+      "color": "#FF453A"
+    },
+    {
+      "text": "Green ",
+      "color": "#30D158"
+    },
+    {
+      "text": "Blue\n",
+      "color": "#0A84FF"
+    },
+    {
+      "text": "100% ",
+      "opacity": 1
+    },
+    {
+      "text": "70% ",
+      "opacity": 0.7
+    },
+    {
+      "text": "40% ",
+      "opacity": 0.4
+    },
+    {
+      "text": "15%",
+      "opacity": 0.15
+    }
+  ],
+  "footer": [
+    {
+      "text": "Spans without a color use --text-color; "
+    },
+    {
+      "text": "this one keeps its gold.",
+      "color": "#FFD60A",
+      "opacity": 0.8
+    }
+  ],
+  "tags": [
+    {
+      "text": [
+        {
+          "text": "Gold laurel",
+          "color": "#F5C451"
+        }
+      ],
+      "style": "laurel"
+    },
+    {
+      "text": [
+        {
+          "text": "Faded laurel",
+          "color": "#64D2FF",
+          "opacity": 0.5
+        }
+      ],
+      "style": "laurel"
+    }
+  ],
+  "laurel": {
+    "leading": "../assets/laurel-leading.png",
+    "trailing": "../assets/laurel-trailing.png"
+  }
+}

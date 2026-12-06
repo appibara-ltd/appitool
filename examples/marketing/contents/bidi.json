@@ -1,0 +1,23 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "Say مرحبا to your new app",
+  "footer": "Mixed direction text: English, العربية, and 123 numbers.",
+  "images": [
+    {
+      "path": "../assets/screenshot-purple.png"
+    }
+  ],
+  "bg_color": "#1F1F1F",
+  "bezel": {
+    "path": "../assets/iphone-bezels/iPhone Air/Black.png"
+  },
+  "tags": [
+    {
+      "text": "Bidi"
+    },
+    {
+      "text": "عربي"
+    }
+  ]
+}

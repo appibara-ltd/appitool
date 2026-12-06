@@ -1,0 +1,73 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "bg_color": "#101418",
+  "header": [
+    {
+      "text": "Regular ",
+      "weight": "regular"
+    },
+    {
+      "text": "Medium\n",
+      "weight": "medium"
+    },
+    {
+      "text": "Semibold ",
+      "weight": "semibold"
+    },
+    {
+      "text": "Bold\n",
+      "weight": "bold"
+    },
+    {
+      "text": "Heavy ",
+      "weight": "heavy"
+    },
+    {
+      "text": "Black",
+      "weight": "black"
+    }
+  ],
+  "footer": [
+    {
+      "text": "Mixed ",
+      "weight": "regular"
+    },
+    {
+      "text": "weights",
+      "weight": "black"
+    },
+    {
+      "text": " inside one ",
+      "weight": "regular"
+    },
+    {
+      "text": "wo",
+      "weight": "black"
+    },
+    {
+      "text": "rd",
+      "weight": "regular"
+    }
+  ],
+  "tags": [
+    {
+      "text": [
+        {
+          "text": "#1 ",
+          "weight": "black",
+          "color": "#F5C451"
+        },
+        {
+          "text": "in Productivity",
+          "weight": "regular"
+        }
+      ],
+      "style": "laurel"
+    }
+  ],
+  "laurel": {
+    "leading": "../assets/laurel-leading.png",
+    "trailing": "../assets/laurel-trailing.png"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "Middle slot left blank",
+  "footer": "images[1].path is \"\"",
+  "images": [
+    {
+      "path": "../assets/screenshot-blue.png"
+    },
+    {
+      "path": ""
+    },
+    {
+      "path": "../assets/screenshot-orange.png"
+    }
+  ],
+  "bg_color": "#0E2A2A",
+  "bezel": {
+    "path": "../assets/iphone-bezels/iPhone 18 Pro/Silver.png"
+  },
+  "tags": [
+    {
+      "text": "Blank slot"
+    }
+  ]
+}

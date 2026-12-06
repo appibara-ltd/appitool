@@ -6,6 +6,11 @@ run = 'swift build -c release -Xswiftc -target -Xswiftc arm64-apple-macosx26.0 &
 description = "Run tests with code coverage and print a per-module Markdown report"
 run = 'swift test --enable-code-coverage && node scripts/coverage.mjs "$(swift test --show-codecov-path)" --markdown'
 
+[tasks.marketing-gallery]
+description = "Render the marketing test cases in examples/marketing/ with a release build"
+usage = 'arg "[filter]" default="" help="Only render cases whose name contains this text"'
+run = 'scripts/render-marketing-gallery.sh "${usage_filter:-}"'
+
 [tasks.bump]
 description = "Bump CLI version (patch, min, maj)"
 quiet = true

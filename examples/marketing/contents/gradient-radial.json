@@ -1,0 +1,47 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "Radial glow",
+  "footer": "center (0.5, 0.62), radius 0.45",
+  "images": [
+    {
+      "path": "../assets/screenshot-blue.png"
+    }
+  ],
+  "bg_color": "#05070D",
+  "bg_gradient": {
+    "type": "radial",
+    "center_x": 0.5,
+    "center_y": 0.62,
+    "radius": 0.45,
+    "stops": [
+      {
+        "color": "#0A84FF",
+        "position": 0,
+        "opacity": 0.9
+      },
+      {
+        "color": "#0A84FF",
+        "position": 0.35,
+        "opacity": 0.35
+      },
+      {
+        "color": "#05070D",
+        "position": 1
+      }
+    ]
+  },
+  "bezel": {
+    "path": "../assets/iphone-bezels/iPhone 17 Pro/silver.png"
+  },
+  "tags": [
+    {
+      "text": "Radial",
+      "style": "plain"
+    },
+    {
+      "text": "Glow",
+      "style": "plain"
+    }
+  ]
+}

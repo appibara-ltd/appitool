@@ -1,0 +1,21 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "Extra images warn",
+  "footer": "Only the first image fits this layout.",
+  "images": [
+    {
+      "path": "../assets/screenshot-blue.png"
+    },
+    {
+      "path": "../assets/screenshot-green.png"
+    },
+    {
+      "path": "../assets/screenshot-orange.png"
+    }
+  ],
+  "bg_color": "#111",
+  "bezel": {
+    "path": "../assets/iphone-bezels/iPhone 17/black.png"
+  }
+}

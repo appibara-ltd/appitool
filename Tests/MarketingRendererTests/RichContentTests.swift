@@ -146,6 +146,20 @@ private let redSquare = solidPNG(width: 400, height: 400, red: 1, green: 0, blue
         #expect(mixed.width > regular.width) // black glyphs are wider
     }
 
+    @Test func colorChangesKeepKerning() {
+        let font = testFonts.font(size: 100, weight: .regular)
+        let plain = TextShaper.shape("WAVE", font: font, rightToLeft: false)
+        let colored = TextShaper.shape(
+            StyledText(RichText(spans: [TextSpan(text: "WA", color: "#FF0000"), TextSpan(text: "VE", opacity: 0.5)]), weight: .regular),
+            font: font, rightToLeft: false
+        )
+        // Same positions as unstyled text (the A–V pair stays kerned); each glyph keeps its span.
+        #expect(colored.width == plain.width)
+        #expect(colored.glyphs.map(\.x) == plain.glyphs.map(\.x))
+        #expect(colored.glyphs.map { colored.styles[$0.style].color != nil } == [true, true, false, false])
+        #expect(colored.glyphs.map { colored.styles[$0.style].opacity } == [1, 1, 0.5, 0.5])
+    }
+
     @Test func arabicStillJoinsAcrossAStyleChange() {
         let font = FontProvider(main: testFonts.faces[0], fallbacks: [try! FontFace(data: Data(contentsOf: URL(fileURLWithPath: TestFont.arabic.path)), source: "arabic")])
             .font(size: 80, weight: .regular)

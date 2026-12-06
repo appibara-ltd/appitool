@@ -92,7 +92,7 @@ struct MarketingCommandTests {
         try await command.execute()
         let json = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: output)) as? [String: Any])
         let keys: Set<String> = Set(json.keys)
-        let expected: Set<String> = ["width", "height", "header", "images", "footer", "tags", "bg_color", "bg_image", "bezel", "laurel"]
+        let expected: Set<String> = ["width", "height", "header", "images", "footer", "tags", "bg_color", "bg_gradient", "bg_image", "bezel", "laurel"]
         #expect(keys == expected)
     }
 

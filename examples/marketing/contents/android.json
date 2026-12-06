@@ -1,0 +1,29 @@
+{
+  "width": 1080,
+  "height": 1920,
+  "header": "Now on Android",
+  "footer": "Material You colors and widgets.",
+  "images": [
+    {
+      "path": "../assets/screenshot-green.png"
+    }
+  ],
+  "bg_color": "#0F1F14",
+  "bezel": {
+    "path": "../assets/bezel-phone.png"
+  },
+  "tags": [
+    {
+      "text": "Editors' Choice",
+      "style": "laurel"
+    },
+    {
+      "text": "Top Free",
+      "style": "laurel"
+    }
+  ],
+  "laurel": {
+    "leading": "../assets/laurel-leading.png",
+    "trailing": "../assets/laurel-trailing.png"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": [
+    {
+      "text": "Three ",
+      "weight": "regular"
+    },
+    {
+      "text": "frames",
+      "color": "#F5C451"
+    }
+  ],
+  "footer": "default bezel · gold bezel · none + corner_radius",
+  "images": [
+    {
+      "path": "../assets/screenshot-blue.png"
+    },
+    {
+      "path": "../assets/screenshot-green.png",
+      "bezel": "../assets/iphone-bezels/iPhone 17 Pro/cosmic_orange.png"
+    },
+    {
+      "path": "../assets/screenshot-orange.png",
+      "bezel": "none",
+      "corner_radius": 70
+    }
+  ],
+  "bg_color": "#1A1A1A",
+  "bezel": {
+    "path": "../assets/iphone-bezels/iPhone 18 Pro Max/Glacier.png"
+  },
+  "tags": [
+    {
+      "text": "Per-image bezel"
+    }
+  ]
+}

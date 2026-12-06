@@ -159,6 +159,8 @@ struct PreparedRender {
     let content: MarketingContent
     let metrics: LayoutMetrics
     let bgColor: RGBColor
+    /// `bg_gradient`, nil when it has no stops.
+    let gradient: GradientFill?
     /// Fixed text color from the options; nil means pick per text.
     let fixedTextColor: RGBColor?
     let jpegQuality: Double
@@ -177,6 +179,7 @@ struct PreparedRender {
         }
         let bgHex = content.bgColor.trimmingCharacters(in: .whitespacesAndNewlines)
         bgColor = bgHex.isEmpty ? .white : try RGBColor(hex: bgHex)
+        gradient = try GradientFill(content.bgGradient)
         if let hex = options.textColor?.trimmingCharacters(in: .whitespacesAndNewlines), !hex.isEmpty {
             fixedTextColor = try RGBColor(hex: hex)
         } else {
@@ -246,8 +249,10 @@ struct PreparedRender {
             warnings.append(.imagesDropped(slots: layout.images.count, total: content.images.count))
         }
 
-        // 1. Background color, 2. background image over it (blended by its opacity), 3. screenshot
+        // 1. Background color, 2. gradient (below_image), 3. background image (blended by
+        //    its opacity), 4. gradient (above_image)
         canvas.fill(bgColor)
+        if let gradient, gradient.layer == .belowImage { gradient.draw(on: canvas) }
         if let background, content.bgImage.opacity > 0 {
             canvas.draw(
                 background,
@@ -255,7 +260,8 @@ struct PreparedRender {
                 opacity: content.bgImage.opacity
             )
         }
-        // 4. Screenshots in list order (later ones on top), each after its shadow. With a
+        if let gradient, gradient.layer == .aboveImage { gradient.draw(on: canvas) }
+        // 5. Screenshots in list order (later ones on top), each after its shadow. With a
         //    bezel: screenshot clipped to the bezel's screen area, then the bezel over it,
         //    faded together by the opacity.
         for (index, screenshot) in screenshots.enumerated() {
@@ -266,7 +272,7 @@ struct PreparedRender {
             try drawDevice(screenshot, bezel: bezel, slot: layout.images[index], item: item, on: canvas)
         }
 
-        // 5. Texts: lay out all of them first, then pick colors from the pixels behind
+        // 6. Texts: lay out all of them first, then pick colors from the pixels behind
         //    them (before any text is drawn), then draw.
         let header = layoutText(content.header, slot: layout.header, fonts: fonts)
         let footer = layoutText(content.footer, slot: layout.footer, fonts: fonts)

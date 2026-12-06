@@ -1,0 +1,41 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "Gradient below a faded image",
+  "footer": "below_image: the gradient shows through bg_image at opacity 0.35",
+  "images": [
+    {
+      "path": "../assets/screenshot-orange.png"
+    }
+  ],
+  "bezel": {
+    "path": "../assets/iphone-bezels/iPhone 18 Pro Max/Glacier.png"
+  },
+  "bg_image": {
+    "path": "../assets/background-small-checker.png",
+    "position": "center",
+    "opacity": 0.35
+  },
+  "bg_gradient": {
+    "angle": 90,
+    "stops": [
+      {
+        "color": "#FF453A",
+        "position": 0
+      },
+      {
+        "color": "#FFD60A",
+        "position": 0.5
+      },
+      {
+        "color": "#30D158",
+        "position": 1
+      }
+    ]
+  },
+  "tags": [
+    {
+      "text": "below_image"
+    }
+  ]
+}

@@ -74,7 +74,9 @@ private func content(
 
     @Test func templateHasEveryKey() throws {
         let object = try JSONSerialization.jsonObject(with: MarketingContent.emptyTemplate.encodedJSON()) as? [String: Any]
-        #expect(Set(object?.keys ?? [:].keys) == ["width", "height", "header", "images", "footer", "tags", "bg_color", "bg_image", "bezel", "laurel"])
+        #expect(Set(object?.keys ?? [:].keys) == ["width", "height", "header", "images", "footer", "tags", "bg_color", "bg_gradient", "bg_image", "bezel", "laurel"])
+        let gradient = object?["bg_gradient"] as? [String: Any]
+        #expect(Set(gradient?.keys ?? [:].keys) == ["type", "angle", "center_x", "center_y", "radius", "stops", "opacity", "layer"])
         #expect((object?["laurel"] as? [String: Any])?.keys.sorted() == ["leading", "trailing"])
         #expect((object?["bezel"] as? [String: Any])?["path"] as? String == "")
         let bgImage = object?["bg_image"] as? [String: Any]

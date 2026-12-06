@@ -103,6 +103,82 @@ private let basic = """
         }
     }
 
+    @Test func namedTargetsOverrideLayoutRenderAndContent() async throws {
+        let json = """
+        {
+          "version": 1,
+          "render": { "font": "\(TestFont.roboto.path)", "text_color": "#000000" },
+          "content": { "bg_color": "#FFFFFF", "images": [{ "path": "shots/{locale}/a.png" }] },
+          "locales": { "en": {} },
+          "targets": [
+            { "path": "phone/{locale}", "width": 1290, "height": 2796 },
+            { "name": "tablet", "path": "tablet/{locale}", "width": 2048, "height": 2732, "layout": "tablet.json",
+              "render": { "text_color": "#111111" }, "content": { "bg_color": "#222222", "images": [{ "path": "shots/{locale}/tablet.png" }] } }
+          ],
+          "slides": [
+            { "name": "01", "layout": "layout.json", "content": { "header": "One" } },
+            { "name": "02", "layout": "layout.json", "content": { "header": "Two" },
+              "targets": { "tablet": { "layout": "tablet-text.json", "render": { "quality": 0.5 }, "content": { "images": [] } } } }
+          ]
+        }
+        """
+        let small = try Data(contentsOf: marketingExamplesRoot.appendingPathComponent("layouts/small-header.json"))
+        let top = try Data(contentsOf: marketingExamplesRoot.appendingPathComponent("layouts/top-screenshot.json"))
+        let url = try manifest(json, files: ["tablet.json": small, "tablet-text.json": top, "shots/en/tablet.png": shot])
+        let jobs = try await MarketingBatch.plan(manifest: url.path)
+        let layouts = (
+            large: try MarketingLayout.decode(from: layoutJSON), small: try MarketingLayout.decode(from: small), top: try MarketingLayout.decode(from: top)
+        )
+        func job(_ slide: String, _ target: String) throws -> MarketingBatchJob { try #require(jobs.first { $0.slide == slide && $0.target == target }) }
+
+        // Unnamed target: the slide's layout and the shared settings.
+        let phone = try job("01", "phone/en")
+        #expect(phone.layout == layouts.large && phone.content.bgColor == "#FFFFFF" && phone.options.textColor == "#000000")
+        // Named target: its layout, render and content (content arrays replace the shared ones).
+        let tablet = try job("01", "tablet/en")
+        #expect(tablet.layout == layouts.small)
+        #expect(tablet.content.width == 2048 && tablet.content.bgColor == "#222222" && tablet.content.header.plainText == "One")
+        #expect(tablet.content.images.map(\.path) == ["shots/en/tablet.png"])
+        #expect(tablet.options.textColor == "#111111")
+        // A slide's own settings for the target win over the target's.
+        let tabletText = try job("02", "tablet/en")
+        #expect(tabletText.layout == layouts.top && tabletText.content.images.isEmpty && tabletText.options.jpegQuality == 0.5)
+        #expect(tabletText.options.textColor == "#111111" && tabletText.content.bgColor == "#222222")
+    }
+
+    @Test(arguments: [
+        (##""name": "tablet", "path""##, ##""name": "phone", "path""##, "has settings for target \"tablet\", but no target has that name"),
+        (##""path": "phone/{locale}","##, ##""name": "tablet", "path": "phone/{locale}","##, "target name \"tablet\" is used twice"),
+        (##""render": { "quality": 0.5 }"##, ##""render": { "qualty": 0.5 }"##, "slide \"02\" targets.tablet.render has unknown keys qualty"),
+        (##""layout": "tablet.json""##, ##""layout": "missing.json""##, "slide \"01\", target tablet/{locale}"),
+    ])
+    func invalidTargetOverridesFailBeforeRendering(_ change: (from: String, to: String, message: String)) async throws {
+        let json = """
+        {
+          "version": 1,
+          "render": { "font": "\(TestFont.roboto.path)" },
+          "content": { "images": [{ "path": "shots/{locale}/a.png" }] },
+          "locales": { "en": {} },
+          "targets": [
+            { "path": "phone/{locale}", "width": 1290, "height": 2796 },
+            { "name": "tablet", "path": "tablet/{locale}", "width": 2048, "height": 2732, "layout": "tablet.json" }
+          ],
+          "slides": [
+            { "name": "01", "layout": "layout.json" },
+            { "name": "02", "layout": "layout.json", "targets": { "tablet": { "render": { "quality": 0.5 } } } }
+          ]
+        }
+        """
+        #expect(json.contains(change.from))
+        let url = try manifest(json.replacingOccurrences(of: change.from, with: change.to), files: ["tablet.json": layoutJSON])
+        await #expect {
+            _ = try await MarketingBatch.plan(manifest: url.path)
+        } throws: { error in
+            guard case .invalidManifest(let message) = error as? MarketingRenderError else { return false }
+            return message.contains(change.message)
+        }
+    }
+
     @Test func unknownFilterNamesAreErrors() async throws {
         let url = try manifest(basic)
         await #expect(throws: MarketingRenderError.self) { _ = try await MarketingBatch.plan(manifest: url.path, locales: ["de"]) }

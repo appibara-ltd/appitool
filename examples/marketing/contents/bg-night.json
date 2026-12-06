@@ -1,0 +1,37 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "Sleep better tonight",
+  "footer": "Wind-down routines that adapt to you.",
+  "images": [
+    {
+      "path": "../assets/screenshot-purple.png"
+    }
+  ],
+  "bg_color": "#000000",
+  "bezel": {
+    "path": "../assets/iphone-bezels/iPhone 18 Pro Max/Black.png"
+  },
+  "bg_image": {
+    "path": "../assets/background-night.png",
+    "position": "center",
+    "offset_x": 0,
+    "offset_y": 0,
+    "opacity": 0.85
+  },
+  "tags": [
+    {
+      "text": "Apple Design Award",
+      "style": "laurel",
+      "max_lines": 2
+    },
+    {
+      "text": "Top 10 Health",
+      "style": "laurel"
+    }
+  ],
+  "laurel": {
+    "leading": "../assets/laurel-leading.png",
+    "trailing": "../assets/laurel-trailing.png"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "Good morning",
+  "footer": "Start every day with a plan.",
+  "images": [
+    {
+      "path": "../assets/screenshot-orange.png"
+    }
+  ],
+  "bezel": {
+    "path": "../assets/iphone-bezels/iPhone 17 Pro Max/mist_blue.png"
+  },
+  "bg_color": "#FFE7C2",
+  "bg_image": {
+    "path": "../assets/background-sunrise.png",
+    "position": "top left",
+    "offset_x": 0,
+    "offset_y": 0,
+    "opacity": 1
+  },
+  "tags": [
+    {
+      "text": "Morning routine",
+      "style": "laurel"
+    },
+    {
+      "text": "Habit tracker",
+      "style": "laurel"
+    }
+  ],
+  "laurel": {
+    "leading": "../assets/laurel-leading.png",
+    "trailing": "../assets/laurel-trailing.png"
+  }
+}

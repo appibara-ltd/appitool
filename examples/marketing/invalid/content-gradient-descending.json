@@ -1,0 +1,16 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "bg_gradient": {
+    "stops": [
+      {
+        "color": "#000000",
+        "position": 0.8
+      },
+      {
+        "color": "#FFFFFF",
+        "position": 0.2
+      }
+    ]
+  }
+}

@@ -87,6 +87,11 @@ public indirect enum JSONValue: Codable, Equatable, Sendable {
 ///
 /// Every string may contain `{locale}`, replaced by the locale being rendered. Relative
 /// paths (layouts, fonts, images, output) are resolved against the manifest's folder.
+///
+/// Content per image is merged (objects merge, everything else replaces): `content` ←
+/// locale ← slide ← slide locale ← target ← slide target ← the target's size. Render
+/// settings merge the same way. A slide's layout for a target is `slides[].targets.<name>.layout`,
+/// else the target's `layout`, else the slide's.
 public struct MarketingBatchManifest: Decodable, Equatable, Sendable {
     public static let currentVersion = 1
     public static let localePlaceholder = "{locale}"
@@ -108,11 +113,59 @@ public struct MarketingBatchManifest: Decodable, Equatable, Sendable {
         public var content: JSONValue?
     }
 
-    /// One output size, written under `path`.
+    /// One output size, written under `path`. A named target can change the layout, render
+    /// settings and content of every slide (e.g. a tablet layout, frame and screenshots), and
+    /// slides can override those per target in `slides[].targets.<name>`.
     public struct Target: Decodable, Equatable, Sendable {
         public var path: String
         public var width: Int
         public var height: Int
+        /// Name used by `slides[].targets`; empty means the target has no name.
+        public var name: String
+        /// Layout for every slide of this target; empty keeps each slide's layout.
+        public var layout: String
+        public var render: JSONValue?
+        public var content: JSONValue?
+
+        enum CodingKeys: String, CodingKey { case path, width, height, name, layout, render, content }
+
+        public init(path: String, width: Int, height: Int, name: String = "", layout: String = "", render: JSONValue? = nil, content: JSONValue? = nil) {
+            self.path = path
+            self.width = width
+            self.height = height
+            self.name = name
+            self.layout = layout
+            self.render = render
+            self.content = content
+        }
+
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            path = try container.decode(String.self, forKey: .path)
+            width = try container.decode(Int.self, forKey: .width)
+            height = try container.decode(Int.self, forKey: .height)
+            name = try container.decodeIfPresent(String.self, forKey: .name) ?? ""
+            layout = try container.decodeIfPresent(String.self, forKey: .layout) ?? ""
+            render = try container.decodeIfPresent(JSONValue.self, forKey: .render)
+            content = try container.decodeIfPresent(JSONValue.self, forKey: .content)
+        }
+    }
+
+    /// A slide's settings for one named target.
+    public struct TargetEntry: Decodable, Equatable, Sendable {
+        /// Layout of this slide for the target; empty keeps the target's (or the slide's) layout.
+        public var layout: String
+        public var render: JSONValue?
+        public var content: JSONValue?
+
+        enum CodingKeys: String, CodingKey { case layout, render, content }
+
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            layout = try container.decodeIfPresent(String.self, forKey: .layout) ?? ""
+            render = try container.decodeIfPresent(JSONValue.self, forKey: .render)
+            content = try container.decodeIfPresent(JSONValue.self, forKey: .content)
+        }
     }
 
     public struct Slide: Decodable, Equatable, Sendable {
@@ -124,8 +177,10 @@ public struct MarketingBatchManifest: Decodable, Equatable, Sendable {
         public var content: JSONValue?
         /// Per-locale `render` and `content` for this slide (e.g. its texts).
         public var locales: [String: Entry]
+        /// Per-target `layout`, `render` and `content`, by target name.
+        public var targets: [String: TargetEntry]
 
-        enum CodingKeys: String, CodingKey { case name, layout, render, content, locales }
+        enum CodingKeys: String, CodingKey { case name, layout, render, content, locales, targets }
 
         public init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -134,6 +189,7 @@ public struct MarketingBatchManifest: Decodable, Equatable, Sendable {
             render = try container.decodeIfPresent(JSONValue.self, forKey: .render)
             content = try container.decodeIfPresent(JSONValue.self, forKey: .content)
             locales = try container.decodeIfPresent([String: Entry].self, forKey: .locales) ?? [:]
+            targets = try container.decodeIfPresent([String: TargetEntry].self, forKey: .targets) ?? [:]
         }
     }
 
@@ -171,7 +227,12 @@ public struct MarketingBatchManifest: Decodable, Equatable, Sendable {
       },
       "targets": [
         { "path": "apple/{locale}/iphone-67", "width": 1320, "height": 2868 },
-        { "path": "google/{locale}/phone", "width": 1080, "height": 1920 }
+        { "path": "apple/{locale}/iphone-61", "width": 1179, "height": 2556 },
+        {
+          "name": "ipad", "path": "apple/{locale}/ipad-pro-129", "width": 2048, "height": 2732,
+          "layout": "layouts/tablet.json", "render": {}, "content": { "bezel": { "path": "ipad-bezel.png" } }
+        },
+        { "name": "android", "path": "google/{locale}/phone", "width": 1080, "height": 1920 }
       ],
       "slides": [
         {
@@ -181,6 +242,10 @@ public struct MarketingBatchManifest: Decodable, Equatable, Sendable {
           "locales": {
             "en-US": { "content": { "header": "Crack the case before midnight" } },
             "ar": { "content": { "header": "حل القضية قبل منتصف الليل" } }
+          },
+          "targets": {
+            "ipad": { "layout": "", "render": {}, "content": { "images": [{ "path": "screenshots/{locale}/ipad-home.png" }] } },
+            "android": { "layout": "layouts/android.json" }
           }
         }
       ]
@@ -257,8 +322,13 @@ public enum MarketingBatch {
         guard !manifest.locales.isEmpty else { throw fail("locales must name at least one locale") }
         guard !manifest.targets.isEmpty else { throw fail("targets must have at least one target") }
         guard !manifest.slides.isEmpty else { throw fail("slides must have at least one slide") }
-        for (index, target) in manifest.targets.enumerated() where target.path.trimmingCharacters(in: .whitespaces).isEmpty {
-            throw fail("targets[\(index)].path must not be empty")
+        var targetNames = Set<String>()
+        for (index, target) in manifest.targets.enumerated() {
+            guard !target.path.trimmingCharacters(in: .whitespaces).isEmpty else { throw fail("targets[\(index)].path must not be empty") }
+            let targetName = target.name.trimmingCharacters(in: .whitespaces)
+            if !targetName.isEmpty, !targetNames.insert(targetName).inserted {
+                throw fail("target name \"\(targetName)\" is used twice")
+            }
         }
         var names = Set<String>()
         for (index, slide) in manifest.slides.enumerated() {
@@ -271,6 +341,9 @@ public enum MarketingBatch {
             for locale in slide.locales.keys where manifest.locales[locale] == nil {
                 throw fail("slide \"\(name)\" has texts for \"\(locale)\", which is not in locales")
             }
+            for target in slide.targets.keys.sorted() where !targetNames.contains(target) {
+                throw fail("slide \"\(name)\" has settings for target \"\(target)\", but no target has that name")
+            }
         }
         for locale in localeFilter where manifest.locales[locale] == nil {
             throw fail("--locale \(locale) is not in the manifest's locales (\(manifest.locales.keys.sorted().joined(separator: ", ")))")
@@ -280,21 +353,34 @@ public enum MarketingBatch {
         }
         try checkRenderKeys(manifest.render, "render")
         for (locale, entry) in manifest.locales { try checkRenderKeys(entry.render, "locales.\(locale).render") }
+        for (index, target) in manifest.targets.enumerated() { try checkRenderKeys(target.render, "targets[\(index)].render") }
         for slide in manifest.slides {
             try checkRenderKeys(slide.render, "slide \"\(slide.name)\" render")
             for (locale, entry) in slide.locales { try checkRenderKeys(entry.render, "slide \"\(slide.name)\" locales.\(locale).render") }
+            for (target, entry) in slide.targets { try checkRenderKeys(entry.render, "slide \"\(slide.name)\" targets.\(target).render") }
         }
 
         let locales = manifest.locales.keys.sorted().filter { localeFilter.isEmpty || localeFilter.contains($0) }
         let slides = manifest.slides.filter { slideFilter.isEmpty || slideFilter.contains($0.name.trimmingCharacters(in: .whitespaces)) }
 
-        // Each layout is loaded once.
+        // The layout of a slide for a target: the slide's own for that target, else the
+        // target's, else the slide's. Each layout is loaded once.
+        func layoutSource(_ slide: MarketingBatchManifest.Slide, _ target: MarketingBatchManifest.Target) -> String {
+            let name = target.name.trimmingCharacters(in: .whitespaces)
+            if !name.isEmpty, let own = slide.targets[name]?.layout, !own.trimmingCharacters(in: .whitespaces).isEmpty { return own }
+            if !target.layout.trimmingCharacters(in: .whitespaces).isEmpty { return target.layout }
+            return slide.layout
+        }
         var layouts: [String: MarketingLayout] = [:]
-        for slide in slides where layouts[slide.layout] == nil {
-            do {
-                layouts[slide.layout] = try await MarketingLayout.load(from: slide.layout, baseDirectory: baseDirectory)
-            } catch let error as MarketingRenderError {
-                throw fail("slide \"\(slide.name)\": \(error.description)")
+        for slide in slides {
+            for target in manifest.targets {
+                let source = layoutSource(slide, target)
+                guard layouts[source] == nil else { continue }
+                do {
+                    layouts[source] = try await MarketingLayout.load(from: source, baseDirectory: baseDirectory)
+                } catch let error as MarketingRenderError {
+                    throw fail("slide \"\(slide.name)\", target \(target.path): \(error.description)")
+                }
             }
         }
 
@@ -303,21 +389,25 @@ public enum MarketingBatch {
         var outputs = Set<String>()
         for slide in slides {
             let name = slide.name.trimmingCharacters(in: .whitespaces)
-            let layout = layouts[slide.layout]!
             for locale in locales {
                 let localeEntry = manifest.locales[locale]
                 let slideEntry = slide.locales[locale]
-                let render = JSONValue.object([:])
+                let sharedRender = JSONValue.object([:])
                     .merged(with: manifest.render).merged(with: localeEntry?.render)
                     .merged(with: slide.render).merged(with: slideEntry?.render)
-                    .replacing(placeholder, with: locale)
                 let sharedContent = JSONValue.object([:])
                     .merged(with: manifest.content).merged(with: localeEntry?.content)
                     .merged(with: slide.content).merged(with: slideEntry?.content)
                 for target in manifest.targets {
+                    let layout = layouts[layoutSource(slide, target)]!
+                    let targetName = target.name.trimmingCharacters(in: .whitespaces)
+                    let slideTarget = targetName.isEmpty ? nil : slide.targets[targetName]
                     let targetPath = target.path.replacing(placeholder, with: locale)
                     let where_ = "slide \"\(name)\", locale \(locale), target \(targetPath)"
+                    let render = sharedRender.merged(with: target.render).merged(with: slideTarget?.render)
+                        .replacing(placeholder, with: locale)
                     let merged = sharedContent
+                        .merged(with: target.content).merged(with: slideTarget?.content)
                         .merged(with: .object(["width": .number(Double(target.width)), "height": .number(Double(target.height))]))
                         .replacing(placeholder, with: locale)
                     let content: MarketingContent

@@ -59,9 +59,11 @@ public enum MarketingSchema {
             return """
             Batch manifest (marketing batch): renders every slide for every locale and target to \
             <output>/<target path>/<slide name>.jpg. Content is merged from content, locales.<l>.content, \
-            slides[].content and slides[].locales.<l>.content (objects merge, other values replace), plus the \
-            target's width and height; render settings merge the same way. {locale} in any string becomes the \
-            locale. Relative paths resolve against the manifest's folder.
+            slides[].content, slides[].locales.<l>.content, targets[].content and slides[].targets.<name>.content \
+            (objects merge, other values replace), plus the target's width and height; render settings merge \
+            the same way. A slide's layout for a target is slides[].targets.<name>.layout, else targets[].layout, \
+            else slides[].layout. {locale} in any string becomes the locale. Relative paths resolve against the \
+            manifest's folder.
             """
         }
     }
@@ -94,6 +96,8 @@ public enum MarketingSchema {
     private static let weights = values(FontWeight.self)
     private static let positions = values(BackgroundPosition.self)
     private static let tagStyles = values(TagStyle.self)
+    private static let gradientTypes = values(BackgroundGradient.Kind.self)
+    private static let gradientLayers = values(BackgroundGradient.Layer.self)
     private static let distributions = values(MarketingLayout.TagSlot.Distribution.self)
     private static let alignments = values(TextAlignment.self)
 
@@ -184,6 +188,12 @@ public enum MarketingSchema {
             MarketingSchemaField("targets[].path", "string", "Folder under output, e.g. \"apple/{locale}/iphone-67\"."),
             MarketingSchemaField("targets[].width", "integer", "\(RenderLimits.minDimension)...\(RenderLimits.maxDimension). Output width."),
             MarketingSchemaField("targets[].height", "integer", "\(RenderLimits.minDimension)...\(RenderLimits.maxDimension). Output height."),
+            MarketingSchemaField("targets[].name", "string", "Optional, unique. Name used by slides[].targets (e.g. \"ipad\")."),
+            MarketingSchemaField("targets[].layout", "string", "Optional. Layout for every slide of this target (e.g. a tablet layout); \"\" keeps each slide's."),
+        ]
+        + renderSettings("targets[].render")
+        + [
+            MarketingSchemaField("targets[].content", "object", "Optional content keys for this target (e.g. its bezel and screenshots), over the slide's."),
             MarketingSchemaField("slides", "array", "Images per locale and target; at least one."),
             MarketingSchemaField("slides[].name", "string", "Output file name without .jpg (no slashes), unique, e.g. \"01-hero\"."),
             MarketingSchemaField("slides[].layout", "string", "Layout JSON: file path, file:// or http(s) URL."),
@@ -194,6 +204,10 @@ public enum MarketingSchema {
             MarketingSchemaField("slides[].locales", "object", "Optional. Locale name → entry for this slide (e.g. its texts)."),
             MarketingSchemaField("slides[].locales.<locale>.render", "object", "Optional render settings."),
             MarketingSchemaField("slides[].locales.<locale>.content", "object", "Optional content keys."),
+            MarketingSchemaField("slides[].targets", "object", "Optional. Target name → this slide's settings for that target."),
+            MarketingSchemaField("slides[].targets.<name>.layout", "string", "Optional. Layout of this slide for the target; wins over targets[].layout."),
+            MarketingSchemaField("slides[].targets.<name>.render", "object", "Optional render settings."),
+            MarketingSchemaField("slides[].targets.<name>.content", "object", "Optional content keys; win over targets[].content."),
         ]
 
     // MARK: - Content
@@ -219,6 +233,18 @@ public enum MarketingSchema {
         MarketingSchemaField("tags[].style", "enum", "\(tagStyles) | \"\". \"\" uses the layout's tags.style."),
         MarketingSchemaField("tags[].max_lines", "integer", ">= 0. Lines inside the tag, balanced; 0 uses the layout's tags.max_lines."),
         MarketingSchemaField("bg_color", "string", "#RRGGBB or #RGB. \"\" means white. Drawn first."),
+        MarketingSchemaField("bg_gradient", "object", "Optional gradient over bg_color; every key is optional, no stops means none."),
+        MarketingSchemaField("bg_gradient.type", "enum", "\(gradientTypes). Default \"linear\"."),
+        MarketingSchemaField("bg_gradient.angle", "number", "-360...360. Linear direction as in CSS: 0 up, 90 right, 180 down (default)."),
+        MarketingSchemaField("bg_gradient.center_x", "number", "-10...10. Radial center as a fraction of the width (0 left, 1 right). Default 0.5."),
+        MarketingSchemaField("bg_gradient.center_y", "number", "-10...10. Radial center as a fraction of the height (0 top, 1 bottom). Default 0.5."),
+        MarketingSchemaField("bg_gradient.radius", "number", "> 0, <= 10. Radial radius as a fraction of the canvas diagonal. Default 0.5."),
+        MarketingSchemaField("bg_gradient.stops", "array", "Colors along the gradient: none, or 2...\(GradientFill.maxStops) in ascending position order."),
+        MarketingSchemaField("bg_gradient.stops[].color", "string", "Required. #RRGGBB or #RGB."),
+        MarketingSchemaField("bg_gradient.stops[].position", "number", "Required. 0...1, not smaller than the previous stop's."),
+        MarketingSchemaField("bg_gradient.stops[].opacity", "number", "0...1. Default 1."),
+        MarketingSchemaField("bg_gradient.opacity", "number", "0...1, multiplied with every stop's opacity. Default 1."),
+        MarketingSchemaField("bg_gradient.layer", "enum", "\(gradientLayers). Default \"below_image\" (over bg_color, under bg_image); \"above_image\" draws over bg_image, under the screenshots."),
         MarketingSchemaField("bg_image", "object", "Background image, drawn over bg_color at its own pixel size (scaled up only to cover the canvas)."),
         MarketingSchemaField("bg_image.path", "string", "Image source. \"\" means no background image."),
         MarketingSchemaField("bg_image.position", "enum", "\(positions) | \"\". That point of the image sits on the same point of the canvas; \"\" means \"top left\"."),

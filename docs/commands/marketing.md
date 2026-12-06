@@ -137,7 +137,7 @@ The docs site serves example layouts, content files and assets, so they can be u
 
 ## Content JSON
 
-Only `width` and `height` are required. Every other key may be left out and then takes its empty value (`""`, `[]`, or an object with empty values); an empty value leaves its slot blank. Nested objects work the same way: an `images[]` item needs only `path`, a `tags[]` item only `text`, and `bg_image`, `bezel` and `laurel` keys are all optional. Keys are snake_case. The smallest useful content:
+Only `width` and `height` are required. Every other key may be left out and then takes its empty value (`""`, `[]`, or an object with empty values); an empty value leaves its slot blank. Nested objects work the same way: an `images[]` item needs only `path`, a `tags[]` item only `text`, and `bg_gradient`, `bg_image`, `bezel` and `laurel` keys are all optional. Keys are snake_case. The smallest useful content:
 
 ```json
 { "width": 1290, "height": 2796, "header": "Write faster", "images": [{ "path": "shot.png" }] }
@@ -154,6 +154,16 @@ Only `width` and `height` are required. Every other key may be left out and then
   "footer": "",
   "tags": [],
   "bg_color": "#EEF3E2",
+  "bg_gradient": {
+    "type": "linear",
+    "angle": 180,
+    "center_x": 0.5,
+    "center_y": 0.5,
+    "radius": 0.5,
+    "stops": [],
+    "opacity": 1,
+    "layer": "below_image"
+  },
   "bg_image": {
     "path": "",
     "position": "top left",
@@ -210,15 +220,46 @@ A filled `tags` list:
 | `tags[].max_lines` | Maximum lines inside the tag. The text is split into balanced lines so the tag stays as narrow as possible, never inside a word. `0` uses the layout's default. |
 | `laurel.leading`, `laurel.trailing` | Left and right laurel branch PNGs (with alpha); same sources as `images[].path`. Scaled to the tag slot's height and tinted with the tag's first span color, else the tags' text color (only the alpha channel is used). Both are required when any tag uses the `laurel` style. |
 | `bg_color` | `#RRGGBB` or `#RGB`; empty means white. Always drawn first. |
+| `bg_gradient` | Optional linear or radial gradient; see [Background gradient](#background-gradient). No `stops` means none. |
 | `bg_image.path` | Background image; same sources as `images[].path`. Empty means none. |
 | `bg_image.position` | Anchor: `top left`, `top center`, `top right`, `center left`, `center`, `center right`, `bottom left`, `bottom center`, `bottom right`. That point of the image sits on the same point of the canvas. Empty means `top left`. |
 | `bg_image.offset_x`, `offset_y` | Shift in output pixels; positive `offset_x` moves right and positive `offset_y` moves down, whatever the `position`. May be negative or fractional. |
 | `bg_image.opacity` | 0–1. The image blends with `bg_color` behind it: `0` shows only `bg_color`, `1` the opaque image. |
 | `bezel.path` | Phone frame PNG (with alpha); same sources as `images[].path`. Empty means no frame. Used by every image whose `bezel` is empty. |
 
-A background image at least as large as the canvas is drawn at its own pixel size and cropped, never scaled down. A smaller one (in either dimension) is scaled up, keeping its aspect ratio, just enough to cover the canvas, then placed and cropped the same way. Where an offset uncovers the canvas, `bg_color` shows. Draw order: `bg_color`, `bg_image`, each image in list order (its shadow, then the image with its bezel), then header, tags and footer.
+A background image at least as large as the canvas is drawn at its own pixel size and cropped, never scaled down. A smaller one (in either dimension) is scaled up, keeping its aspect ratio, just enough to cover the canvas, then placed and cropped the same way. Where an offset uncovers the canvas, `bg_color` shows. Draw order: `bg_color`, `bg_gradient` (layer `below_image`), `bg_image`, `bg_gradient` (layer `above_image`), each image in list order (its shadow, then the image with its bezel), then header, tags and footer.
 
 Images may have at most 268 megapixels (16384 × 16384). The size is read from the file header, so a larger image is rejected before its pixels are decoded.
+
+### Background gradient
+
+`bg_gradient` fills the canvas with a CSS-style gradient. Every key is optional; without `stops` (or with an empty list) nothing is drawn.
+
+```json
+"bg_gradient": {
+  "type": "linear",
+  "angle": 160,
+  "stops": [
+    { "color": "#1B1B3A", "position": 0 },
+    { "color": "#5B2A86", "position": 0.6 },
+    { "color": "#FF2D95", "position": 1, "opacity": 0.8 }
+  ],
+  "opacity": 1,
+  "layer": "below_image"
+}
+```
+
+| Key | Description |
+|:---|:---|
+| `type` | `linear` (default) or `radial`. |
+| `angle` | Linear only. Direction in degrees as in CSS: `0` bottom to top, `90` left to right, `180` (default) top to bottom; -360–360. As in CSS, the gradient line is just long enough that the corners get the first and last colors. |
+| `center_x`, `center_y` | Radial only. Center as a fraction of the canvas width / height (`0.5`, `0.5` is the middle, the default); -10–10, so the center may lie outside the canvas. |
+| `radius` | Radial only. Radius as a fraction of the canvas diagonal, greater than 0 and at most 10. Default `0.5` (from the middle, the corners get the last color). |
+| `stops` | 2–64 stops in ascending `position` order. Each has `color` (`#RRGGBB` or `#RGB`, required), `position` (0–1, required) and `opacity` (0–1, default `1`). Two stops at the same position make a hard edge. Before the first and after the last stop their colors continue. |
+| `opacity` | 0–1, default `1`. Multiplied with every stop's opacity. |
+| `layer` | `below_image` (default): over `bg_color`, under `bg_image`. `above_image`: over `bg_image` and under the screenshots, e.g. a transparent-to-black scrim that keeps the footer readable on a photo. |
+
+Colors are interpolated like CSS gradients (premultiplied sRGB, so a transparent stop fades without a gray fringe), and the result is dithered so that slow gradients don't show bands in 8-bit JPEG output. Text colors picked automatically (no span color and no `--text-color`) are chosen from the pixels behind each text, gradient included.
 
 ### Bezel (phone frame)
 
@@ -307,7 +348,12 @@ A manifest lists locales, target sizes and slides; `marketing batch` renders eve
   },
   "targets": [
     { "path": "apple/{locale}/iphone-67", "width": 1320, "height": 2868 },
-    { "path": "google/{locale}/phone", "width": 1080, "height": 1920 }
+    { "path": "apple/{locale}/iphone-61", "width": 1179, "height": 2556 },
+    {
+      "name": "ipad", "path": "apple/{locale}/ipad-pro-129", "width": 2048, "height": 2732,
+      "layout": "layouts/tablet.json", "render": {}, "content": { "bezel": { "path": "ipad-bezel.png" } }
+    },
+    { "name": "android", "path": "google/{locale}/phone", "width": 1080, "height": 1920 }
   ],
   "slides": [
     {
@@ -317,6 +363,10 @@ A manifest lists locales, target sizes and slides; `marketing batch` renders eve
       "locales": {
         "en-US": { "content": { "header": "Crack the case before midnight" } },
         "ar": { "content": { "header": "حل القضية قبل منتصف الليل" } }
+      },
+      "targets": {
+        "ipad": { "layout": "", "render": {}, "content": { "images": [{ "path": "screenshots/{locale}/ipad-home.png" }] } },
+        "android": { "layout": "layouts/android.json" }
       }
     }
   ]
@@ -330,10 +380,11 @@ A manifest lists locales, target sizes and slides; `marketing batch` renders eve
 | `render` | Optional render settings, all optional: `font`, `fallback_fonts`, `text_color`, `quality` (0–1, default 0.9), `rtl` (default false); the same as `render`'s options. Unknown keys are an error. |
 | `content` | Optional content keys shared by every image (any [content](#content-json) key except `width` / `height`). |
 | `locales` | Locale name → `{ "render": …, "content": … }` (both optional). At least one; rendered in name order. |
-| `targets[]` | `path` (folder under `output`), `width`, `height` (100–8000). At least one. |
-| `slides[]` | `name` (output file name without `.jpg`, unique, no slashes; a prefix such as `01-` keeps the store order), `layout` (file path relative to the manifest, `file://` or http(s) URL), and optional `render`, `content` and `locales` (locale name → `{ "render", "content" }`, e.g. the slide's texts per locale; locales must be in `locales`). |
+| `targets[]` | `path` (folder under `output`), `width`, `height` (100–8000). At least one. Optional: `name` (unique; lets slides give settings for this target), `layout` (used by every slide for this target, e.g. a tablet layout), `render` and `content` (e.g. the tablet's bezel and screenshots). |
+| `slides[]` | `name` (output file name without `.jpg`, unique, no slashes; a prefix such as `01-` keeps the store order), `layout` (file path relative to the manifest, `file://` or http(s) URL), and optional `render`, `content` and `locales` (locale name → `{ "render", "content" }`, e.g. the slide's texts per locale; locales must be in `locales`) and `targets` (target name → `{ "layout", "render", "content" }`: this slide's settings for a named target; names must match a `targets[].name`). |
 
-- **Merging:** each image's content is `content`, then `locales.<locale>.content`, then `slides[].content`, then `slides[].locales.<locale>.content`, then the target's `width` and `height`. Objects merge key by key; strings, numbers and arrays replace (an `images` list is replaced as a whole). `render` settings merge in the same order. The result is read as normal content, so missing keys take their defaults.
+- **Merging:** each image's content is `content`, then `locales.<locale>.content`, then `slides[].content`, then `slides[].locales.<locale>.content`, then `targets[].content`, then `slides[].targets.<name>.content`, then the target's `width` and `height`. Objects merge key by key; strings, numbers and arrays replace (an `images` list is replaced as a whole). `render` settings merge in the same order. The result is read as normal content, so missing keys take their defaults.
+- **Layout per target:** `slides[].targets.<name>.layout`, else the target's `layout`, else the slide's `layout`. A target with a different aspect ratio (an iPad next to iPhones) usually needs its own layout and screenshots: without them the phone layout is only scaled (x and widths by the width, y and heights by the height, fonts and image widths by the smaller factor).
 - **`{locale}`** in any string (paths, texts, target paths, fonts) becomes the locale being rendered.
 - **Paths:** relative image, font, layout and output paths resolve against the manifest's folder.
 - **Output:** `<output>/<target path>/<slide name>.jpg`. With target paths `apple/{locale}/<slot>` and `google/{locale}/<type>`, the folders are the `<locale>/<type>/` trees [`apple assets upload`](/commands/apple) and [`google assets upload`](/commands/google) read; use App Store Connect locales (e.g. `en-US`) and Google Play locales (e.g. `en-US`, `tr-TR`) as their store expects, with separate manifests or targets if they differ.

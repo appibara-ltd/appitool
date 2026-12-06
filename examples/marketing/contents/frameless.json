@@ -1,0 +1,25 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "Frameless screenshots",
+  "footer": "corner_radius 80 (left) and 0 (right)",
+  "images": [
+    {
+      "path": "../assets/screenshot-blue.png",
+      "corner_radius": 80
+    },
+    {
+      "path": "../assets/screenshot-purple.png",
+      "corner_radius": 0
+    }
+  ],
+  "bg_color": "#E9EEF5",
+  "tags": [
+    {
+      "text": "No bezel"
+    },
+    {
+      "text": "Rounded"
+    }
+  ]
+}

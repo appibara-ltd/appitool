@@ -1,0 +1,38 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": [
+    {
+      "text": "Short ",
+      "color": "#F00"
+    },
+    {
+      "text": "hex ",
+      "color": "#0F0"
+    },
+    {
+      "text": "colors",
+      "color": "#09F"
+    }
+  ],
+  "footer": "bg_color #FFF, span colors #F00 #0F0 #09F",
+  "images": [
+    {
+      "path": "../assets/screenshot-purple.png"
+    }
+  ],
+  "bg_color": "#FFF",
+  "bezel": {
+    "path": "../assets/iphone-bezels/iPhone Air/Cloud_White.png"
+  },
+  "tags": [
+    {
+      "text": [
+        {
+          "text": "#RGB",
+          "color": "#000"
+        }
+      ]
+    }
+  ]
+}

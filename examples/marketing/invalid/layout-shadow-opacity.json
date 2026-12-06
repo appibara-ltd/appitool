@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "canvas": {
+    "width": 1290,
+    "height": 2796
+  },
+  "header": {
+    "frame": {
+      "x": 100,
+      "y": 150,
+      "width": 1090,
+      "height": 420
+    },
+    "font": {
+      "max_size": 150,
+      "min_size": 70,
+      "weight": "heavy"
+    },
+    "line_height": 1.05,
+    "max_lines": 4
+  },
+  "tags": {
+    "frame": {
+      "x": 100,
+      "y": 790,
+      "width": 1090,
+      "height": 150
+    },
+    "font": {
+      "size": 38,
+      "weight": "semibold"
+    },
+    "style": "plain",
+    "max_lines": 2,
+    "min_gap": 40,
+    "distribution": "center"
+  },
+  "images": [
+    {
+      "width": 800,
+      "anchor": "top center",
+      "x": 645,
+      "y": 1000,
+      "rotation": {
+        "anchor": "center",
+        "degree": 0
+      },
+      "shadow": {
+        "color": "#000000",
+        "opacity": 2,
+        "blur": 40,
+        "offset_x": 0,
+        "offset_y": 0
+      }
+    }
+  ],
+  "footer": {
+    "frame": {
+      "x": 100,
+      "y": 2400,
+      "width": 1090,
+      "height": 300
+    },
+    "font": {
+      "max_size": 64,
+      "min_size": 36,
+      "weight": "medium"
+    },
+    "line_height": 1.15,
+    "max_lines": 2
+  }
+}

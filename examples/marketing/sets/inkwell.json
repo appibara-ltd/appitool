@@ -1,0 +1,530 @@
+{
+  "version": 1,
+  "render": {
+    "font": "https://raw.githubusercontent.com/google/fonts/6183fc0d26361f6ddfd6f6b7a736e1467c6d8a43/ofl/roboto/Roboto%5Bwdth,wght%5D.ttf",
+    "text_color": "#FFFFFF"
+  },
+  "content": {
+    "bg_color": "#0E0B1A",
+    "bg_gradient": {
+      "type": "linear",
+      "angle": 180,
+      "stops": [
+        {
+          "color": "#241A52",
+          "position": 0
+        },
+        {
+          "color": "#0E0B1A",
+          "position": 1
+        }
+      ]
+    },
+    "bezel": {
+      "path": "../assets/iphone-bezels/iPhone 18 Pro Max/Black.png"
+    },
+    "laurel": {
+      "leading": "../assets/laurel-leading.png",
+      "trailing": "../assets/laurel-trailing.png"
+    }
+  },
+  "locales": {
+    "en-US": {},
+    "tr": {}
+  },
+  "targets": [
+    {
+      "path": "{locale}/iphone-69",
+      "width": 1320,
+      "height": 2868
+    },
+    {
+      "path": "{locale}/iphone-61",
+      "width": 1179,
+      "height": 2556
+    },
+    {
+      "name": "ipad",
+      "path": "{locale}/ipad-pro-129",
+      "width": 2048,
+      "height": 2732,
+      "layout": "../layouts/tablet-portrait.json",
+      "content": {
+        "bezel": {
+          "path": "../assets/bezel-tablet.png"
+        },
+        "images": [
+          {
+            "path": "../assets/screenshot-tablet.png"
+          }
+        ]
+      }
+    },
+    {
+      "name": "android",
+      "path": "{locale}/android-phone",
+      "width": 1080,
+      "height": 1920,
+      "content": {
+        "bezel": {
+          "path": "../assets/bezel-phone.png"
+        }
+      }
+    }
+  ],
+  "slides": [
+    {
+      "name": "01-hero",
+      "layout": "../layouts/hero-center.json",
+      "content": {
+        "images": [
+          {
+            "path": "../assets/screenshot-purple.png"
+          }
+        ]
+      },
+      "locales": {
+        "en-US": {
+          "content": {
+            "header": [
+              {
+                "text": "Write "
+              },
+              {
+                "text": "beautifully",
+                "color": "#F5C451"
+              }
+            ],
+            "footer": [
+              {
+                "text": "The journal that keeps up with your thoughts.",
+                "opacity": 0.75
+              }
+            ],
+            "tags": [
+              {
+                "text": "App of the Day",
+                "style": "laurel"
+              },
+              {
+                "text": "Editors' Choice",
+                "style": "laurel"
+              }
+            ]
+          }
+        },
+        "tr": {
+          "content": {
+            "header": [
+              {
+                "text": "Güzel "
+              },
+              {
+                "text": "yaz",
+                "color": "#F5C451"
+              }
+            ],
+            "footer": [
+              {
+                "text": "Düşüncelerine yetişen günlük.",
+                "opacity": 0.75
+              }
+            ],
+            "tags": [
+              {
+                "text": "Günün Uygulaması",
+                "style": "laurel"
+              },
+              {
+                "text": "Editörün Seçimi",
+                "style": "laurel"
+              }
+            ]
+          }
+        }
+      },
+      "targets": {
+        "android": {
+          "layout": "../layouts/android-phone.json"
+        }
+      }
+    },
+    {
+      "name": "02-organize",
+      "layout": "../layouts/classic-leading.json",
+      "content": {
+        "images": [
+          {
+            "path": "../assets/screenshot-blue.png"
+          }
+        ],
+        "bg_gradient": {
+          "type": "linear",
+          "angle": 200,
+          "stops": [
+            {
+              "color": "#13224A",
+              "position": 0
+            },
+            {
+              "color": "#0E0B1A",
+              "position": 1
+            }
+          ]
+        }
+      },
+      "locales": {
+        "en-US": {
+          "content": {
+            "header": [
+              {
+                "text": "Everything\n",
+                "weight": "regular"
+              },
+              {
+                "text": "in its place"
+              }
+            ],
+            "footer": [
+              {
+                "text": "Folders, tags and instant search.",
+                "opacity": 0.75
+              }
+            ],
+            "tags": [
+              {
+                "text": "Folders"
+              },
+              {
+                "text": "Tags"
+              },
+              {
+                "text": "Search"
+              }
+            ]
+          }
+        },
+        "tr": {
+          "content": {
+            "header": [
+              {
+                "text": "Her şey\n",
+                "weight": "regular"
+              },
+              {
+                "text": "yerli yerinde"
+              }
+            ],
+            "footer": [
+              {
+                "text": "Klasörler, etiketler ve anında arama.",
+                "opacity": 0.75
+              }
+            ],
+            "tags": [
+              {
+                "text": "Klasörler"
+              },
+              {
+                "text": "Etiketler"
+              },
+              {
+                "text": "Arama"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "03-sync",
+      "layout": "../layouts/two-phones-rotated.json",
+      "content": {
+        "images": [
+          {
+            "path": "../assets/screenshot-blue.png"
+          },
+          {
+            "path": "../assets/screenshot-purple.png",
+            "bezel": "../assets/iphone-bezels/iPhone Air/Light_Gold.png"
+          }
+        ]
+      },
+      "targets": {
+        "android": {
+          "content": {
+            "images": [
+              {
+                "path": "../assets/screenshot-blue.png"
+              },
+              {
+                "path": "../assets/screenshot-purple.png",
+                "bezel": "../assets/bezel-gold.png"
+              }
+            ]
+          }
+        }
+      },
+      "locales": {
+        "en-US": {
+          "content": {
+            "header": [
+              {
+                "text": "On every "
+              },
+              {
+                "text": "device",
+                "color": "#F5C451"
+              }
+            ],
+            "footer": [
+              {
+                "text": "iPhone, iPad and Mac, always in sync.",
+                "opacity": 0.75
+              }
+            ],
+            "tags": [
+              {
+                "text": "iCloud Sync",
+                "style": "laurel"
+              },
+              {
+                "text": "Works offline",
+                "style": "laurel"
+              }
+            ]
+          }
+        },
+        "tr": {
+          "content": {
+            "header": [
+              {
+                "text": "Her "
+              },
+              {
+                "text": "cihazda",
+                "color": "#F5C451"
+              }
+            ],
+            "footer": [
+              {
+                "text": "iPhone, iPad ve Mac, hep eşzamanlı.",
+                "opacity": 0.75
+              }
+            ],
+            "tags": [
+              {
+                "text": "iCloud Eşitleme",
+                "style": "laurel"
+              },
+              {
+                "text": "Çevrimdışı çalışır",
+                "style": "laurel"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "04-focus",
+      "layout": "../layouts/frameless-pair.json",
+      "content": {
+        "images": [
+          {
+            "path": "../assets/screenshot-orange.png",
+            "bezel": "none",
+            "corner_radius": 56
+          },
+          {
+            "path": "../assets/screenshot-purple.png",
+            "bezel": "none",
+            "corner_radius": 56
+          }
+        ],
+        "bg_gradient": {
+          "type": "linear",
+          "angle": 160,
+          "stops": [
+            {
+              "color": "#2A1240",
+              "position": 0
+            },
+            {
+              "color": "#0E0B1A",
+              "position": 1
+            }
+          ]
+        }
+      },
+      "locales": {
+        "en-US": {
+          "content": {
+            "header": "Distraction-free writing",
+            "footer": [
+              {
+                "text": "Just you and the page.",
+                "opacity": 0.75
+              }
+            ],
+            "tags": [
+              {
+                "text": "Focus mode"
+              },
+              {
+                "text": "Typewriter scroll"
+              }
+            ]
+          }
+        },
+        "tr": {
+          "content": {
+            "header": "Dikkat dağıtmayan yazım",
+            "footer": [
+              {
+                "text": "Sadece sen ve sayfa.",
+                "opacity": 0.75
+              }
+            ],
+            "tags": [
+              {
+                "text": "Odak modu"
+              },
+              {
+                "text": "Daktilo kaydırma"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "05-loved",
+      "layout": "../layouts/text-only.json",
+      "content": {
+        "bg_gradient": {
+          "type": "radial",
+          "center_x": 0.5,
+          "center_y": 0.42,
+          "radius": 0.5,
+          "stops": [
+            {
+              "color": "#5B3E0E",
+              "position": 0
+            },
+            {
+              "color": "#0E0B1A",
+              "position": 1
+            }
+          ]
+        }
+      },
+      "locales": {
+        "en-US": {
+          "content": {
+            "header": [
+              {
+                "text": "Loved by\n",
+                "weight": "regular"
+              },
+              {
+                "text": "2M+",
+                "weight": "black",
+                "color": "#F5C451"
+              },
+              {
+                "text": "\nwriters",
+                "weight": "regular"
+              }
+            ],
+            "footer": [
+              {
+                "text": "“The best writing app I've ever used.”",
+                "opacity": 0.85
+              }
+            ],
+            "tags": [
+              {
+                "text": [
+                  {
+                    "text": "4.9 / 5",
+                    "weight": "black",
+                    "color": "#F5C451"
+                  }
+                ],
+                "style": "laurel"
+              },
+              {
+                "text": [
+                  {
+                    "text": "#1 ",
+                    "weight": "black",
+                    "color": "#F5C451"
+                  },
+                  {
+                    "text": "Productivity"
+                  }
+                ],
+                "style": "laurel"
+              }
+            ]
+          }
+        },
+        "tr": {
+          "content": {
+            "header": [
+              {
+                "text": "2M+",
+                "weight": "black",
+                "color": "#F5C451"
+              },
+              {
+                "text": "\nyazarın\ngözdesi",
+                "weight": "regular"
+              }
+            ],
+            "footer": [
+              {
+                "text": "“Kullandığım en iyi yazma uygulaması.”",
+                "opacity": 0.85
+              }
+            ],
+            "tags": [
+              {
+                "text": [
+                  {
+                    "text": "4.9 / 5",
+                    "weight": "black",
+                    "color": "#F5C451"
+                  }
+                ],
+                "style": "laurel"
+              },
+              {
+                "text": [
+                  {
+                    "text": "1 numara ",
+                    "weight": "black",
+                    "color": "#F5C451"
+                  },
+                  {
+                    "text": "Verimlilik"
+                  }
+                ],
+                "style": "laurel"
+              }
+            ]
+          }
+        }
+      },
+      "targets": {
+        "ipad": {
+          "layout": "../layouts/tablet-text-only.json",
+          "content": {
+            "images": []
+          }
+        }
+      }
+    }
+  ]
+}

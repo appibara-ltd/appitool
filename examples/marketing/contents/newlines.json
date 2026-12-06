@@ -1,0 +1,32 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "First line\nSecond line\nThird line",
+  "footer": [
+    {
+      "text": "Footer line one\n"
+    },
+    {
+      "text": "footer line two",
+      "opacity": 0.6
+    }
+  ],
+  "images": [
+    {
+      "path": "../assets/screenshot-purple.png"
+    }
+  ],
+  "bg_color": "#20123A",
+  "bezel": {
+    "path": "../assets/iphone-bezels/iPhone Air/Sky_Blue.png"
+  },
+  "tags": [
+    {
+      "text": "Two\nlines",
+      "max_lines": 2
+    },
+    {
+      "text": "One line"
+    }
+  ]
+}

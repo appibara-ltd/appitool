@@ -1,0 +1,44 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "Scrim over a photo",
+  "footer": "above_image: transparent → black keeps the text readable",
+  "images": [
+    {
+      "path": "../assets/screenshot-green.png"
+    }
+  ],
+  "bezel": {
+    "path": "../assets/iphone-bezels/iPhone 18 Pro Max/Silver.png"
+  },
+  "bg_image": {
+    "path": "../assets/background-sunrise.png",
+    "position": "center"
+  },
+  "bg_gradient": {
+    "angle": 0,
+    "layer": "above_image",
+    "stops": [
+      {
+        "color": "#000000",
+        "position": 0,
+        "opacity": 0.85
+      },
+      {
+        "color": "#000000",
+        "position": 0.55,
+        "opacity": 0
+      },
+      {
+        "color": "#000000",
+        "position": 1,
+        "opacity": 0
+      }
+    ]
+  },
+  "tags": [
+    {
+      "text": "above_image"
+    }
+  ]
+}

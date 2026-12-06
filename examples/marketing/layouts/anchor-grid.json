@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "canvas": {
+    "width": 1290,
+    "height": 2796
+  },
+  "header": {
+    "frame": {
+      "x": 100,
+      "y": 100,
+      "width": 1090,
+      "height": 200
+    },
+    "font": {
+      "max_size": 90,
+      "min_size": 50,
+      "weight": "bold"
+    },
+    "line_height": 1.0,
+    "max_lines": 1,
+    "alignment": "center"
+  },
+  "tags": {
+    "frame": {
+      "x": 100,
+      "y": 2680,
+      "width": 1090,
+      "height": 90
+    },
+    "font": {
+      "size": 28,
+      "weight": "medium"
+    },
+    "style": "plain",
+    "max_lines": 1,
+    "min_gap": 20,
+    "distribution": "space_between"
+  },
+  "images": [
+    {
+      "width": 300,
+      "anchor": "top left",
+      "x": 60,
+      "y": 400,
+      "rotation": {
+        "anchor": "top left",
+        "degree": 10
+      }
+    },
+    {
+      "width": 300,
+      "anchor": "center left",
+      "x": 60,
+      "y": 1400,
+      "rotation": {
+        "anchor": "center left",
+        "degree": -10
+      }
+    },
+    {
+      "width": 300,
+      "anchor": "bottom left",
+      "x": 60,
+      "y": 2600,
+      "rotation": {
+        "anchor": "bottom left",
+        "degree": 6
+      }
+    },
+    {
+      "width": 300,
+      "anchor": "top right",
+      "x": 1230,
+      "y": 400,
+      "rotation": {
+        "anchor": "top center",
+        "degree": -6
+      }
+    },
+    {
+      "width": 300,
+      "anchor": "center",
+      "x": 645,
+      "y": 1400,
+      "rotation": {
+        "anchor": "bottom center",
+        "degree": 15
+      }
+    },
+    {
+      "width": 300,
+      "anchor": "bottom center",
+      "x": 645,
+      "y": 2600,
+      "rotation": {
+        "anchor": "center right",
+        "degree": -15
+      }
+    }
+  ],
+  "footer": {
+    "frame": {
+      "x": 100,
+      "y": 300,
+      "width": 1090,
+      "height": 80
+    },
+    "font": {
+      "max_size": 40,
+      "min_size": 24,
+      "weight": "regular"
+    },
+    "line_height": 1.0,
+    "max_lines": 1,
+    "alignment": "center"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "bg_color": "#000000",
+  "header": [
+    {
+      "text": "WA",
+      "color": "#FF9F0A"
+    },
+    {
+      "text": "VE\n"
+    },
+    {
+      "text": "AV",
+      "color": "#30D158"
+    },
+    {
+      "text": "ATAR\n"
+    },
+    {
+      "text": "T",
+      "color": "#BF5AF2"
+    },
+    {
+      "text": "ype "
+    },
+    {
+      "text": "L",
+      "color": "#FF453A"
+    },
+    {
+      "text": "TA"
+    }
+  ],
+  "footer": "Same words without colors:\nWAVE AVATAR Type LTA"
+}

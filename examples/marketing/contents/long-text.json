@@ -1,0 +1,28 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "bg_color": "#2B1B17",
+  "images": [
+    {
+      "path": "../assets/screenshot-orange.png",
+      "bezel": "none",
+      "corner_radius": 40
+    }
+  ],
+  "header": "An extraordinarily long headline that cannot possibly fit into a single tiny line of text",
+  "footer": "The footer is also much longer than two lines allow, so it shrinks first and then gets truncated with an ellipsis at the end.",
+  "tags": [
+    {
+      "text": "Tag one"
+    },
+    {
+      "text": "Tag two that is long"
+    },
+    {
+      "text": "Tag three"
+    },
+    {
+      "text": "Tag four"
+    }
+  ]
+}

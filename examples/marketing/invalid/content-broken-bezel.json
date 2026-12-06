@@ -1,0 +1,12 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "images": [
+    {
+      "path": "../assets/screenshot-blue.png"
+    }
+  ],
+  "bezel": {
+    "path": "../assets/bezel-broken.png"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "width": 1242,
+  "height": 2208,
+  "header": "Write anywhere, anytime",
+  "footer": "Notes that sync across every device you own.",
+  "images": [
+    {
+      "path": "../assets/screenshot-blue.png"
+    }
+  ],
+  "bg_color": "#0F1020",
+  "tags": [
+    {
+      "text": "App of the Day",
+      "style": "laurel"
+    },
+    {
+      "text": "Editors' Choice",
+      "style": "laurel"
+    }
+  ],
+  "bezel": {
+    "path": "../assets/iphone-bezels/iPhone 17 Pro Max/silver.png"
+  },
+  "laurel": {
+    "leading": "../assets/laurel-leading.png",
+    "trailing": "../assets/laurel-trailing.png"
+  }
+}

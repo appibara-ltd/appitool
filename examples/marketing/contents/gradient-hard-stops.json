@@ -1,0 +1,41 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "Hard stops",
+  "footer": "Equal positions make sharp bands (angle 135).",
+  "bg_gradient": {
+    "angle": 135,
+    "stops": [
+      {
+        "color": "#FF453A",
+        "position": 0
+      },
+      {
+        "color": "#FF453A",
+        "position": 0.33
+      },
+      {
+        "color": "#FFD60A",
+        "position": 0.33
+      },
+      {
+        "color": "#FFD60A",
+        "position": 0.66
+      },
+      {
+        "color": "#0A84FF",
+        "position": 0.66
+      },
+      {
+        "color": "#0A84FF",
+        "position": 1
+      }
+    ]
+  },
+  "tags": [
+    {
+      "text": "Stripes",
+      "style": "plain"
+    }
+  ]
+}

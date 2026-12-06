@@ -1,0 +1,30 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "Small background, scaled to cover",
+  "footer": "bottom right, offset -80 / -120, opacity 0.6",
+  "images": [
+    {
+      "path": "../assets/screenshot-green.png"
+    }
+  ],
+  "bg_color": "#E74C3C",
+  "bezel": {
+    "path": "../assets/iphone-bezels/iPhone 17/white.png"
+  },
+  "bg_image": {
+    "path": "../assets/background-small-checker.png",
+    "position": "bottom right",
+    "offset_x": -80,
+    "offset_y": -120,
+    "opacity": 0.6
+  },
+  "tags": [
+    {
+      "text": "Checker"
+    },
+    {
+      "text": "Cover"
+    }
+  ]
+}

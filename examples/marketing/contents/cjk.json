@@ -1,0 +1,21 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "bg_color": "#FAF7F0",
+  "header": "随时随地记录灵感，写作更专注。",
+  "footer": "支持离线编辑、云端同步与多设备协作。（中文换行测试）",
+  "tags": [
+    {
+      "text": "编辑推荐",
+      "style": "laurel"
+    },
+    {
+      "text": "年度最佳",
+      "style": "laurel"
+    }
+  ],
+  "laurel": {
+    "leading": "../assets/laurel-leading.png",
+    "trailing": "../assets/laurel-trailing.png"
+  }
+}
