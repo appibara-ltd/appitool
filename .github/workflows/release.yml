@@ -236,7 +236,7 @@ jobs:
           "$RUNNER_TEMP/appitool-bin/appitool" notes --from "$FROM" --to "$TAG" -o release-notes.md || true
           [ -s release-notes.md ] || echo "No changes since ${PREV:-the previous release}." > release-notes.md
           if [ -n "$PREV" ]; then
-            printf '\n**Full Changelog**: %s/%s/compare/%s...%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PREV" "$TAG" >> release-notes.md
+            printf '\n\n**Full Changelog**: %s/%s/compare/%s...%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PREV" "$TAG" >> release-notes.md
           fi
           cat release-notes.md
 
