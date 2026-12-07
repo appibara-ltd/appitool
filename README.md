@@ -54,6 +54,19 @@ Check the installation:
 appitool --version
 ```
 
+### GitHub Actions
+
+Use [`appibara-ltd/setup-appitool`](https://github.com/appibara-ltd/setup-appitool) on macOS Apple Silicon or Linux (`x86_64`, `arm64`) runners. It checks the SHA256 checksum and build provenance on every run and adds `appitool` and `aptl` to `PATH`:
+
+```yaml
+- uses: appibara-ltd/setup-appitool@v1
+  with:
+    version: latest   # pin a release for reproducible builds
+    cache-spm: true   # optional: cache Swift package checkouts between runs
+
+- run: appitool flow ios -d appstore
+```
+
 ### Build from source
 
 Requirements: Swift 6.4+ (macOS 26+ or Linux).
