@@ -1,7 +1,7 @@
 # appitool — Complete CLI Documentation
 
 > Unified CLI utility for Apple App Store Connect and Google Play operations.
-> Version: 0.12.5
+> Version: 0.12.6
 > Generated automatically from VitePress Markdown documentation.
 
 ---
@@ -49,6 +49,18 @@ In CI or shared networks, pass a GitHub Personal Access Token via `GITHUB_TOKEN`
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/appibara-ltd/appitool/main/install.sh | GITHUB_TOKEN=$(gh auth token) bash
+```
+
+### GitHub Actions
+
+Use [`appibara-ltd/setup-appitool`](https://github.com/appibara-ltd/setup-appitool) to install a pinned release on macOS Apple Silicon or Linux (`x86_64`, `arm64`) runners. It verifies the SHA256 checksum and the build provenance attestation on every run (caching is opt-in with `cache: true`), and adds `appitool` and `aptl` to `PATH`:
+
+```yaml
+- uses: appibara-ltd/setup-appitool@v1
+  with:
+    version: 0.12.6   # or latest
+
+- run: appitool flow ios ...
 ```
 
 ### Build from Source
@@ -301,20 +313,21 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
 
 ## Local Storage Architecture (`~/.appitool`)
 
-`appitool` centralizes build artifacts, Xcode DerivedData, temporary keystores, and exported certificates under `~/.appitool` (`AppitoolPaths`):
+`appitool` centralizes build artifacts, Xcode DerivedData, temporary keystores, and exported certificates under `~/.appitool` (`AppitoolPaths`). Each project gets one folder named after its bundle ID (iOS) or package name (Android), so projects with the same target name (such as Capacitor's `App`) never share build caches. Older versions used the target name; those folders are no longer used and can be removed with `appitool clean`. Folder names never contain `/`, `\`, `:` or `..` (replaced with `_`).
 
 ```text
 ~/.appitool/
 ├── ios/
-│   └── <TargetName>/
+│   └── <BundleId>/              # Main app bundle ID for the scheme and configuration (falls back to the target name)
 │       ├── build/
 │       │   └── <version>_<build>[_adhoc|_development]/  # Falls back to <yyyy_MM_dd_HH_mm>
 │       │       ├── <Scheme>.xcarchive
 │       │       ├── <Scheme>.ipa
 │       │       └── <Scheme>.app.dSYM.zip
-│       └── derivedData/
+│       ├── derivedData/
+│       └── SourcePackages/      # Swift Package Manager checkouts (-clonedSourcePackagesDirPath), cleaned only by clean --source-packages
 ├── android/
-│   ├── <TargetName>/
+│   ├── <PackageName>/           # Default applicationId, shared by flavors (falls back to the app name)
 │   │   └── build/
 │   │       └── <version>_<build>[_adhoc|_development]/  # Falls back to <yyyy_MM_dd_HH_mm>
 │   │           ├── <Target>_release.aab
@@ -336,7 +349,7 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
     └── <UUID>/                  # Temporary Git clone working directory (auto-cleaned)
 ```
 
-Use [`appitool clean`](https://appitool.appibara.com/commands/clean) to inspect sizes and prune old build artifacts and iOS `derivedData` directories safely (`certs/` is always preserved; `~/.appitool/assets` and the legacy `~/.appitool/screenshots` are only cleaned with `--assets`).
+Use [`appitool clean`](https://appitool.appibara.com/commands/clean) to inspect sizes and prune old build artifacts and iOS `derivedData` directories safely. Swift packages live in `SourcePackages/` next to `derivedData/`, so cleaning derived data does not force them to be fetched again (`certs/` is always preserved; `~/.appitool/assets` and the legacy `~/.appitool/screenshots` are only cleaned with `--assets`).
 
 ---
 
@@ -357,7 +370,7 @@ Use [`appitool clean`](https://appitool.appibara.com/commands/clean) to inspect 
 | # | Stage (`FlowStage`) | Emoji | Display Name | Core Responsibilities |
 |:---:|:---|:---:|:---|:---|
 | 1 | `setup` | 🔍 | Setup & Environment | Inspect project (`Xcode` / `Gradle`), resolve bundle ID / package name, sync Match certs/profiles or keystore, fetch latest remote build number. |
-| 2 | `prebuild` | 🔧 | Pre-Build & Versioning | Compute next build number / `versionCode` (`max(remote, local) + 1` via `BuildNumberPolicy`), snapshot `project.pbxproj`, apply temporary manual code signing to Xcode targets, and normalize literal `Info.plist` `CFBundleVersion` entries to `$(CURRENT_PROJECT_VERSION)` via `XCodeTasks.updateBuildNumber`. |
+| 2 | `prebuild` | 🔧 | Pre-Build & Versioning | Compute next build number / `versionCode` (`max(remote, local) + 1` via `BuildNumberPolicy`), snapshot `project.pbxproj`, apply temporary manual code signing to Xcode targets, and normalize literal `Info.plist` `CFBundleVersion` entries to `$(CURRENT_PROJECT_VERSION)` via `XCodeTasks.updateBuildNumber`. Every preset then logs the version and build number the build will use (`📌 Building 1.2.3(45)`). |
 | 3 | `build` | 🔨 | Build Compilation | Run `xcodebuild` (injecting `CURRENT_PROJECT_VERSION=<buildNumber>` for `.xcarchive`, `.ipa`, and dSYM, then restoring `project.pbxproj` and any temporary `Info.plist` edits in `defer`) or `./gradlew` (`bundleRelease` / `assembleRelease`) and record artifact paths in `FlowContext`. |
 | 4 | `postbuild` | 📦 | Post-Build | Verify that the generated `.ipa`, `.aab`, or `.apk` artifact exists on disk, is non-empty, and log its file size; with `--attest`, sign its SLSA build provenance with Sigstore and write `<artifact>.sigstore.json` (`AttestationPresetHelpers`). |
 | 5 | `prerelease` | 📝 | Pre-Release | Generate plain-text store release notes via `GenerateReleaseNotesTask` using platform tag prefix (`🍏_` for iOS, `🤖_` for Android) and store character limits (left empty if `HEAD` already sits on a matching tag); supports `--release-notes`, `--notes-from`, and `--notes-locale` overrides and logs the resolved source and preview. |
@@ -594,7 +607,7 @@ Store commands follow `appitool <store> <resource> <action>`: a plural resource 
 | [`firebase`](https://appitool.appibara.com/commands/firebase) | `apps`, `fingerprints`, `releases`, `groups`, `users`, `firestore` | Manages Firebase apps, App Distribution releases/groups, Firebase Auth users, and Cloud Firestore collections/documents. |
 | [`inspect`](https://appitool.appibara.com/commands/inspect) | — | Inspects local iOS and Android identifiers, versions, build numbers, and flavors (supports `--json`). |
 | [`marketing`](https://appitool.appibara.com/commands/marketing) | `render`, `batch`, `schema`, `template`, `validate` | Renders store marketing images (JPEG) from a layout JSON (`--layout`: canvas, slots, fonts, alignment, shadows) and a content JSON (`--content`: size, texts or styled spans, screenshots, colors), with phone frames, laurel tags, color emoji, and right-to-left text; `batch` renders slides × locales × sizes from one manifest into the `apple`/`google assets upload` folders; the same output on macOS and Linux. |
-| [`clean`](https://appitool.appibara.com/commands/clean) | — | Cleans cached build outputs, Xcode DerivedData, and (with `--assets`) downloaded store assets under `~/.appitool`. |
+| [`clean`](https://appitool.appibara.com/commands/clean) | — | Cleans cached build outputs, Xcode DerivedData, (with `--source-packages`) Swift package checkouts, and (with `--assets`) downloaded store assets under `~/.appitool`. |
 | [`notes`](https://appitool.appibara.com/commands/notes) | — | Generates categorized Markdown release notes from Git conventional commits. |
 | [`kokono`](https://appitool.appibara.com/commands/kokono) | — | Sends push notifications to KokoNo webhooks (plain or E2E encrypted). |
 | [`slack`](https://appitool.appibara.com/commands/slack) | — | Sends Slack messages via an incoming webhook or a bot token (`chat.postMessage`: any channel, thread replies). |
@@ -1028,7 +1041,7 @@ appitool build android [options]
 
 Builds and packages an iOS application using `xcodebuild` (comparable to Fastlane `build_app` / `gym`).
 
-Artifacts are written under `~/.appitool/ios/<MainTarget>/build/<version>_<build>[_adhoc|_development]/` (falling back to `<yyyy_MM_dd_HH_mm>` when version or build number cannot be resolved) with DerivedData isolated in `~/.appitool/ios/<MainTarget>/derivedData/`.
+Artifacts are written under `~/.appitool/ios/<BundleId>/build/<version>_<build>[_adhoc|_development]/` (falling back to `<yyyy_MM_dd_HH_mm>` when version or build number cannot be resolved) with DerivedData isolated in `~/.appitool/ios/<BundleId>/derivedData/` and Swift Package Manager checkouts in `~/.appitool/ios/<BundleId>/SourcePackages/` (`-clonedSourcePackagesDirPath`). `<BundleId>` is the main app bundle ID for the scheme and configuration, falling back to the main target name when it cannot be resolved.
 
 ### Options
 
@@ -1042,7 +1055,7 @@ Artifacts are written under `~/.appitool/ios/<MainTarget>/build/<version>_<build
 | `--team-id <id>` | `APPLE_TEAM_ID` | Apple Developer Team ID. |
 | `--codesigning-identity <id>` | — | Code signing identity override (e.g., `"Apple Distribution"`, `"Apple Development"`). |
 | `--clean` | `false` | Clean build folder before building. |
-| `--skip-build-archive` | `false` | Skip compiling `.xcarchive` and export an IPA from the latest `.xcarchive` found under `~/.appitool/ios/<MainTarget>/build/`. |
+| `--skip-build-archive` | `false` | Skip compiling `.xcarchive` and export an IPA from the latest `.xcarchive` found under `~/.appitool/ios/<BundleId>/build/`. |
 | `--skip-package-ipa` | `false` | Only compile `.xcarchive` and skip IPA packaging. |
 | `--allow-provisioning-updates` | `false` | Allow `xcodebuild` to communicate with Apple Developer Portal for provisioning updates (passes `-authenticationKeyPath`, `-authenticationKeyID`, `-authenticationKeyIssuerID` automatically if `APPLE_KEY` is a file path). |
 | `--manage-build-number` | `false` | Allow App Store Connect to automatically manage/increment version and build numbers during export. |
@@ -1070,7 +1083,7 @@ appitool build ios -d adhoc --skip-build-archive
 
 Builds an Android App Bundle (`.aab`) or APK (`.apk`) using Gradle (`./gradlew`).
 
-Artifacts are written under `~/.appitool/android/<Target>/build/<version>_<build>[_adhoc|_development]/` (falling back to `<yyyy_MM_dd_HH_mm>` when version or build number cannot be resolved) named `<Target>_<flavor_><buildType>.<aab|apk>`.
+Artifacts are written under `~/.appitool/android/<PackageName>/build/<version>_<build>[_adhoc|_development]/` (falling back to `<yyyy_MM_dd_HH_mm>` when version or build number cannot be resolved) named `<Target>_<flavor_><buildType>.<aab|apk>`. `<PackageName>` is the project's default `applicationId` (flavors share the folder), falling back to `--package-name` / `GOOGLE_PACKAGE_NAME`, then the app name.
 
 ### Signing Resolution Order
 
@@ -2832,7 +2845,7 @@ appitool firebase firestore query --path users \
 
 # `appitool inspect`
 
-Inspects local iOS (Xcode) and Android (Gradle) project files in a workspace and prints resolved identifiers, versions, build numbers / version codes, targets, schemes, and product flavors. When `-s, --scheme` is omitted on iOS, all distributable schemes are inspected and listed; when `--flavor` is omitted on Android, all product flavors are listed with their effective application IDs, versions, and version codes.
+Inspects local iOS (Xcode) and Android (Gradle) project files in a workspace and prints resolved identifiers, versions, build numbers / version codes, targets, schemes, and product flavors. When `-s, --scheme` is omitted on iOS, all distributable schemes are inspected and listed; when `--flavor` is omitted on Android, all product flavors are listed with their effective application IDs, versions, and version codes. Android values are read statically from `app/build.gradle` or `app/build.gradle.kts` (`defaultConfig` and `productFlavors`, including Kotlin DSL `create`/`register`/`maybeCreate`/`getByName` flavors); Gradle is evaluated only when a value, the requested flavor, or the declared flavors cannot be resolved that way.
 
 ## Synopsis
 
@@ -3487,7 +3500,7 @@ Rasterization (text and image drawing, masks, opacity, drop shadow blur, color e
 
 # `appitool clean`
 
-Scans `~/.appitool/ios` and `~/.appitool/android` and deletes previously built archives (`.xcarchive`, `.ipa`, `.aab`, `.apk`), optional Xcode DerivedData directories, and (with `--assets`) downloaded store assets under `~/.appitool/assets` (plus the legacy `~/.appitool/screenshots` folder used by older versions). System folders such as `~/.appitool/android/keystores` and `tmp` are preserved, and asset folders are only touched with `--assets`.
+Scans `~/.appitool/ios` and `~/.appitool/android` and deletes previously built archives (`.xcarchive`, `.ipa`, `.aab`, `.apk`), optional Xcode DerivedData directories, (with `--source-packages`) Swift package checkouts, and (with `--assets`) downloaded store assets under `~/.appitool/assets` (plus the legacy `~/.appitool/screenshots` folder used by older versions). System folders such as `~/.appitool/android/keystores` and `tmp` are preserved, and asset folders are only touched with `--assets`.
 
 ## Synopsis
 
@@ -3500,8 +3513,9 @@ appitool clean [options]
 | Option / Flag | Default | Description |
 |:---|:---|:---|
 | `-p, --platform <platform>` | `all` | Platform to clean: `ios`, `android`, or `all`. |
-| `--dd, --derived-data` | `false` | Also clean Xcode `derivedData` directories under `~/.appitool/ios/<project>/derivedData`. |
+| `--dd, --derived-data` | `false` | Also clean Xcode `derivedData` directories under `~/.appitool/ios/<project>/derivedData`. Swift package checkouts in `~/.appitool/ios/<project>/SourcePackages` are kept (see `--source-packages`). |
 | `--ddo, --derived-data-only` | `false` | Only clean Xcode `derivedData` directories without deleting build archives. |
+| `--sp, --source-packages` | `false` | Also clean Swift Package Manager checkouts under `~/.appitool/ios/<project>/SourcePackages` (`-clonedSourcePackagesDirPath`). They are fetched again on the next build; use it to recover from a broken package state. Ignored with `-p android`. Combined with `--ddo`, cleans derived data and packages but no build archives. |
 | `--assets` | `false` | Also clean downloaded store assets (screenshots, header/search images, Google Play graphics, their sync manifests, and downloaded `metadata/` text files) under `~/.appitool/assets/<project>/<store>/` and the legacy `~/.appitool/screenshots/<project>/<store>/` (removed once empty). A custom `STORE_ASSETS_PATH` folder is never cleaned (it usually lives in your project). `-p ios` limits it to `apple`, `-p android` to `google`, `all` cleans every store folder. Combined with `--ddo`, cleans derived data and assets but no build archives. |
 | `--dry-run` | `false` | Scan and display items with disk sizes without deleting anything. |
 
@@ -3516,6 +3530,9 @@ appitool clean
 
 # Delete only Xcode DerivedData directories
 appitool clean --ddo
+
+# Reset Xcode DerivedData and Swift package checkouts, keeping build archives
+appitool clean --ddo --sp
 
 # Clean only Android build outputs
 appitool clean -p android
