@@ -30,7 +30,7 @@ private func render(_ layout: MarketingLayout, _ content: MarketingContent, text
     let result = try await renderMarketingImage(
         layout: layout, content: content, options: RenderOptions(font: TestFont.roboto.path, textColor: textColor)
     )
-    return (result, try DecodedImage(result.jpegData))
+    return (result, try DecodedImage(result.imageData))
 }
 
 /// Pixels in rows `y0..<y1` matching `test`, counted per column half (left/right of x = 645).
@@ -257,10 +257,10 @@ private let redSquare = solidPNG(width: 400, height: 400, red: 1, green: 0, blue
     @Test func perImageBezelOverridesTheContentBezel() async throws {
         let shared = try await render(layout(), MarketingContent(images: [ScreenshotImage(path: redSquare)], bezel: PhoneBezel(path: Self.bezelPNG))).0
         let own = try await render(layout(), MarketingContent(images: [ScreenshotImage(path: redSquare, bezel: Self.bezelPNG)])).0
-        #expect(own.jpegData == shared.jpegData)
+        #expect(own.imageData == shared.imageData)
         let none = try await render(layout(), MarketingContent(images: [ScreenshotImage(path: redSquare, bezel: "none")], bezel: PhoneBezel(path: Self.bezelPNG))).0
         let plain = try await render(layout(), MarketingContent(images: [ScreenshotImage(path: redSquare)])).0
-        #expect(none.jpegData == plain.jpegData)
+        #expect(none.imageData == plain.imageData)
     }
 
     @Test func screenAnchorPicksTheVisiblePartOfTheScreenshot() async throws {

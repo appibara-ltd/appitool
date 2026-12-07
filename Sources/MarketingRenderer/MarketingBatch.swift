@@ -81,7 +81,7 @@ public indirect enum JSONValue: Codable, Equatable, Sendable {
 // MARK: - Manifest
 
 /// Many marketing images in one run: slides × locales × targets (sizes), written as
-/// `<output>/<target path>/<slide name>.jpg`. With target paths such as
+/// `<output>/<target path>/<slide name>.jpg` (`.png` with `render.format` "png"). With target paths such as
 /// `apple/{locale}/iphone-67`, the output is the tree `apple assets upload` and
 /// `google assets upload` read.
 ///
@@ -99,7 +99,7 @@ public struct MarketingBatchManifest: Decodable, Equatable, Sendable {
     public var version: Int
     /// Output folder; empty means the manifest's folder.
     public var output: String
-    /// Render settings for every image: `font`, `fallback_fonts`, `text_color`, `quality`, `rtl`.
+    /// Render settings for every image: `font`, `fallback_fonts`, `text_color`, `quality`, `format`, `rtl`.
     public var render: JSONValue?
     /// Content keys shared by every image (partial content).
     public var content: JSONValue?
@@ -219,7 +219,7 @@ public struct MarketingBatchManifest: Decodable, Equatable, Sendable {
     {
       "version": 1,
       "output": "store",
-      "render": { "font": "fonts/Inter.ttf", "fallback_fonts": [], "text_color": "", "quality": 0.9, "rtl": false },
+      "render": { "font": "fonts/Inter.ttf", "fallback_fonts": [], "text_color": "", "quality": 0.9, "format": "jpeg", "rtl": false },
       "content": { "bg_color": "#0C0A09", "bezel": { "path": "bezel.png" } },
       "locales": {
         "en-US": {},
@@ -256,16 +256,17 @@ public struct MarketingBatchManifest: Decodable, Equatable, Sendable {
 
 /// Render settings of a batch, after merging (`render` objects).
 struct BatchRenderSettings: Decodable {
-    static let keys: Set<String> = ["font", "fallback_fonts", "text_color", "quality", "rtl"]
+    static let keys: Set<String> = ["font", "fallback_fonts", "text_color", "quality", "format", "rtl"]
 
     var font: String?
     var fallbackFonts: [String]?
     var textColor: String?
     var quality: Double?
+    var format: String?
     var rtl: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case font, quality, rtl
+        case font, quality, format, rtl
         case fallbackFonts = "fallback_fonts"
         case textColor = "text_color"
     }
@@ -422,11 +423,17 @@ public enum MarketingBatch {
                     }
                     let quality = settings.quality ?? 0.9
                     guard (0...1).contains(quality) else { throw fail("\(where_): render.quality must be between 0 and 1, got \(quality)") }
+                    let formatName = settings.format?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
+                    guard let format = formatName.isEmpty ? .jpeg : MarketingImageFormat(rawValue: formatName) else {
+                        let names = MarketingImageFormat.allCases.map { "\"\($0.rawValue)\"" }.joined(separator: " or ")
+                        throw fail("\(where_): render.format must be \(names), got \"\(settings.format ?? "")\"")
+                    }
                     let options = RenderOptions(
                         font: settings.font.map { fontPath($0, base: baseDirectory) },
                         fallbackFonts: (settings.fallbackFonts ?? []).map { fontPath($0, base: baseDirectory) },
                         textColor: settings.textColor,
                         jpegQuality: quality,
+                        format: format,
                         baseDirectory: baseDirectory,
                         rightToLeft: settings.rtl ?? false
                     )
@@ -435,7 +442,7 @@ public enum MarketingBatch {
                     } catch let error as MarketingRenderError {
                         throw fail("\(where_): \(error.description)")
                     }
-                    let outputURL = outputRoot.appendingPathComponent(targetPath).appendingPathComponent("\(name).jpg").standardizedFileURL
+                    let outputURL = outputRoot.appendingPathComponent(targetPath).appendingPathComponent("\(name).\(format.fileExtension)").standardizedFileURL
                     guard outputs.insert(outputURL.path).inserted else {
                         throw fail("\(where_): writes \(outputURL.path) again (give each target its own path, with {locale} if there are several locales)")
                     }
@@ -475,7 +482,7 @@ public enum MarketingBatch {
                     let result = try await renderMarketingImage(layout: job.layout, content: job.content, options: job.options, fonts: provider)
                     do {
                         try FileManager.default.createDirectory(at: job.outputURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-                        try result.jpegData.write(to: job.outputURL)
+                        try result.imageData.write(to: job.outputURL)
                     } catch {
                         throw MarketingRenderError.outputWriteFailed(path: job.outputURL.path, reason: error.localizedDescription)
                     }

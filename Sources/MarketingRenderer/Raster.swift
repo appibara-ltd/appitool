@@ -330,12 +330,15 @@ final class Canvas {
 
     var image: RasterImage { RasterImage(width: width, height: height, pixels: pixels) }
 
-    /// Fills the whole canvas with an opaque color.
-    func fill(_ color: RGBColor) {
-        let r = UInt8(color.red * 255 + 0.5), g = UInt8(color.green * 255 + 0.5), b = UInt8(color.blue * 255 + 0.5)
+    /// Fills the whole canvas with a color (replacing what is there). `alpha` below 1 leaves
+    /// the canvas (partly) transparent; pixels are stored premultiplied.
+    func fill(_ color: RGBColor, alpha: Double = 1) {
+        let a = max(0, min(1, alpha))
+        let r = UInt8(color.red * a * 255 + 0.5), g = UInt8(color.green * a * 255 + 0.5), b = UInt8(color.blue * a * 255 + 0.5)
+        let coverage = UInt8(a * 255 + 0.5)
         pixels.withUnsafeMutableBufferPointer { buffer in
             for index in stride(from: 0, to: buffer.count, by: 4) {
-                buffer[index] = r; buffer[index + 1] = g; buffer[index + 2] = b; buffer[index + 3] = 255
+                buffer[index] = r; buffer[index + 1] = g; buffer[index + 2] = b; buffer[index + 3] = coverage
             }
         }
     }

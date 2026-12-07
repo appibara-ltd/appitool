@@ -52,6 +52,22 @@ private let basic = """
         #expect(JSONValue.object(["p": .array([.string("a/{locale}/b")])]).replacing("{locale}", with: "tr") == .object(["p": .array([.string("a/tr/b")])]))
     }
 
+    /// `render.format` "png" (here per target) changes the output extension and encoding.
+    @Test func pngFormatWritesPNGFiles() async throws {
+        let json = basic.replacingOccurrences(
+            of: ##"{ "path": "google/{locale}/phone", "width": 1080, "height": 1920 }"##,
+            with: ##"{ "path": "google/{locale}/phone", "width": 1080, "height": 1920, "render": { "format": "PNG" } }"##
+        )
+        #expect(json != basic)
+        let url = try manifest(json)
+        let jobs = try await MarketingBatch.plan(manifest: url.path, locales: ["en"], slides: ["01-hero"])
+        #expect(jobs.map(\.outputURL.lastPathComponent) == ["01-hero.jpg", "01-hero.png"])
+        try await MarketingBatch.render(jobs)
+        let png = try Data(contentsOf: jobs[1].outputURL)
+        #expect([UInt8](png.prefix(4)) == [0x89, 0x50, 0x4E, 0x47])
+        #expect(png[25] == 2)
+    }
+
     @Test func plansEverySlideLocaleAndTarget() async throws {
         let url = try manifest(basic)
         let jobs = try await MarketingBatch.plan(manifest: url.path)
@@ -91,6 +107,8 @@ private let basic = """
         (##""tr": { "content": { "header""##, ##""de": { "content": { "header""##, "has texts for \"de\""),
         (##""path": "google/{locale}/phone""##, ##""path": "apple/{locale}/iphone-67""##, "again"),
         (##""footer": "More""##, ##""footer": 5"##, "slide \"02-more\", locale en"),
+        (##""text_color": "#000000""##, ##""text_color": "#000000", "format": "gif""##, "render.format must be \"jpeg\" or \"png\", got \"gif\""),
+        (##""bg_color": "#EEEEEE""##, ##""bg_color": "transparent""##, "JPEG can't store"),
     ])
     func invalidManifestsFailBeforeRendering(_ change: (from: String, to: String, message: String)) async throws {
         #expect(basic.contains(change.from))

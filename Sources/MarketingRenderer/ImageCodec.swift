@@ -7,6 +7,23 @@ import WASILibc
 import Foundation
 #endif
 
+/// Output format of a rendered marketing image.
+public enum MarketingImageFormat: String, CaseIterable, Sendable {
+    /// JPEG (`--quality` applies). The background must be opaque.
+    case jpeg
+    /// PNG: RGB without an alpha channel when `bg_color` is opaque (App Store Connect
+    /// rejects headers with alpha), RGBA when `bg_color` has transparency.
+    case png
+
+    /// Extension of default output file names.
+    public var fileExtension: String {
+        switch self {
+        case .jpeg: return "jpg"
+        case .png: return "png"
+        }
+    }
+}
+
 /// PNG/JPEG decoding and JPEG/PNG encoding with the vendored stb libraries.
 enum ImageCodec {
     /// Decodes PNG or JPEG data into a premultiplied sRGB RGBA image, applying the JPEG EXIF
@@ -110,6 +127,16 @@ enum ImageCodec {
             }
         }
         return output
+    }
+
+    /// PNG data of an opaque image: RGB, no alpha channel (alpha is dropped).
+    static func encodeOpaquePNG(_ image: RasterImage) throws -> Data {
+        let rgb = rgbBytes(image)
+        return try write { context in
+            rgb.withUnsafeBufferPointer { buffer in
+                stbi_write_png_to_func(appendOutput, context, Int32(image.width), Int32(image.height), 3, buffer.baseAddress, image.width * 3)
+            }
+        }
     }
 
     /// PNG data (straight alpha).

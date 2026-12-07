@@ -21,6 +21,8 @@ public struct RenderOptions: Sendable {
     public var textColor: String?
     /// JPEG quality, 0...1.
     public var jpegQuality: Double
+    /// Output format. JPEG needs an opaque `bg_color`.
+    public var format: MarketingImageFormat
     /// Directory that relative image paths are resolved against (e.g. the content file's folder).
     public var baseDirectory: URL?
     /// Lays out header, footer and tags right-to-left (right-aligned, tags placed from the
@@ -39,6 +41,7 @@ public struct RenderOptions: Sendable {
         fallbackFonts: [String] = [],
         textColor: String? = nil,
         jpegQuality: Double = 0.9,
+        format: MarketingImageFormat = .jpeg,
         baseDirectory: URL? = nil,
         rightToLeft: Bool = false,
         files: [String: Data] = [:],
@@ -48,6 +51,7 @@ public struct RenderOptions: Sendable {
         self.fallbackFonts = fallbackFonts
         self.textColor = textColor
         self.jpegQuality = jpegQuality
+        self.format = format
         self.baseDirectory = baseDirectory
         self.rightToLeft = rightToLeft
         self.files = files
@@ -93,7 +97,9 @@ public enum RenderWarning: Equatable, Sendable, CustomStringConvertible {
 }
 
 public struct RenderResult: Sendable {
-    public let jpegData: Data
+    /// The encoded image, in `format`.
+    public let imageData: Data
+    public let format: MarketingImageFormat
     public let warnings: [RenderWarning]
     /// Color used for each drawn text field ("header", "tags", "footer").
     public let textColors: [String: RGBColor]
@@ -101,7 +107,7 @@ public struct RenderResult: Sendable {
     public internal(set) var timings: [RenderTiming] = []
 }
 
-/// Renders a marketing image as JPEG with a layout loaded by `MarketingLayout.load(from:)`
+/// Renders a marketing image (JPEG or PNG, see `RenderOptions.format`) with a layout loaded by `MarketingLayout.load(from:)`
 /// (or decoded with `MarketingLayout.decode(from:)`).
 ///
 /// Loads the screenshot, background, bezel and laurel images (URL, path, data URL or base64),
@@ -199,11 +205,14 @@ struct PreparedRender {
     let content: MarketingContent
     let metrics: LayoutMetrics
     let bgColor: RGBColor
+    /// `bg_color` alpha: 1 is opaque, below 1 leaves the canvas (partly) transparent.
+    let bgAlpha: Double
     /// `bg_gradient`, nil when it has no stops.
     let gradient: GradientFill?
     /// Fixed text color from the options; nil means pick per text.
     let fixedTextColor: RGBColor?
     let jpegQuality: Double
+    let format: MarketingImageFormat
     let rightToLeft: Bool
     /// Keeps blurred shadows between renders (see `RenderOptions.cache`).
     let cache: RenderCache?
@@ -219,8 +228,12 @@ struct PreparedRender {
         guard range.contains(content.width), range.contains(content.height) else {
             throw MarketingRenderError.invalidSize(width: content.width, height: content.height)
         }
-        let bgHex = content.bgColor.trimmingCharacters(in: .whitespacesAndNewlines)
-        bgColor = bgHex.isEmpty ? .white : try RGBColor(hex: bgHex)
+        let background = try RGBColor.background(content.bgColor)
+        bgColor = background.color
+        bgAlpha = background.alpha
+        if bgAlpha < 1 && options.format == .jpeg {
+            throw MarketingRenderError.invalidContent("bg_color \"\(content.bgColor)\" has transparency, which JPEG can't store. Render as PNG (--format png).")
+        }
         gradient = try GradientFill(content.bgGradient)
         if let hex = options.textColor?.trimmingCharacters(in: .whitespacesAndNewlines), !hex.isEmpty {
             fixedTextColor = try RGBColor(hex: hex)
@@ -269,6 +282,7 @@ struct PreparedRender {
             throw MarketingRenderError.fontRequired
         }
         jpegQuality = min(1, max(0, options.jpegQuality))
+        format = options.format
         rightToLeft = options.rightToLeft
         cache = options.cache
         self.layout = layout
@@ -296,7 +310,7 @@ struct PreparedRender {
         //    its opacity), 4. gradient (above_image)
         // An opaque gradient below the image covers the background color completely.
         let gradientHidesColor = GradientFill.opaqueShortcuts && gradient.map { $0.layer == .belowImage && $0.isOpaque } == true
-        if !gradientHidesColor { timed("background color") { canvas.fill(bgColor) } }
+        if !gradientHidesColor { timed("background color") { canvas.fill(bgColor, alpha: bgAlpha) } }
         if let gradient, gradient.layer == .belowImage { timed("gradient") { gradient.draw(on: canvas) } }
         if let background, content.bgImage.opacity > 0 {
             timed("background image") {
@@ -372,8 +386,18 @@ struct PreparedRender {
             }
         }
 
-        let jpeg = try timed("jpeg encoding") { try ImageCodec.encodeJPEG(canvas.image, quality: jpegQuality) }
-        return RenderResult(jpegData: jpeg, warnings: warnings, textColors: colors)
+        let data: Data
+        switch format {
+        case .jpeg:
+            data = try timed("jpeg encoding") { try ImageCodec.encodeJPEG(canvas.image, quality: jpegQuality) }
+        case .png:
+            // An opaque background makes every pixel opaque: no alpha channel (App Store
+            // Connect rejects header images that have one).
+            data = try timed("png encoding") {
+                bgAlpha < 1 ? try ImageCodec.encodePNG(canvas.image) : try ImageCodec.encodeOpaquePNG(canvas.image)
+            }
+        }
+        return RenderResult(imageData: data, format: format, warnings: warnings, textColors: colors)
     }
 
     /// Static fonts can't follow the layout weights; characters no font has are reported per field.

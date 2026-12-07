@@ -58,7 +58,7 @@ public enum MarketingSchema {
         case .batch:
             return """
             Batch manifest (marketing batch): renders every slide for every locale and target to \
-            <output>/<target path>/<slide name>.jpg. Content is merged from content, locales.<l>.content, \
+            <output>/<target path>/<slide name>.jpg (.png with render.format "png"). Content is merged from content, locales.<l>.content, \
             slides[].content, slides[].locales.<l>.content, targets[].content and slides[].targets.<name>.content \
             (objects merge, other values replace), plus the target's width and height; render settings merge \
             the same way. A slide's layout for a target is slides[].targets.<name>.layout, else targets[].layout, \
@@ -168,7 +168,8 @@ public enum MarketingSchema {
             MarketingSchemaField("\(prefix).font", "string", "Font file (path or URL). Default: the system font."),
             MarketingSchemaField("\(prefix).fallback_fonts", "array", "Fonts for characters the main font lacks, tried in order."),
             MarketingSchemaField("\(prefix).text_color", "string", "Hex color for texts without a span color. Default: picked per text."),
-            MarketingSchemaField("\(prefix).quality", "number", "JPEG quality 0...1. Default 0.9."),
+            MarketingSchemaField("\(prefix).quality", "number", "JPEG quality 0...1. Default 0.9. Ignored for PNG."),
+            MarketingSchemaField("\(prefix).format", "enum", "\"jpeg\" or \"png\". Default \"jpeg\". PNG has no alpha channel unless bg_color has transparency."),
             MarketingSchemaField("\(prefix).rtl", "boolean", "Right-to-left layout. Default false."),
         ]
     }
@@ -195,7 +196,7 @@ public enum MarketingSchema {
         + [
             MarketingSchemaField("targets[].content", "object", "Optional content keys for this target (e.g. its bezel and screenshots), over the slide's."),
             MarketingSchemaField("slides", "array", "Images per locale and target; at least one."),
-            MarketingSchemaField("slides[].name", "string", "Output file name without .jpg (no slashes), unique, e.g. \"01-hero\"."),
+            MarketingSchemaField("slides[].name", "string", "Output file name without extension (no slashes), unique, e.g. \"01-hero\"."),
             MarketingSchemaField("slides[].layout", "string", "Layout JSON: file path, file:// or http(s) URL."),
         ]
         + renderSettings("slides[].render")
@@ -233,7 +234,7 @@ public enum MarketingSchema {
         MarketingSchemaField("tags[].text", "string | array", "Required. Label, a string or spans (see header[]); \\n forces a line break. Empty tags are skipped. The first span's color and opacity also tint the laurels."),
         MarketingSchemaField("tags[].style", "enum", "\(tagStyles) | \"\". \"\" uses the layout's tags.style."),
         MarketingSchemaField("tags[].max_lines", "integer", ">= 0. Lines inside the tag, balanced; 0 uses the layout's tags.max_lines."),
-        MarketingSchemaField("bg_color", "string", "#RRGGBB or #RGB. \"\" means white. Drawn first."),
+        MarketingSchemaField("bg_color", "string", "#RRGGBB or #RGB; #RRGGBBAA or \"transparent\" for a (partly) transparent background, PNG only. \"\" means white. Drawn first."),
         MarketingSchemaField("bg_gradient", "object", "Optional gradient over bg_color; every key is optional, no stops means none."),
         MarketingSchemaField("bg_gradient.type", "enum", "\(gradientTypes). Default \"linear\"."),
         MarketingSchemaField("bg_gradient.angle", "number", "-360...360. Linear direction as in CSS: 0 up, 90 right, 180 down (default)."),

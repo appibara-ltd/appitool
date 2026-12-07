@@ -37,6 +37,29 @@ public struct RGBColor: Equatable, Sendable, CustomStringConvertible {
         blue = Double(number & 0xFF) / 255
     }
 
+    /// Parses a `bg_color`: `#RRGGBB`/`#RGB` (opaque), `#RRGGBBAA` (alpha 00...FF),
+    /// `transparent` (`#00000000`) or blank (white).
+    static func background(_ value: String) throws -> (color: RGBColor, alpha: Double) {
+        var hex = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if hex.isEmpty { return (.white, 1) }
+        if hex.lowercased() == "transparent" { return (RGBColor(red: 0, green: 0, blue: 0), 0) }
+        if hex.hasPrefix("#") { hex.removeFirst() }
+        guard hex.count == 8 else {
+            do {
+                return (try RGBColor(hex: hex), 1)
+            } catch {
+                throw MarketingRenderError.invalidContent("bg_color \"\(value)\" is not a color. Use #RRGGBB, #RGB, #RRGGBBAA or \"transparent\".")
+            }
+        }
+        guard hex.allSatisfy(\.isHexDigit), let number = UInt32(hex, radix: 16) else {
+            throw MarketingRenderError.invalidContent("bg_color \"\(value)\" is not a color. Use #RRGGBB, #RGB, #RRGGBBAA or \"transparent\".")
+        }
+        let color = RGBColor(
+            red: Double((number >> 24) & 0xFF) / 255, green: Double((number >> 16) & 0xFF) / 255, blue: Double((number >> 8) & 0xFF) / 255
+        )
+        return (color, Double(number & 0xFF) / 255)
+    }
+
     public var description: String {
         "#" + [red, green, blue].map { component in
             let hex = String(Int((component * 255).rounded()), radix: 16, uppercase: true)

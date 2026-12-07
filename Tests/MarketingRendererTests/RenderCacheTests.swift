@@ -27,7 +27,7 @@ private func near(_ pixel: (r: Int, g: Int, b: Int), _ r: Int, _ g: Int, _ b: In
     @Test func filesAreUsedByName() async throws {
         let files = ["shot": solidPNG(width: 1000, height: 1000, red: 1, green: 0, blue: 0), "frame": BezelTests.bezelPNG]
         let result = try await renderMarketingImage(layout: Self.layout, content: content(), options: options(files: files, cache: nil))
-        let image = try DecodedImage(result.jpegData)
+        let image = try DecodedImage(result.imageData)
         #expect(near(image.pixel(x: 645, y: 966), 255, 0, 0)) // screen center
     }
 
@@ -37,8 +37,8 @@ private func near(_ pixel: (r: Int, g: Int, b: Int), _ r: Int, _ g: Int, _ b: In
         let plain = try await renderMarketingImage(layout: Self.layout, content: content(), options: options(files: files, cache: nil))
         let first = try await renderMarketingImage(layout: Self.layout, content: content(), options: options(files: files, cache: cache))
         let second = try await renderMarketingImage(layout: Self.layout, content: content(), options: options(files: files, cache: cache))
-        #expect(first.jpegData == plain.jpegData)
-        #expect(second.jpegData == plain.jpegData)
+        #expect(first.imageData == plain.imageData)
+        #expect(second.imageData == plain.imageData)
         #expect(cache.imageCount == 2)
         #expect(cache.scaledCount > 0) // the screenshot and frame shrunk to their slot
     }
@@ -68,7 +68,7 @@ private func near(_ pixel: (r: Int, g: Int, b: Int), _ r: Int, _ g: Int, _ b: In
         let green = ["shot": solidPNG(width: 1000, height: 1000, red: 0, green: 1, blue: 0), "frame": BezelTests.bezelPNG]
         _ = try await renderMarketingImage(layout: Self.layout, content: content(), options: options(files: red, cache: cache))
         let result = try await renderMarketingImage(layout: Self.layout, content: content(), options: options(files: green, cache: cache))
-        let image = try DecodedImage(result.jpegData)
+        let image = try DecodedImage(result.imageData)
         #expect(near(image.pixel(x: 645, y: 966), 0, 255, 0))
         #expect(cache.imageCount == 3)
     }

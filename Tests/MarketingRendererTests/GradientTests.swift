@@ -16,7 +16,7 @@ private let emptyLayout = MarketingLayout(
 private func render(_ gradient: BackgroundGradient, bgColor: String = "#FFFFFF", bgImage: BackgroundImage = .init()) async throws -> DecodedImage {
     let content = MarketingContent(width: 400, height: 800, bgColor: bgColor, bgGradient: gradient, bgImage: bgImage)
     let result = try await renderMarketingImage(layout: emptyLayout, content: content, options: RenderOptions(font: TestFont.roboto.path))
-    return try DecodedImage(result.jpegData)
+    return try DecodedImage(result.imageData)
 }
 
 private func stops(_ colors: String..., opacity: Double = 1) -> [BackgroundGradient.Stop] {

@@ -1,13 +1,13 @@
 # `appitool marketing`
 
-Renders store marketing images (App Store / Google Play screenshots with a headline, tags, a phone frame and a footer) as JPEG. Two JSON files describe an image:
+Renders store marketing images (App Store / Google Play screenshots with a headline, tags, a phone frame and a footer) as JPEG or PNG. Two JSON files describe an image:
 
 - **Layout** (`--layout`): where everything goes: the reference canvas, the header, tags, image and footer slots, font sizes and weights. Reusable across apps and languages.
 - **Content** (`--content`): what goes there: output size, texts (plain or styled spans), screenshots, background, phone frames and laurel images.
 
 `marketing batch` renders many images at once (slides × locales × sizes) from one manifest, straight into the `<locale>/<type>/` folders `apple assets upload` and `google assets upload` read.
 
-Rendering uses appitool's built-in MarketingRenderer library (HarfBuzz text shaping, its own raster engine, PNG/JPEG codecs). It does not use CoreGraphics or CoreText, so macOS and Linux produce the same image from the same fonts. Images can be PNG or JPEG.
+Rendering uses appitool's built-in MarketingRenderer library (HarfBuzz text shaping, its own raster engine, PNG/JPEG codecs). It does not use CoreGraphics or CoreText, so macOS and Linux produce the same image from the same fonts. Input images can be PNG or JPEG.
 
 ## Synopsis
 
@@ -27,18 +27,19 @@ Renders one image.
 |:---|:---|:---|
 | `--layout <source>` | — (required) | Layout JSON as a file path, `file://` URL or http(s) URL. |
 | `--content <path>` | — (required) | Content JSON file. Relative image paths in it are resolved against its folder (then the current folder). |
-| `-o, --output <path>` | `<content name>-<layout name>.jpg` next to the content file | Output JPEG. Missing folders are created. E.g. `promo.json` with `layouts/large-header.json` writes `promo-large-header.jpg`; with `https://…/layouts/7.json`, `promo-7.jpg`. |
+| `-o, --output <path>` | `<content name>-<layout name>.jpg` (`.png` with `--format png`) next to the content file | Output file. Missing folders are created. E.g. `promo.json` with `layouts/large-header.json` writes `promo-large-header.jpg`; with `https://…/layouts/7.json`, `promo-7.jpg`. |
 | `--font <source>` | System font | TrueType/OpenType font (`.ttf`/`.otf`) as a path or http(s) URL (also `file://`, `data:` URL or base64). Relative paths are resolved against the current folder. See [Fonts](#fonts). |
 | `--fallback-font <source>` | System color emoji font | Font for characters the main font lacks (e.g. Arabic, CJK, emoji). Repeat to add more; tried in order. See [Color emoji](#color-emoji). |
 | `--text-color <hex>` | Picked per text | `#RRGGBB` or `#RGB` for every text without a [span](#styled-text-spans) color of its own. Without it, each text (header, tags, footer) gets dark gray (`#333333`) or white, whichever reads better over the pixels behind it. See [Text color](#text-color). |
-| `--quality <0-1>` | `0.9` | JPEG quality. |
+| `--quality <0-1>` | `0.9` | JPEG quality. Ignored for PNG. |
+| `--format <format>` | `jpeg` | `jpeg` or `png`. PNG has no alpha channel (RGB) unless [`bg_color`](#content-json) has transparency (`#RRGGBBAA` or `transparent`), then it is RGBA. App Store Connect product page header images must be PNG without alpha. JPEG can't store transparency, so a transparent `bg_color` is an error with `jpeg`. |
 | `--rtl` | Off | Lays out header, footer and tags right-to-left: `leading` alignment becomes the right edge and tags start from the right edge. The text's language is not inspected; use it for Arabic, Hebrew, etc. |
 
 Warnings (truncated text, dropped tags, low contrast, missing glyphs, …) are printed with 🟡 and do not fail the command. Errors (missing keys, invalid values, unreadable images or fonts) exit with a non-zero status.
 
 ## `appitool marketing batch`
 
-Renders every slide for every locale and target size from one [batch manifest](#batch-manifest) and writes `<output>/<target path>/<slide name>.jpg`. Everything is checked first (layouts loaded, every merged content decoded and validated, output paths unique), so an error stops the run before any file is written. Images are then rendered in parallel (one per CPU core); fonts are loaded once per distinct font set.
+Renders every slide for every locale and target size from one [batch manifest](#batch-manifest) and writes `<output>/<target path>/<slide name>.jpg` (`.png` with `render.format` `"png"`). Everything is checked first (layouts loaded, every merged content decoded and validated, output paths unique), so an error stops the run before any file is written. Images are then rendered in parallel (one per CPU core); fonts are loaded once per distinct font set.
 
 | Option | Default | Description |
 |:---|:---|:---|
@@ -323,7 +324,7 @@ A filled `tags` list:
 | `tags[].style` | `laurel` (text centered between two laurel branches), `plain` (text only) or `""` (the layout's default). |
 | `tags[].max_lines` | Maximum lines inside the tag. The text is split into balanced lines so the tag stays as narrow as possible, never inside a word. `0` uses the layout's default. |
 | `laurel.leading`, `laurel.trailing` | Left and right laurel branch PNGs (with alpha); same sources as `images[].path`. Scaled to the tag slot's height and tinted with the tag's first span color, else the tags' text color (only the alpha channel is used). Both are required when any tag uses the `laurel` style. |
-| `bg_color` | `#RRGGBB` or `#RGB`; empty means white. Always drawn first. |
+| `bg_color` | `#RRGGBB` or `#RGB`; empty means white. Always drawn first. `#RRGGBBAA` (alpha `00`–`FF`) or `transparent` leaves the background (partly) transparent where nothing else is drawn; this needs PNG output (`--format png`). Automatically picked text colors treat transparent areas as black, so set `--text-color` for text over them. |
 | `bg_gradient` | Optional linear or radial gradient; see [Background gradient](#background-gradient). No `stops` means none. |
 | `bg_image.path` | Background image; same sources as `images[].path`. Empty means none. |
 | `bg_image.position` | Anchor: `top left`, `top center`, `top right`, `center left`, `center`, `center right`, `bottom left`, `bottom center`, `bottom right`. That point of the image sits on the same point of the canvas. Empty means `top left`. |
@@ -444,7 +445,7 @@ A manifest lists locales, target sizes and slides; `marketing batch` renders eve
 {
   "version": 1,
   "output": "store",
-  "render": { "font": "fonts/Inter.ttf", "fallback_fonts": [], "text_color": "", "quality": 0.9, "rtl": false },
+  "render": { "font": "fonts/Inter.ttf", "fallback_fonts": [], "text_color": "", "quality": 0.9, "format": "jpeg", "rtl": false },
   "content": { "bg_color": "#0C0A09", "bezel": { "path": "bezel.png" } },
   "locales": {
     "en-US": {},
@@ -481,17 +482,17 @@ A manifest lists locales, target sizes and slides; `marketing batch` renders eve
 |:---|:---|
 | `version` | Currently `1`. |
 | `output` | Output folder, relative to the manifest. Optional; default the manifest's folder. `-o` overrides it. |
-| `render` | Optional render settings, all optional: `font`, `fallback_fonts`, `text_color`, `quality` (0–1, default 0.9), `rtl` (default false); the same as `render`'s options. Unknown keys are an error. |
+| `render` | Optional render settings, all optional: `font`, `fallback_fonts`, `text_color`, `quality` (0–1, default 0.9), `format` (`"jpeg"` or `"png"`, default `"jpeg"`), `rtl` (default false); the same as `render`'s options. Unknown keys are an error. |
 | `content` | Optional content keys shared by every image (any [content](#content-json) key except `width` / `height`). |
 | `locales` | Locale name → `{ "render": …, "content": … }` (both optional). At least one; rendered in name order. |
 | `targets[]` | `path` (folder under `output`), `width`, `height` (100–8000). At least one. Optional: `name` (unique; lets slides give settings for this target), `layout` (used by every slide for this target, e.g. a tablet layout), `render` and `content` (e.g. the tablet's bezel and screenshots). |
-| `slides[]` | `name` (output file name without `.jpg`, unique, no slashes; a prefix such as `01-` keeps the store order), `layout` (file path relative to the manifest, `file://` or http(s) URL), and optional `render`, `content` and `locales` (locale name → `{ "render", "content" }`, e.g. the slide's texts per locale; locales must be in `locales`) and `targets` (target name → `{ "layout", "render", "content" }`: this slide's settings for a named target; names must match a `targets[].name`). |
+| `slides[]` | `name` (output file name without extension, unique, no slashes; a prefix such as `01-` keeps the store order), `layout` (file path relative to the manifest, `file://` or http(s) URL), and optional `render`, `content` and `locales` (locale name → `{ "render", "content" }`, e.g. the slide's texts per locale; locales must be in `locales`) and `targets` (target name → `{ "layout", "render", "content" }`: this slide's settings for a named target; names must match a `targets[].name`). |
 
 - **Merging:** each image's content is `content`, then `locales.<locale>.content`, then `slides[].content`, then `slides[].locales.<locale>.content`, then `targets[].content`, then `slides[].targets.<name>.content`, then the target's `width` and `height`. Objects merge key by key; strings, numbers and arrays replace (an `images` list is replaced as a whole). `render` settings merge in the same order. The result is read as normal content, so missing keys take their defaults.
 - **Layout per target:** `slides[].targets.<name>.layout`, else the target's `layout`, else the slide's `layout`. A target with a different aspect ratio (an iPad next to iPhones) usually needs its own layout and screenshots: without them the phone layout is only scaled (x and widths by the width, y and heights by the height, fonts and image widths by the smaller factor).
 - **`{locale}`** in any string (paths, texts, target paths, fonts) becomes the locale being rendered.
 - **Paths:** relative image, font, layout and output paths resolve against the manifest's folder.
-- **Output:** `<output>/<target path>/<slide name>.jpg`. With target paths `apple/{locale}/<slot>` and `google/{locale}/<type>`, the folders are the `<locale>/<type>/` trees [`apple assets upload`](/commands/apple) and [`google assets upload`](/commands/google) read; use App Store Connect locales (e.g. `en-US`) and Google Play locales (e.g. `en-US`, `tr-TR`) as their store expects, with separate manifests or targets if they differ.
+- **Output:** `<output>/<target path>/<slide name>.jpg` (`.png` with `render.format` `"png"`). With target paths `apple/{locale}/<slot>` and `google/{locale}/<type>`, the folders are the `<locale>/<type>/` trees [`apple assets upload`](/commands/apple) and [`google assets upload`](/commands/google) read; use App Store Connect locales (e.g. `en-US`) and Google Play locales (e.g. `en-US`, `tr-TR`) as their store expects, with separate manifests or targets if they differ.
 - Two images writing the same file (e.g. two locales with a target path without `{locale}`) are an error.
 
 ## Fonts
@@ -563,22 +564,23 @@ Loading the module sets `globalThis.appitoolMarketing`:
 
 | Function | Returns |
 |:---|:---|
-| `render(layout, content, options?)` | `Promise<{ jpeg: Uint8Array, warnings: string[], textColors: Record<string, string>, timings: { stage: string, ms: number }[] }>` |
+| `render(layout, content, options?)` | `Promise<{ image: Uint8Array, format: "jpeg" \| "png", jpeg?: Uint8Array, warnings: string[], textColors: Record<string, string>, timings: { stage: string, ms: number }[] }>` |
 | `schema(type?)` | `{ document, path, type, description }[]` for `"layout"`, `"content"`, `"batch"` or all (the same fields as `appitool marketing schema`) |
 | `clearCache()` | Drops the decoded images and fonts kept between renders |
 
 - `layout` and `content` are JSON strings, the same formats as the files above (spans, alignment, shadows and per-image bezels included). Batch rendering is CLI-only.
 - `options.font` (required, since there is no system font) and `options.fallbackFonts` take a `Uint8Array`, a `data:` URL or base64. Add a color emoji font to `fallbackFonts` for emoji.
 - `options.files` maps image paths in the content (screenshots, `images[].bezel`, background, bezel, laurels) to `Uint8Array`s. Images can also be `data:` URLs or base64 in the content itself. The module has no network or file access, so URLs and plain paths can't be loaded.
-- `options.textColor`, `options.quality` (0–1, default 0.9) and `options.rightToLeft` work like `--text-color`, `--quality` and `--rtl`.
-- `timings` lists the time spent per render stage (loading, background, screenshots and frames, downscaling, shadows, text, JPEG encoding), in the order the stages first ran. Each stage counts only its own time, so they add up to the whole render.
+- `options.textColor`, `options.quality` (0–1, default 0.9), `options.format` (`"jpeg"` or `"png"`, default `"jpeg"`) and `options.rightToLeft` work like `--text-color`, `--quality`, `--format` and `--rtl`.
+- `image` holds the encoded bytes in `format`. `jpeg` is the same bytes, set only for JPEG output (kept for existing callers).
+- `timings` lists the time spent per render stage (loading, background, screenshots and frames, downscaling, shadows, text, JPEG or PNG encoding), in the order the stages first ran. Each stage counts only its own time, so they add up to the whole render.
 - The module keeps decoded images (and their versions shrunk to slot size), frame analyses, blurred shadows and loaded fonts between renders, keyed by their bytes (shadows also by where the device is drawn): rendering the same files again (an editor re-rendering on every change) skips decoding them, and a file replaced under the same name is decoded again. Decoded images are kept up to 256 MB (least recently used dropped first). `clearCache()` frees them; WebAssembly memory doesn't shrink, but freed memory is reused.
 
 ```js
 import { init } from "./appitool-marketing/index.js";
 
 await init();
-const { jpeg, warnings } = await globalThis.appitoolMarketing.render(layoutJSON, contentJSON, {
+const { image, warnings } = await globalThis.appitoolMarketing.render(layoutJSON, contentJSON, {
   font: new Uint8Array(await (await fetch("Roboto.ttf")).arrayBuffer()),
   files: { "screenshot.png": screenshotBytes },
 });

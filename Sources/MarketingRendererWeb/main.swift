@@ -10,7 +10,8 @@ import MarketingRenderer
 JavaScriptEventLoop.installGlobalExecutor()
 
 /// `globalThis.appitoolMarketing`:
-/// - `render(layout, content, options?) -> Promise<{ jpeg: Uint8Array, warnings: string[], textColors: Record<string, string>, timings: { stage, ms }[] }>`
+/// - `render(layout, content, options?) -> Promise<{ image: Uint8Array, format: "jpeg" | "png", jpeg?: Uint8Array, warnings: string[], textColors: Record<string, string>, timings: { stage, ms }[] }>`
+///   (`jpeg` is the same bytes as `image`, set only for JPEG output)
 /// - `schema(type?) -> { path, type, description }[]` (`type`: "layout" or "content"; both when omitted)
 /// - `clearCache()`: drops the decoded images and fonts kept between renders
 let api = JSObject()
@@ -42,7 +43,8 @@ enum MarketingWeb {
     ///
     /// options: `font` and `fallbackFonts` (Uint8Array, `data:` URL or base64; `font` is
     /// required, there is no system font), `files` (name → Uint8Array), `textColor` (hex),
-    /// `quality` (0...1, default 0.9), `rightToLeft` (boolean).
+    /// `quality` (0...1, default 0.9), `format` ("jpeg" or "png", default "jpeg"),
+    /// `rightToLeft` (boolean).
     static func render(_ arguments: [JSValue]) async throws -> JSValue {
         guard arguments.count >= 2, let layoutJSON = arguments[0].string, let contentJSON = arguments[1].string else {
             throw JSException(message: "render(layout, content, options?): layout and content must be JSON strings")
@@ -55,6 +57,10 @@ enum MarketingWeb {
 
         let quality = options?.quality.number ?? 0.9
         guard (0...1).contains(quality) else { throw MarketingRenderError.invalidQuality(quality) }
+        let formatName = options?.format.string ?? "jpeg"
+        guard let format = MarketingImageFormat(rawValue: formatName.lowercased()) else {
+            throw JSException(message: "render: options.format must be \"jpeg\" or \"png\", got \"\(formatName)\"")
+        }
         var font: String?
         if let options { font = try fontSource(options.font, name: "font", files: &files) }
         let fallbacks = try fallbackFonts(options?.fallbackFonts, files: &files)
@@ -63,6 +69,7 @@ enum MarketingWeb {
             fallbackFonts: fallbacks,
             textColor: options?.textColor.string,
             jpegQuality: quality,
+            format: format,
             rightToLeft: options?.rightToLeft.boolean ?? false,
             files: files,
             cache: cache
@@ -70,7 +77,10 @@ enum MarketingWeb {
         let result = try await renderMarketingImage(layout: layout, content: content, options: renderOptions)
 
         let response = JSObject()
-        response["jpeg"] = JSTypedArray<UInt8>(Array(result.jpegData)).jsValue
+        let image = JSTypedArray<UInt8>(Array(result.imageData)).jsValue
+        response["image"] = image
+        response["format"] = result.format.rawValue.jsValue
+        if result.format == .jpeg { response["jpeg"] = image }
         response["warnings"] = result.warnings.map(\.description).jsValue
         let colors = JSObject()
         for (field, color) in result.textColors { colors[field] = color.description.jsValue }

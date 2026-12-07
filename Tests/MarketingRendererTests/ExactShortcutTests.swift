@@ -54,7 +54,7 @@ import Testing
         let layout = try MarketingLayout.decode(from: Data(contentsOf: repoRoot.appendingPathComponent("examples/marketing/layouts/\(testCase.layout).json")))
         let content = try MarketingContent.decode(from: Data(testCase.content.utf8))
         let options = RenderOptions(font: TestFont.roboto.path, files: try Self.files(), cache: cache)
-        return try await renderMarketingImage(layout: layout, content: content, options: options).jpegData
+        return try await renderMarketingImage(layout: layout, content: content, options: options).imageData
     }
 
     @Test(arguments: cases)

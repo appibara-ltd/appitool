@@ -114,7 +114,7 @@ private func content(
     func emptyContentRendersBackgroundOnly(_ layoutId: Int) async throws {
         let result = try await renderMarketingImage(layoutId: layoutId, content: content(bgColor: "#336699"))
         #expect(result.warnings.isEmpty)
-        let image = try DecodedImage(result.jpegData)
+        let image = try DecodedImage(result.imageData)
         #expect(image.width == 1290 && image.height == 2796)
         for (x, y) in [(10, 10), (645, 1398), (1280, 2786)] {
             #expect(isClose(image.pixel(x: x, y: y), 0x33, 0x66, 0x99))
@@ -123,7 +123,7 @@ private func content(
 
     @Test func emptyBackgroundIsWhite() async throws {
         let result = try await renderMarketingImage(layoutId: 1, content: content(bgColor: ""))
-        #expect(isClose(try DecodedImage(result.jpegData).pixel(x: 5, y: 5), 255, 255, 255))
+        #expect(isClose(try DecodedImage(result.imageData).pixel(x: 5, y: 5), 255, 255, 255))
     }
 
     @Test(arguments: [(0, 0), (1290, 99), (9000, 2796)])
@@ -151,7 +151,7 @@ private func content(
         let options = RenderOptions(font: font)
         if FontProvider.systemFontFace != nil {
             let result = try await renderMarketingImage(layoutId: 1, content: content(header: "Hello"), options: options)
-            #expect(!result.jpegData.isEmpty)
+            #expect(!result.imageData.isEmpty)
         } else {
             await #expect(throws: MarketingRenderError.fontRequired) {
                 try await renderMarketingImage(layoutId: 1, content: content(), options: options)
@@ -234,7 +234,7 @@ private func content(
         // The test font has no Arabic: those letters are drawn as missing-glyph boxes and reported.
         let missing = input.text == "Hi" ? [] : [RenderWarning.missingGlyphs(field: "header", characters: String(Set(input.text).sorted()))]
         #expect(result.warnings == missing)
-        let ink = inkCounts(try DecodedImage(result.jpegData), yFrom: 0.055, yTo: 0.225)
+        let ink = inkCounts(try DecodedImage(result.imageData), yFrom: 0.055, yTo: 0.225)
         #expect(input.side == "right" ? (ink.right > 0 && ink.left == 0) : (ink.left > 0 && ink.right == 0))
     }
 
@@ -243,7 +243,7 @@ private func content(
         let result = try await renderMarketingImage(
             layoutId: 3, content: content(tags: ["4.5 ★"], bgColor: "#FFFFFF"), options: RenderOptions(rightToLeft: rtl)
         )
-        let ink = inkCounts(try DecodedImage(result.jpegData), yFrom: 0.895, yTo: 0.945)
+        let ink = inkCounts(try DecodedImage(result.imageData), yFrom: 0.895, yTo: 0.945)
         #expect(rtl ? (ink.right > 0 && ink.left == 0) : (ink.left > 0 && ink.right == 0))
     }
 
@@ -305,7 +305,7 @@ private func content(
         let result = try await renderMarketingImage(
             layoutId: 1, content: content(image: "data:image/png;base64," + redPNG.base64EncodedString(), bgColor: "#FFFFFF")
         )
-        let image = try DecodedImage(result.jpegData)
+        let image = try DecodedImage(result.imageData)
         #expect(isClose(image.pixel(x: 645, y: 2790), 255, 0, 0))   // bottom edge: screenshot
         #expect(isClose(image.pixel(x: 645, y: 900), 255, 255, 255)) // above image top (35%): background
         #expect(isClose(image.pixel(x: 20, y: 2790), 255, 255, 255)) // side margin: background
@@ -315,7 +315,7 @@ private func content(
         let result = try await renderMarketingImage(
             layoutId: 3, content: content(image: redPNG.base64EncodedString(), bgColor: "#FFFFFF")
         )
-        let image = try DecodedImage(result.jpegData)
+        let image = try DecodedImage(result.imageData)
         #expect(isClose(image.pixel(x: 645, y: 2), 255, 0, 0))       // top edge: screenshot
         #expect(isClose(image.pixel(x: 645, y: 1900), 255, 255, 255)) // below image bottom (66%): background
     }
@@ -470,7 +470,7 @@ private func content(
             content: content(image: redPNG.base64EncodedString(), bgColor: "#FFFFFF")
         )
         #expect(result.warnings.isEmpty)
-        let image = try DecodedImage(result.jpegData)
+        let image = try DecodedImage(result.imageData)
         #expect(isClose(image.pixel(x: 3, y: 3), 255, 0, 0))
         #expect(isClose(image.pixel(x: 1286, y: 2570), 255, 0, 0))
         #expect(isClose(image.pixel(x: 645, y: 2700), 255, 255, 255))
@@ -492,7 +492,7 @@ private func content(
         layout.images = [.init(width: 400, anchor: input.anchor, x: input.x, y: input.y)]
         let red = solidPNG(width: 400, height: 800, red: 1, green: 0, blue: 0)
         let result = try await renderMarketingImage(layout: layout, content: content(image: red.base64EncodedString(), bgColor: "#FFFFFF"))
-        let image = try DecodedImage(result.jpegData)
+        let image = try DecodedImage(result.imageData)
         #expect(isClose(image.pixel(x: input.inside.0, y: input.inside.1), 255, 0, 0), "\(input.anchor.rawValue) inside")
         #expect(isClose(image.pixel(x: input.outside.0, y: input.outside.1), 255, 255, 255), "\(input.anchor.rawValue) outside")
     }
@@ -540,7 +540,7 @@ private func bg(_ data: Data, _ position: BackgroundPosition = .topLeft, x: Doub
     @Test(arguments: BackgroundPosition.allCases)
     func anchorPointMatchesCanvas(_ position: BackgroundPosition) async throws {
         let result = try await renderMarketingImage(layoutId: 1, content: content(bgImage: bg(markedImage(position), position)))
-        let image = try DecodedImage(result.jpegData)
+        let image = try DecodedImage(result.imageData)
         let cx = Int((1290.0 - 100) * position.horizontal) + 50
         let cy = Int((2796.0 - 100) * position.vertical) + 50
         #expect(isClose(image.pixel(x: cx, y: cy), 255, 0, 0), "marker for \(position.rawValue)")
@@ -552,14 +552,14 @@ private func bg(_ data: Data, _ position: BackgroundPosition = .topLeft, x: Doub
         var result = try await renderMarketingImage(
             layoutId: 1, content: content(bgColor: "#000000", bgImage: bg(markedImage(.topLeft), .topLeft, x: 200, y: 300))
         )
-        var image = try DecodedImage(result.jpegData)
+        var image = try DecodedImage(result.imageData)
         #expect(isClose(image.pixel(x: 250, y: 350), 255, 0, 0))
         #expect(isClose(image.pixel(x: 50, y: 50), 0, 0, 0)) // uncovered by the shift: bg_color
 
         result = try await renderMarketingImage(
             layoutId: 1, content: content(bgColor: "#000000", bgImage: bg(markedImage(.bottomRight), .bottomRight, x: -200, y: -300))
         )
-        image = try DecodedImage(result.jpegData)
+        image = try DecodedImage(result.imageData)
         #expect(isClose(image.pixel(x: 1040, y: 2446), 255, 0, 0))
         #expect(isClose(image.pixel(x: 1240, y: 2746), 0, 0, 0))
     }
@@ -572,7 +572,7 @@ private func bg(_ data: Data, _ position: BackgroundPosition = .topLeft, x: Doub
             fill(context, CGRect(x: 0, y: 0, width: 645, height: 699), 1, 0, 0)
         }
         let result = try await renderMarketingImage(layoutId: 1, content: content(bgColor: "#FFFFFF", bgImage: bg(halves)))
-        let image = try DecodedImage(result.jpegData)
+        let image = try DecodedImage(result.imageData)
         #expect(isClose(image.pixel(x: 2, y: 2), 0, 0, 255))
         #expect(isClose(image.pixel(x: 1287, y: 1390), 0, 0, 255))
         #expect(isClose(image.pixel(x: 2, y: 1406), 255, 0, 0))
@@ -588,13 +588,13 @@ private func bg(_ data: Data, _ position: BackgroundPosition = .topLeft, x: Doub
             fill(context, CGRect(x: 1000, y: 0, width: 1000, height: 1000), 1, 0, 0)
         }
         var result = try await renderMarketingImage(layoutId: 1, content: content(bgColor: "#FFFFFF", bgImage: bg(halves, .topLeft)))
-        var image = try DecodedImage(result.jpegData)
+        var image = try DecodedImage(result.imageData)
         #expect(isClose(image.pixel(x: 1285, y: 10), 0, 0, 255))
         #expect(isClose(image.pixel(x: 5, y: 2790), 0, 0, 255))
 
         // `center`: x = (1290 - 5592) / 2 = -2151, so the edge (output 2796 - 2151) is at 645.
         result = try await renderMarketingImage(layoutId: 1, content: content(bgColor: "#FFFFFF", bgImage: bg(halves, .center)))
-        image = try DecodedImage(result.jpegData)
+        image = try DecodedImage(result.imageData)
         #expect(isClose(image.pixel(x: 636, y: 1398), 0, 0, 255))
         #expect(isClose(image.pixel(x: 654, y: 1398), 255, 0, 0))
     }
@@ -603,7 +603,7 @@ private func bg(_ data: Data, _ position: BackgroundPosition = .topLeft, x: Doub
         let result = try await renderMarketingImage(
             layoutId: 1, content: content(bgColor: "#000000", bgImage: bg(red100, .topLeft, x: 100))
         )
-        let image = try DecodedImage(result.jpegData)
+        let image = try DecodedImage(result.imageData)
         #expect(isClose(image.pixel(x: 50, y: 100), 0, 0, 0))
         #expect(isClose(image.pixel(x: 200, y: 100), 255, 0, 0))
     }
@@ -616,16 +616,16 @@ private func bg(_ data: Data, _ position: BackgroundPosition = .topLeft, x: Doub
             fill(context, CGRect(x: 1500, y: 0, width: 1500, height: 4000), 1, 0, 0)
         }
         var result = try await renderMarketingImage(layoutId: 1, content: content(bgImage: bg(halves, .center)))
-        var image = try DecodedImage(result.jpegData)
+        var image = try DecodedImage(result.imageData)
         #expect(isClose(image.pixel(x: 638, y: 1398), 0, 0, 255))
         #expect(isClose(image.pixel(x: 652, y: 1398), 255, 0, 0))
 
         result = try await renderMarketingImage(layoutId: 1, content: content(bgImage: bg(halves, .topLeft)))
-        image = try DecodedImage(result.jpegData)
+        image = try DecodedImage(result.imageData)
         #expect(isClose(image.pixel(x: 1285, y: 5), 0, 0, 255)) // image x 1285 < 1500: still blue
 
         result = try await renderMarketingImage(layoutId: 1, content: content(bgImage: bg(halves, .topRight)))
-        image = try DecodedImage(result.jpegData)
+        image = try DecodedImage(result.imageData)
         #expect(isClose(image.pixel(x: 5, y: 5), 255, 0, 0)) // image x 1715: red
     }
 
@@ -651,7 +651,7 @@ private func bg(_ data: Data, _ position: BackgroundPosition = .topLeft, x: Doub
         var bgImage = bg(red)
         bgImage.opacity = input.opacity
         let result = try await renderMarketingImage(layoutId: 1, content: content(bgColor: "#0000FF", bgImage: bgImage))
-        let image = try DecodedImage(result.jpegData)
+        let image = try DecodedImage(result.imageData)
         #expect(isClose(image.pixel(x: 645, y: 600), input.rgb.0, input.rgb.1, input.rgb.2))
     }
 
@@ -781,7 +781,7 @@ private func bg(_ data: Data, _ position: BackgroundPosition = .topLeft, x: Doub
             layout: Self.layout,
             content: content(image: screenshot?.base64EncodedString() ?? "", bgColor: "#FFFFFF", bezel: bezel)
         )
-        return try DecodedImage(result.jpegData)
+        return try DecodedImage(result.imageData)
     }
 
     @Test func detectsTheScreenArea() throws {
@@ -833,7 +833,7 @@ private func bg(_ data: Data, _ position: BackgroundPosition = .topLeft, x: Doub
         let result = try await renderMarketingImage(
             layout: layout, content: content(image: red.base64EncodedString(), bgColor: "#FFFFFF", bezel: bezel)
         )
-        let image = try DecodedImage(result.jpegData)
+        let image = try DecodedImage(result.imageData)
         #expect(isClose(image.pixel(x: 645, y: 966), 255, 0, 0))
         #expect(isClose(image.pixel(x: 645, y: 741), 179, 179, 179, tolerance: 8))
         #expect(isClose(image.pixel(x: 420, y: 966), 255, 0, 0)) // was the left frame, now inside the turned screen
@@ -854,7 +854,7 @@ private func bg(_ data: Data, _ position: BackgroundPosition = .topLeft, x: Doub
             layout: Self.layout,
             content: content(images: [ScreenshotImage(path: red.base64EncodedString(), opacity: 0.5)], bgColor: "#FFFFFF", bezel: bezel)
         )
-        let image = try DecodedImage(result.jpegData)
+        let image = try DecodedImage(result.imageData)
         #expect(isClose(image.pixel(x: 645, y: 966), 255, 128, 128)) // red screen at 50%
         #expect(isClose(image.pixel(x: 420, y: 966), 217, 217, 217, tolerance: 8)) // gray frame (179) at 50%
     }
@@ -864,7 +864,7 @@ private func bg(_ data: Data, _ position: BackgroundPosition = .topLeft, x: Doub
             layout: Self.layout,
             content: content(image: solidPNG(width: 100, height: 200, red: 1, green: 0, blue: 0).base64EncodedString(), bgColor: "#FFFFFF")
         )
-        let image = try DecodedImage(result.jpegData)
+        let image = try DecodedImage(result.imageData)
         #expect(isClose(image.pixel(x: 450, y: 505), 255, 0, 0)) // slot x 445...845, from y 500, 800 tall
         #expect(isClose(image.pixel(x: 440, y: 900), 255, 255, 255))
     }
@@ -906,7 +906,7 @@ private func bg(_ data: Data, _ position: BackgroundPosition = .topLeft, x: Doub
 
     fileprivate func render(_ images: [ScreenshotImage]) async throws -> (DecodedImage, [RenderWarning]) {
         let result = try await renderMarketingImage(layout: Self.layout, content: content(images: images, bgColor: "#FFFFFF"))
-        return (try DecodedImage(result.jpegData), result.warnings)
+        return (try DecodedImage(result.imageData), result.warnings)
     }
 
     @Test func imagesGoToTheSlotWithTheSameIndex() async throws {
@@ -978,7 +978,7 @@ private func bg(_ data: Data, _ position: BackgroundPosition = .topLeft, x: Doub
         var layout = try MarketingLayout.fixture(id: 1)
         layout.images = [.init(width: 300, anchor: .topLeft, x: 100, y: 1000, rotation: .init(anchor: anchor, degree: degree))]
         let result = try await renderMarketingImage(layout: layout, content: content(images: [ScreenshotImage(path: red)], bgColor: "#FFFFFF"))
-        return try DecodedImage(result.jpegData)
+        return try DecodedImage(result.imageData)
     }
 
     @Test func rotatesClockwiseAroundTheAnchor() async throws {
@@ -1156,7 +1156,7 @@ private func bg(_ data: Data, _ position: BackgroundPosition = .topLeft, x: Doub
             content: content(tagObjects: [Tag(text: "Award", style: .laurel)], bgColor: "#FFFFFF"),
             options: RenderOptions(textColor: "#FF0000")
         )
-        let image = try DecodedImage(result.jpegData)
+        let image = try DecodedImage(result.imageData)
         // The branch is an ellipse 56 px wide (140 px tall slot): its center column is red.
         var redPixels = 0
         for y in stride(from: 2530, to: 2615, by: 5) where isClose(image.pixel(x: 144, y: y), 255, 0, 0, tolerance: 30) {

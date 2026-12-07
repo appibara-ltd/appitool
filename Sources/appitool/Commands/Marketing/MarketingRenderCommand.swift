@@ -3,11 +3,11 @@ import Foundation
 import MarketingRenderer
 import Rainbow
 
-/// Renders one marketing image as JPEG with `renderMarketingImage(layout:content:...)`.
+/// Renders one marketing image as JPEG or PNG with `renderMarketingImage(layout:content:...)`.
 struct MarketingRenderCommand: BaseCommand {
     static let configuration = CommandConfiguration(
         commandName: "render",
-        abstract: "Render one marketing image as JPEG.",
+        abstract: "Render one marketing image as JPEG or PNG.",
         discussion: """
         Relative image paths in the content JSON are resolved against the content file's folder;
         relative font paths against the current folder.
@@ -16,6 +16,7 @@ struct MarketingRenderCommand: BaseCommand {
           appitool marketing render --layout layouts/large-header.json --content promo.json --font Roboto.ttf -o out.jpg
           appitool marketing render --layout https://example.com/layouts/7.json --content promo.json --font https://example.com/Inter.ttf
           appitool marketing render --layout layout.json --content arabic.json --font Roboto.ttf --fallback-font NotoSansArabic.ttf --rtl
+          appitool marketing render --layout header.json --content header.json --font Roboto.ttf --format png
         """
     )
 
@@ -25,7 +26,7 @@ struct MarketingRenderCommand: BaseCommand {
     @Option(name: .long, help: "Content JSON (size, texts, images, colors) as a file path.")
     var content: String
 
-    @Option(name: .shortAndLong, help: "Output JPEG path. Defaults to <content name>-<layout name>.jpg next to the content file.")
+    @Option(name: .shortAndLong, help: "Output path. Defaults to <content name>-<layout name>.jpg (.png with --format png) next to the content file.")
     var output: String?
 
     @Option(name: .long, help: "Font file (.ttf/.otf) as a path or http(s) URL. Variable fonts follow the layout's weights. Defaults to the system font (San Francisco on macOS, Noto Sans or DejaVu Sans on Linux).")
@@ -37,8 +38,11 @@ struct MarketingRenderCommand: BaseCommand {
     @Option(name: .long, help: "Text color as hex (e.g. #333333) for every text. Defaults to dark gray or white per text, picked from the pixels behind it.")
     var textColor: String?
 
-    @Option(name: .long, help: "JPEG quality between 0 and 1.")
+    @Option(name: .long, help: "JPEG quality between 0 and 1. Ignored for PNG.")
     var quality: Double = 0.9
+
+    @Option(name: .long, help: "Output format: jpeg or png. PNG has no alpha channel unless bg_color has transparency (#RRGGBBAA or \"transparent\"), which JPEG can't store.")
+    var format: MarketingImageFormat = .jpeg
 
     @Flag(name: .long, help: "Lay out texts right-to-left (right-aligned, tags from the right edge), e.g. for Arabic or Hebrew.")
     var rtl = false
@@ -53,7 +57,7 @@ struct MarketingRenderCommand: BaseCommand {
         Log("🔄 Rendering \(content) with layout \(layout)...")
         let result = try await renderMarketingImage(
             layout: layout, content: content, output: output, font: font, fallbackFonts: fallbackFont,
-            textColor: textColor, quality: quality, rightToLeft: rtl
+            textColor: textColor, quality: quality, format: format, rightToLeft: rtl
         )
         for warning in result.warnings {
             Log("🟡 \(warning)".yellow)
@@ -61,3 +65,5 @@ struct MarketingRenderCommand: BaseCommand {
         Log("🟢 Marketing image saved to: \(result.outputURL.path)".green)
     }
 }
+
+extension MarketingImageFormat: ExpressibleByArgument {}

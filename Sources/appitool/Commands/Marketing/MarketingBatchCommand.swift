@@ -9,7 +9,7 @@ struct MarketingBatchCommand: BaseCommand {
         commandName: "batch",
         abstract: "Render many marketing images (slides × locales × sizes) from one manifest.",
         discussion: """
-        Writes <output>/<target path>/<slide name>.jpg. With target paths such as apple/{locale}/iphone-67
+        Writes <output>/<target path>/<slide name>.jpg (.png with render.format "png"). With target paths such as apple/{locale}/iphone-67
         and google/{locale}/phone, the output is the tree `apple assets upload` and `google assets upload` read.
         Everything is checked before the first image is written. Print a starting manifest with
         `appitool marketing template -t batch` and its keys with `appitool marketing schema -t batch`.

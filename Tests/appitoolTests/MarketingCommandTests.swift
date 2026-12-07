@@ -27,7 +27,7 @@ struct MarketingCommandTests {
         let command = try #require(try appitool.parseAsRoot([
             "marketing", "render", "--layout", "layout.json", "--content", "content.json", "-o", "out.jpg",
             "--font", "Roboto.ttf", "--fallback-font", "Arabic.ttf", "--fallback-font", "Emoji.ttf",
-            "--text-color", "#333333", "--quality", "0.8", "--rtl",
+            "--text-color", "#333333", "--quality", "0.8", "--format", "png", "--rtl",
         ]) as? MarketingRenderCommand)
         #expect(command.layout == "layout.json")
         #expect(command.content == "content.json")
@@ -36,6 +36,7 @@ struct MarketingCommandTests {
         #expect(command.fallbackFont == ["Arabic.ttf", "Emoji.ttf"])
         #expect(command.textColor == "#333333")
         #expect(command.quality == 0.8)
+        #expect(command.format == .png)
         #expect(command.rtl)
     }
 
@@ -43,6 +44,7 @@ struct MarketingCommandTests {
     func renderDefaults() throws {
         let command = try #require(try appitool.parseAsRoot(["marketing", "render", "--layout", "l.json", "--content", "c.json"]) as? MarketingRenderCommand)
         #expect(command.quality == 0.9)
+        #expect(command.format == .jpeg)
         #expect(!command.rtl)
         #expect(command.output == nil)
         #expect(command.font == nil)
@@ -59,6 +61,7 @@ struct MarketingCommandTests {
         #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["marketing", "render", "l.json", "c.json"]) }
         #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["marketing", "render", "--layout", "l.json", "--content", "c.json", "--quality", "1.5"]) }
         #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["marketing", "render", "-s", "l.json", "-c", "c.json"]) }
+        #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["marketing", "render", "--layout", "l.json", "--content", "c.json", "--format", "gif"]) }
     }
 
     @Test("validate takes the layout as --layout, never positionally")
