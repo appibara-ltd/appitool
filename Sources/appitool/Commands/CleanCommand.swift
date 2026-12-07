@@ -5,7 +5,7 @@ import Rainbow
 struct CleanCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "clean",
-        abstract: "Cleans previously built archives/IPAs/AABs under ~/.appitool (iOS & Android), and optionally derived data and downloaded store assets."
+        abstract: "Cleans previously built archives/IPAs/AABs under ~/.appitool (iOS & Android), and optionally derived data, Swift package checkouts, and downloaded store assets."
     )
 
     @Option(name: .shortAndLong, help: "Platform to clean (ios, android, or all). Defaults to all.")
@@ -17,6 +17,9 @@ struct CleanCommand: AsyncParsableCommand {
     @Flag(name: [.customLong("ddo"), .long], help: "Only clean Xcode derived data directories without deleting build archives.")
     var derivedDataOnly: Bool = false
 
+    @Flag(name: .long, help: "Also clean Swift package checkouts (SourcePackages) under ~/.appitool/ios. They are fetched again on the next build.")
+    var sourcePackages: Bool = false
+
     @Flag(name: .long, help: "Also clean downloaded store assets under ~/.appitool/assets and the legacy ~/.appitool/screenshots (apple for ios, google for android).")
     var assets: Bool = false
 
@@ -26,6 +29,7 @@ struct CleanCommand: AsyncParsableCommand {
     private enum ItemType: String {
         case build = "Build"
         case derivedData = "DerivedData"
+        case sourcePackages = "SourcePackages"
         case assets = "Assets"
     }
 
@@ -94,6 +98,20 @@ struct CleanCommand: AsyncParsableCommand {
                             project: projectName,
                             type: .derivedData,
                             size: size
+                        ))
+                    }
+                }
+
+                // Check Swift package checkouts
+                if sourcePackages {
+                    let sourcePackagesDir = projUrl.appendingPathComponent("SourcePackages")
+                    if fm.fileExists(atPath: sourcePackagesDir.path) {
+                        itemsToDelete.append(CleanItem(
+                            platform: "iOS",
+                            url: sourcePackagesDir,
+                            project: projectName,
+                            type: .sourcePackages,
+                            size: calculateSize(of: sourcePackagesDir, fm: fm)
                         ))
                     }
                 }
@@ -189,6 +207,8 @@ struct CleanCommand: AsyncParsableCommand {
                 badge = "[\(item.platform)][Build] ".magenta.bold
             case .derivedData:
                 badge = "[\(item.platform)][Derived]".yellow.bold
+            case .sourcePackages:
+                badge = "[\(item.platform)][Packages]".blue.bold
             case .assets:
                 badge = "[\(item.platform)][Assets] ".cyan.bold
             }

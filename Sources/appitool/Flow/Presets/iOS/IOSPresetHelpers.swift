@@ -333,6 +333,7 @@ enum IOSPresetHelpers {
         let target = context.targetName ?? context.scheme ?? "app"
         let outputDir = AppitoolPaths.buildDirectory(platform: "ios", target: target, name: context.buildDirectoryName).path
         let derivedData = AppitoolPaths.iosDerivedDataDirectory(target: target).path
+        let sourcePackages = AppitoolPaths.iosSourcePackagesDirectory(target: target).path
         let outputName = context.scheme ?? "app"
 
         let profiles = context.installedProfiles.mapValues { $0.name }
@@ -353,6 +354,7 @@ enum IOSPresetHelpers {
                 outputDirectory: outputDir,
                 outputName: outputName,
                 derivedDataPath: derivedData,
+                sourcePackagesPath: sourcePackages,
                 buildNumber: context.buildNumber,
                 marketingVersion: context.versionOverride,
                 exportMethod: exportMethod,

@@ -89,6 +89,7 @@ struct BuildIOSCommand: BaseCommand {
 
         let buildRoot = AppitoolPaths.targetBuildRoot(platform: "ios", target: mainTarget)
         let resolvedDerivedData = AppitoolPaths.iosDerivedDataDirectory(target: mainTarget).path
+        let resolvedSourcePackages = AppitoolPaths.iosSourcePackagesDirectory(target: mainTarget).path
         let resolvedOutputName = resolvedScheme
 
         var resolvedArchivePath: String? = nil
@@ -195,6 +196,7 @@ struct BuildIOSCommand: BaseCommand {
             outputName: resolvedOutputName,
             archivePath: resolvedArchivePath,
             derivedDataPath: resolvedDerivedData,
+            sourcePackagesPath: resolvedSourcePackages,
             skipBuildArchive: skipBuildArchive,
             skipPackageIpa: skipPackageIpa,
             clean: clean,

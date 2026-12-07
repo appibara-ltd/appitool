@@ -44,6 +44,10 @@ public struct XcodeBuildTask: Task {
         /// Path to custom derived data directory.
         public let derivedDataPath: String?
 
+        /// Directory for Swift Package Manager checkouts (`-clonedSourcePackagesDirPath`).
+        /// When nil, Xcode uses `<derivedData>/SourcePackages`.
+        public let sourcePackagesPath: String?
+
         /// Whether to skip the archive compilation step (e.g., when packaging an existing archive).
         public let skipBuildArchive: Bool
 
@@ -101,6 +105,7 @@ public struct XcodeBuildTask: Task {
             outputName: String? = nil,
             archivePath: String? = nil,
             derivedDataPath: String? = nil,
+            sourcePackagesPath: String? = nil,
             skipBuildArchive: Bool = false,
             skipPackageIpa: Bool = false,
             clean: Bool = false,
@@ -126,6 +131,7 @@ public struct XcodeBuildTask: Task {
             self.outputName = outputName
             self.archivePath = archivePath
             self.derivedDataPath = derivedDataPath
+            self.sourcePackagesPath = sourcePackagesPath
             self.skipBuildArchive = skipBuildArchive
             self.skipPackageIpa = skipPackageIpa
             self.clean = clean
@@ -580,6 +586,11 @@ public struct XcodeBuildTask: Task {
 
         if let derivedDataPath = input.derivedDataPath, !derivedDataPath.isEmpty {
             arguments.append(contentsOf: ["-derivedDataPath", derivedDataPath])
+        }
+
+        if let sourcePackagesPath = input.sourcePackagesPath, !sourcePackagesPath.isEmpty,
+           !input.xcargs.contains("-clonedSourcePackagesDirPath") {
+            arguments.append(contentsOf: ["-clonedSourcePackagesDirPath", sourcePackagesPath])
         }
 
         if input.clean {

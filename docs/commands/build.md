@@ -15,7 +15,7 @@ appitool build android [options]
 
 Builds and packages an iOS application using `xcodebuild` (comparable to Fastlane `build_app` / `gym`).
 
-Artifacts are written under `~/.appitool/ios/<MainTarget>/build/<version>_<build>[_adhoc|_development]/` (falling back to `<yyyy_MM_dd_HH_mm>` when version or build number cannot be resolved) with DerivedData isolated in `~/.appitool/ios/<MainTarget>/derivedData/`.
+Artifacts are written under `~/.appitool/ios/<MainTarget>/build/<version>_<build>[_adhoc|_development]/` (falling back to `<yyyy_MM_dd_HH_mm>` when version or build number cannot be resolved) with DerivedData isolated in `~/.appitool/ios/<MainTarget>/derivedData/` and Swift Package Manager checkouts in `~/.appitool/ios/<MainTarget>/SourcePackages/` (`-clonedSourcePackagesDirPath`, skipped when `xcargs` already sets it).
 
 ### Options
 

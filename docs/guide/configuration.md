@@ -171,7 +171,8 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
 │       │       ├── <Scheme>.xcarchive
 │       │       ├── <Scheme>.ipa
 │       │       └── <Scheme>.app.dSYM.zip
-│       └── derivedData/
+│       ├── derivedData/
+│       └── SourcePackages/      # Swift Package Manager checkouts (-clonedSourcePackagesDirPath), cleaned only by clean --source-packages
 ├── android/
 │   ├── <TargetName>/
 │   │   └── build/
@@ -195,4 +196,4 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
     └── <UUID>/                  # Temporary Git clone working directory (auto-cleaned)
 ```
 
-Use [`appitool clean`](/commands/clean) to inspect sizes and prune old build artifacts and iOS `derivedData` directories safely (`certs/` is always preserved; `~/.appitool/assets` and the legacy `~/.appitool/screenshots` are only cleaned with `--assets`).
+Use [`appitool clean`](/commands/clean) to inspect sizes and prune old build artifacts and iOS `derivedData` directories safely. Swift packages live in `SourcePackages/` next to `derivedData/`, so cleaning derived data does not force them to be fetched again (`certs/` is always preserved; `~/.appitool/assets` and the legacy `~/.appitool/screenshots` are only cleaned with `--assets`).

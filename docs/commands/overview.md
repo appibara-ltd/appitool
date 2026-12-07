@@ -19,7 +19,7 @@ Store commands follow `appitool <store> <resource> <action>`: a plural resource 
 | [`firebase`](/commands/firebase) | `apps`, `fingerprints`, `releases`, `groups`, `users`, `firestore` | Manages Firebase apps, App Distribution releases/groups, Firebase Auth users, and Cloud Firestore collections/documents. |
 | [`inspect`](/commands/inspect) | — | Inspects local iOS and Android identifiers, versions, build numbers, and flavors (supports `--json`). |
 | [`marketing`](/commands/marketing) | `render`, `batch`, `schema`, `template`, `validate` | Renders store marketing images (JPEG) from a layout JSON (`--layout`: canvas, slots, fonts, alignment, shadows) and a content JSON (`--content`: size, texts or styled spans, screenshots, colors), with phone frames, laurel tags, color emoji, and right-to-left text; `batch` renders slides × locales × sizes from one manifest into the `apple`/`google assets upload` folders; the same output on macOS and Linux. |
-| [`clean`](/commands/clean) | — | Cleans cached build outputs, Xcode DerivedData, and (with `--assets`) downloaded store assets under `~/.appitool`. |
+| [`clean`](/commands/clean) | — | Cleans cached build outputs, Xcode DerivedData, (with `--source-packages`) Swift package checkouts, and (with `--assets`) downloaded store assets under `~/.appitool`. |
 | [`notes`](/commands/notes) | — | Generates categorized Markdown release notes from Git conventional commits. |
 | [`kokono`](/commands/kokono) | — | Sends push notifications to KokoNo webhooks (plain or E2E encrypted). |
 | [`slack`](/commands/slack) | — | Sends Slack messages via an incoming webhook or a bot token (`chat.postMessage`: any channel, thread replies). |

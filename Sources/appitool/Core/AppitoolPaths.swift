@@ -96,6 +96,16 @@ package enum AppitoolPaths {
             .appendingPathComponent("derivedData")
     }
 
+    /// Resolves the Swift Package Manager checkout directory for an iOS target
+    /// (`xcodebuild -clonedSourcePackagesDirPath`), kept outside derivedData so cleaning
+    /// derived data does not force packages to be fetched again:
+    /// `~/.appitool/ios/<target>/SourcePackages/`
+    package static func iosSourcePackagesDirectory(target: String) -> URL {
+        platformDirectory("ios")
+            .appendingPathComponent(target)
+            .appendingPathComponent("SourcePackages")
+    }
+
     /// Resolves the directory for Android keystores:
     /// `~/.appitool/android/keystores/`
     package static var androidKeystoresDirectory: URL {

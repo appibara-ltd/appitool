@@ -202,6 +202,14 @@ import ArgumentParser
     }
 }
 
+@Test func testCleanCommandSourcePackagesFlag() throws {
+    #expect(try CleanCommand.parse([]).sourcePackages == false)
+    let cmd = try CleanCommand.parse(["--source-packages", "--ddo", "-p", "ios"])
+    #expect(cmd.sourcePackages == true)
+    #expect(cmd.derivedDataOnly == true)
+    #expect(cmd.platform == "ios")
+}
+
 @Test func testUnifiedSilentFlagDefaults() throws {
     #expect(try BuildIOSCommand.parse([]).silent == true)
     #expect(try BuildIOSCommand.parse(["--no-silent"]).silent == false)

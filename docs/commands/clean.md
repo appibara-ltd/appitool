@@ -1,6 +1,6 @@
 # `appitool clean`
 
-Scans `~/.appitool/ios` and `~/.appitool/android` and deletes previously built archives (`.xcarchive`, `.ipa`, `.aab`, `.apk`), optional Xcode DerivedData directories, and (with `--assets`) downloaded store assets under `~/.appitool/assets` (plus the legacy `~/.appitool/screenshots` folder used by older versions). System folders such as `~/.appitool/android/keystores` and `tmp` are preserved, and asset folders are only touched with `--assets`.
+Scans `~/.appitool/ios` and `~/.appitool/android` and deletes previously built archives (`.xcarchive`, `.ipa`, `.aab`, `.apk`), optional Xcode DerivedData directories, (with `--source-packages`) Swift package checkouts, and (with `--assets`) downloaded store assets under `~/.appitool/assets` (plus the legacy `~/.appitool/screenshots` folder used by older versions). System folders such as `~/.appitool/android/keystores` and `tmp` are preserved, and asset folders are only touched with `--assets`.
 
 ## Synopsis
 
@@ -13,8 +13,9 @@ appitool clean [options]
 | Option / Flag | Default | Description |
 |:---|:---|:---|
 | `-p, --platform <platform>` | `all` | Platform to clean: `ios`, `android`, or `all`. |
-| `--dd, --derived-data` | `false` | Also clean Xcode `derivedData` directories under `~/.appitool/ios/<project>/derivedData`. |
+| `--dd, --derived-data` | `false` | Also clean Xcode `derivedData` directories under `~/.appitool/ios/<project>/derivedData`. Swift package checkouts in `~/.appitool/ios/<project>/SourcePackages` are kept (see `--source-packages`). |
 | `--ddo, --derived-data-only` | `false` | Only clean Xcode `derivedData` directories without deleting build archives. |
+| `--source-packages` | `false` | Also clean Swift Package Manager checkouts under `~/.appitool/ios/<project>/SourcePackages` (`-clonedSourcePackagesDirPath`). They are fetched again on the next build; use it to recover from a broken package state. Ignored with `-p android`. Combined with `--ddo`, cleans derived data and packages but no build archives. |
 | `--assets` | `false` | Also clean downloaded store assets (screenshots, header/search images, Google Play graphics, their sync manifests, and downloaded `metadata/` text files) under `~/.appitool/assets/<project>/<store>/` and the legacy `~/.appitool/screenshots/<project>/<store>/` (removed once empty). A custom `STORE_ASSETS_PATH` folder is never cleaned (it usually lives in your project). `-p ios` limits it to `apple`, `-p android` to `google`, `all` cleans every store folder. Combined with `--ddo`, cleans derived data and assets but no build archives. |
 | `--dry-run` | `false` | Scan and display items with disk sizes without deleting anything. |
 
@@ -29,6 +30,9 @@ appitool clean
 
 # Delete only Xcode DerivedData directories
 appitool clean --ddo
+
+# Reset Xcode DerivedData and Swift package checkouts, keeping build archives
+appitool clean --ddo --source-packages
 
 # Clean only Android build outputs
 appitool clean -p android

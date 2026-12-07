@@ -687,6 +687,30 @@ struct XcodeBuildTaskCoverageTests {
         }
     }
 
+    @Test("buildArchiveArguments passes the SourcePackages directory unless xcargs already set it")
+    func archiveSourcePackagesArgument() {
+        func args(sourcePackagesPath: String?, xcargs: [String] = []) -> [String] {
+            XcodeBuildTask.buildArchiveArguments(
+                input: .init(
+                    project: "/p/App.xcodeproj", outputDirectory: "/o", derivedDataPath: "/dd",
+                    sourcePackagesPath: sourcePackagesPath, xcargs: xcargs
+                ),
+                scheme: "App", archivePath: "/o/App.xcarchive"
+            )
+        }
+
+        let withPath = args(sourcePackagesPath: "/sp")
+        let index = withPath.firstIndex(of: "-clonedSourcePackagesDirPath")
+        #expect(index.map { withPath[$0 + 1] } == "/sp")
+
+        #expect(!args(sourcePackagesPath: nil).contains("-clonedSourcePackagesDirPath"))
+        #expect(!args(sourcePackagesPath: "").contains("-clonedSourcePackagesDirPath"))
+
+        let custom = args(sourcePackagesPath: "/sp", xcargs: ["-clonedSourcePackagesDirPath", "/custom"])
+        #expect(custom.filter { $0 == "-clonedSourcePackagesDirPath" }.count == 1)
+        #expect(custom.contains("/custom") && !custom.contains("/sp"))
+    }
+
     @Test("extractVersionInfo normalizes string, int, double, and unresolved values")
     func versionInfo() async throws {
         try await withTempDir { dir in

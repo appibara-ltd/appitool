@@ -41,6 +41,18 @@ In CI or shared networks, pass a GitHub Personal Access Token via `GITHUB_TOKEN`
 curl -fsSL https://raw.githubusercontent.com/appibara-ltd/appitool/main/install.sh | GITHUB_TOKEN=$(gh auth token) bash
 ```
 
+### GitHub Actions
+
+Use [`appibara-ltd/setup-appitool`](https://github.com/appibara-ltd/setup-appitool) to install a pinned release on macOS Apple Silicon or Linux (`x86_64`, `arm64`) runners. It verifies the SHA256 checksum and the build provenance attestation on every run (caching is opt-in with `cache: true`), and adds `appitool` and `aptl` to `PATH`:
+
+```yaml-vue
+- uses: appibara-ltd/setup-appitool@v1
+  with:
+    version: {{ $theme.appitoolVersion }}   # or latest
+
+- run: appitool flow ios ...
+```
+
 ### Build from Source
 
 ```bash

@@ -163,6 +163,7 @@ struct CoreHelpersCoverageTests {
         let root = AppitoolPaths.rootDirectory
         #expect(AppitoolPaths.targetBuildRoot(platform: "ios", target: "App") == root.appendingPathComponent("ios/App/build"))
         #expect(AppitoolPaths.iosDerivedDataDirectory(target: "App") == root.appendingPathComponent("ios/App/derivedData"))
+        #expect(AppitoolPaths.iosSourcePackagesDirectory(target: "App") == root.appendingPathComponent("ios/App/SourcePackages"))
         #expect(AppitoolPaths.androidKeystoresDirectory == root.appendingPathComponent("android/keystores"))
         #expect(AppitoolPaths.androidKeystoreFile(packageName: "com.a").lastPathComponent == "com.a.keystore")
         #expect(AppitoolPaths.assetsDirectory(project: ".", store: "apple", customRoot: nil).pathComponents.suffix(2) == ["default", "apple"])
