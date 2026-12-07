@@ -82,6 +82,7 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
 | `ANDROID_PROJECT_DIR` | Android root directory containing `gradlew` | `./android` if present, else `.` |
 | `ANDROID_FLAVOR` | Gradle product flavor (e.g., `production`, `staging`); fallback for `build android --flavor` and `flow android --flavor` | None |
 | `ANDROID_CONFIGURATION` | Build type (`Release` or `Debug`) | `Release` |
+| `ANDROID_MAX_WORKERS` | Maximum parallel Gradle workers (Gradle `--max-workers`), e.g. `2` to limit memory on small CI runners; fallback for `build android --max-workers` and `flow android --max-workers` | Gradle's default (CPU cores) |
 | `ANDROID_KEYSTORE_PATH` | Path to local `.keystore` / `.jks` file | None |
 | `ANDROID_KEYSTORE` | Base64-encoded keystore content (decoded to temporary keystore) | None |
 | `ANDROID_KEYSTORE_PASSWORD` | Keystore store password | None |

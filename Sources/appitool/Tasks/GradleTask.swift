@@ -70,6 +70,10 @@ public struct GradleTask: Task {
         /// Whether to invoke the `clean` task before building. Defaults to `false`.
         public let clean: Bool
 
+        /// Maximum number of parallel Gradle workers (`--max-workers`). Nil uses Gradle's
+        /// default (the number of CPU cores) or `org.gradle.workers.max`.
+        public let maxWorkers: Int?
+
         /// Whether to suppress printing Gradle commands and stdout. Defaults to `false`.
         public let silent: Bool
 
@@ -96,6 +100,7 @@ public struct GradleTask: Task {
             systemProperties: [String: String] = [:],
             flags: [String] = ["--build-cache", "--no-daemon"],
             clean: Bool = false,
+            maxWorkers: Int? = nil,
             silent: Bool = false,
             formatter: String? = nil,
             environment: [String: String]? = nil,
@@ -114,6 +119,7 @@ public struct GradleTask: Task {
             self.systemProperties = systemProperties
             self.flags = flags
             self.clean = clean
+            self.maxWorkers = maxWorkers
             self.silent = silent
             self.formatter = formatter
             self.environment = environment
@@ -217,6 +223,10 @@ public struct GradleTask: Task {
         var sanitizedFlags = input.flags.filter { $0 != "--daemon" }
         if !sanitizedFlags.contains("--no-daemon") {
             sanitizedFlags.insert("--no-daemon", at: 0)
+        }
+        if let maxWorkers = input.maxWorkers {
+            sanitizedFlags.removeAll { $0.hasPrefix("--max-workers") }
+            sanitizedFlags.append("--max-workers=\(maxWorkers)")
         }
         args.append(contentsOf: sanitizedFlags)
 

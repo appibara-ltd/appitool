@@ -16,6 +16,20 @@ import ArgumentParser
     #expect(appstoreAab.format == .aab)
 }
 
+@Test func testAndroidMaxWorkersOption() throws {
+    let build = try #require(try appitool.parseAsRoot(["build", "android", "--max-workers", "2"]) as? BuildAndroidCommand)
+    #expect(build.maxWorkers == 2)
+    #expect(try BuildAndroidCommand.resolveMaxWorkers(2) == 2)
+    let flow = try #require(try appitool.parseAsRoot(["flow", "android", "-d", "adhoc", "--max-workers", "3"]) as? FlowAndroidCommand)
+    #expect(flow.maxWorkers == 3)
+    let defaults = try #require(try appitool.parseAsRoot(["build", "android"]) as? BuildAndroidCommand)
+    #expect(defaults.maxWorkers == nil)
+    for args in [["build", "android", "--max-workers", "0"], ["flow", "android", "--max-workers", "-1"], ["build", "android", "--max-workers", "x"]] {
+        #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(args) }
+    }
+    #expect(throws: (any Error).self) { _ = try BuildAndroidCommand.resolveMaxWorkers(0) }
+}
+
 @Test func testBuildNumberPolicyUsesMaxOfRemoteAndLocalPlusOne() {
     #expect(BuildNumberPolicy.next(remote: "41", local: "10") == .init(value: "42", base: 41))
     // Local was bumped manually but never uploaded: never go below it.

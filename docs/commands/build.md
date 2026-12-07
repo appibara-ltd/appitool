@@ -84,6 +84,7 @@ Artifacts are written under `~/.appitool/android/<PackageName>/build/<version>_<
 | `--key-alias <alias>` | `ANDROID_KEY_ALIAS` | Key alias inside keystore. |
 | `--key-password <pass>` | `ANDROID_KEY_PASSWORD` | Key password. |
 | `--gradle-opts <opts>` | — | Custom JVM options passed via `GRADLE_OPTS` (automatically appends `-Dorg.gradle.daemon=false` if omitted). |
+| `--max-workers <n>` | `ANDROID_MAX_WORKERS`, else Gradle's default (CPU cores) | Maximum parallel Gradle workers, passed as Gradle `--max-workers`. Lower it (e.g. `2`) when a small CI runner runs out of memory; overrides `org.gradle.workers.max`. Must be at least `1`. |
 | `--match` | `false` | Fetch signing keystore from Match Git repository. |
 
 Plus [`MatchStorageOptions`](/commands/overview#matchstorageoptions).
@@ -96,4 +97,7 @@ appitool build android -d appstore --match
 
 # Build staging flavor APK cleanly with custom JVM heap
 appitool build android -d adhoc --flavor staging --format apk --clean --gradle-opts "-Xmx4g"
+
+# Limit Gradle to 2 parallel workers on a small CI runner
+appitool build android -d appstore --match --max-workers 2
 ```

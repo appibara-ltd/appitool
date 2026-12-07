@@ -56,8 +56,9 @@ struct GradleTaskCoverageTests {
             signing: .init(storeFile: "/k.jks", storePassword: "sp", keyAlias: "up", keyPassword: "kp"),
             properties: ["versionCode": "42"],
             systemProperties: ["org.gradle.jvmargs": "-Xmx8g", "custom.prop": "1"],
-            flags: ["--daemon", "--build-cache"],
+            flags: ["--daemon", "--build-cache", "--max-workers=8"],
             clean: true,
+            maxWorkers: 2,
             silent: false,
             formatter: nil
         ))
@@ -69,6 +70,7 @@ struct GradleTaskCoverageTests {
         let args = try String(contentsOf: android.appendingPathComponent("args.txt"), encoding: .utf8).split(separator: "\n").map(String.init)
         #expect(args.first == "--no-daemon")
         #expect(!args.contains("--daemon"))
+        #expect(args.filter { $0.hasPrefix("--max-workers") } == ["--max-workers=2"])
         #expect(args.contains("-Dcustom.prop=1"))
         #expect(!args.contains { $0.contains("jvmargs") })
         #expect(args.contains("-Dorg.gradle.daemon=false"))

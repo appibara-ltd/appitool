@@ -66,6 +66,8 @@ struct FlowContext: Sendable {
     var androidFlavors: [AndroidTasks.AndroidFlavor] = []
     var androidFlavor: String? = nil
     var androidFormat: GradleTask.BuildFormat? = nil
+    /// Gradle `--max-workers`; nil uses Gradle's default.
+    var androidMaxWorkers: Int? = nil
     var androidSigningConfig: GradleTask.SigningConfig? = nil
     var androidSigningTempUrl: URL? = nil
 
@@ -209,6 +211,7 @@ struct FlowContext: Sendable {
         preset: (any FlowPreset)? = nil,
         androidFlavor: String? = nil,
         androidFormat: GradleTask.BuildFormat? = nil,
+        androidMaxWorkers: Int? = nil,
         versionOverride: String? = nil,
         buildNumberOverride: String? = nil,
         checkStoreVersion: Bool = true,
@@ -253,6 +256,7 @@ struct FlowContext: Sendable {
         self.preset = preset
         self.androidFlavor = androidFlavor
         self.androidFormat = androidFormat
+        self.androidMaxWorkers = androidMaxWorkers
         self.versionOverride = versionOverride
         self.buildNumberOverride = buildNumberOverride
         self.checkStoreVersion = checkStoreVersion

@@ -281,6 +281,7 @@ enum AndroidPresetHelpers {
                 artifactName: artifactName,
                 signing: context.androidSigningConfig,
                 properties: properties,
+                maxWorkers: context.androidMaxWorkers,
                 silent: context.silent,
                 versionNameOverride: context.versionOverride
             )

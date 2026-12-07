@@ -1,7 +1,7 @@
 # appitool — Complete CLI Documentation
 
 > Unified CLI utility for Apple App Store Connect and Google Play operations.
-> Version: 0.12.8
+> Version: 0.12.9
 > Generated automatically from VitePress Markdown documentation.
 
 ---
@@ -58,7 +58,7 @@ Use [`appibara-ltd/setup-appitool`](https://github.com/appibara-ltd/setup-appito
 ```yaml
 - uses: appibara-ltd/setup-appitool@v1
   with:
-    version: 0.12.8   # or latest
+    version: 0.12.9   # or latest
 
 - run: appitool flow ios ...
 ```
@@ -237,6 +237,7 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
 | `ANDROID_PROJECT_DIR` | Android root directory containing `gradlew` | `./android` if present, else `.` |
 | `ANDROID_FLAVOR` | Gradle product flavor (e.g., `production`, `staging`); fallback for `build android --flavor` and `flow android --flavor` | None |
 | `ANDROID_CONFIGURATION` | Build type (`Release` or `Debug`) | `Release` |
+| `ANDROID_MAX_WORKERS` | Maximum parallel Gradle workers (Gradle `--max-workers`), e.g. `2` to limit memory on small CI runners; fallback for `build android --max-workers` and `flow android --max-workers` | Gradle's default (CPU cores) |
 | `ANDROID_KEYSTORE_PATH` | Path to local `.keystore` / `.jks` file | None |
 | `ANDROID_KEYSTORE` | Base64-encoded keystore content (decoded to temporary keystore) | None |
 | `ANDROID_KEYSTORE_PASSWORD` | Keystore store password | None |
@@ -610,7 +611,7 @@ Store commands follow `appitool <store> <resource> <action>`: a plural resource 
 | [`google`](https://appitool.appibara.com/commands/google) | `apps`, `signing-certs`, `users`, `invitations`, `assets`, `metadata` | Lists accessible apps and signing certificate fingerprints, and manages Google Play Console store visuals and screenshots (`list`, `upload`, `download`, `delete`, `types`, `specs`), store listing text (`list`, `download`, `upload`), and Play Console users, invitations, and per-app access. |
 | [`firebase`](https://appitool.appibara.com/commands/firebase) | `apps`, `fingerprints`, `releases`, `groups`, `users`, `firestore` | Manages Firebase apps, App Distribution releases/groups, Firebase Auth users, and Cloud Firestore collections/documents. |
 | [`inspect`](https://appitool.appibara.com/commands/inspect) | — | Inspects local iOS and Android identifiers, versions, build numbers, and flavors (supports `--json`). |
-| [`marketing`](https://appitool.appibara.com/commands/marketing) | `render`, `batch`, `schema`, `template`, `validate` | Renders store marketing images (JPEG) from a layout JSON (`--layout`: canvas, slots, fonts, alignment, shadows) and a content JSON (`--content`: size, texts or styled spans, screenshots, colors), with phone frames, laurel tags, color emoji, and right-to-left text; `batch` renders slides × locales × sizes from one manifest into the `apple`/`google assets upload` folders; the same output on macOS and Linux. |
+| [`marketing`](https://appitool.appibara.com/commands/marketing) | `render`, `batch`, `schema`, `template`, `validate` | Renders store marketing images (JPEG or PNG) from a layout JSON (`--layout`: canvas, slots, fonts, alignment, shadows) and a content JSON (`--content`: size, texts or styled spans, screenshots, colors), with phone frames, laurel tags, color emoji, and right-to-left text; `batch` renders slides × locales × sizes from one manifest into the `apple`/`google assets upload` folders; the same output on macOS and Linux. |
 | [`clean`](https://appitool.appibara.com/commands/clean) | — | Cleans cached build outputs, Xcode DerivedData, (with `--source-packages`) Swift package checkouts, and (with `--assets`) downloaded store assets under `~/.appitool`. |
 | [`notes`](https://appitool.appibara.com/commands/notes) | — | Generates categorized Markdown release notes from Git conventional commits. |
 | [`kokono`](https://appitool.appibara.com/commands/kokono) | — | Sends push notifications to KokoNo webhooks (plain or E2E encrypted). |
@@ -841,6 +842,7 @@ Executes the automated release flow for Android.
 | `--app-version <name>` | project `versionName` | `versionName` to build, e.g. `1.2.0`. Set on every variant output, replacing flavor or build type `versionNameSuffix`. Without it the project's `versionName` is kept as is. |
 | `--build-number <code>` | `max(project, store) + 1` | `versionCode` to build: an integer from `1` to `2100000000`. Skips the automatic increment. When it is not above the latest store `versionCode`, the flow logs it and uses latest + 1 instead. |
 | `--silent` / `--no-silent` | `true` (`--silent`) | Suppress (`--silent`) or show (`--no-silent`) Gradle and Match output. |
+| `--max-workers <n>` | `ANDROID_MAX_WORKERS`, else Gradle's default (CPU cores) | Maximum parallel Gradle workers, passed as Gradle `--max-workers`. Lower it (e.g. `2`) when a small CI runner runs out of memory; overrides `org.gradle.workers.max`. Must be at least `1`. |
 | `--version-check` / `--no-version-check` | `true` (`--version-check`) | With `-d appstore`, stop before building when the `versionName` was already released on production (see [Released versionName check](#released-versionname-check-d-appstore)). `--no-version-check` skips it. |
 | `--attest` | `false` | Sign SLSA build provenance for the `.aab`/`.apk` with Sigstore and write `<artifact>.sigstore.json` (see [Build provenance](#build-provenance-attest)). GitHub Actions only. |
 | `--attest-key <key>` | `APPITOOL_ATTEST_KEY` | With `--attest`, sign with this ECDSA P-256 private key (file path, Base64, or inline PEM as `--attest-key=<pem>`) instead of the GitHub Actions identity; nothing is logged publicly. |
@@ -869,6 +871,9 @@ appitool flow android -d appstore --flavor production
 
 # Dry-run Android Ad-Hoc flow
 appitool flow android -d adhoc --dry-run
+
+# Limit Gradle to 2 parallel workers on a small CI runner
+appitool flow android -d appstore --max-workers 2
 
 # Build an explicit versionName and versionCode
 appitool flow android -d appstore --app-version 1.2.0 --build-number 60
@@ -1114,6 +1119,7 @@ Artifacts are written under `~/.appitool/android/<PackageName>/build/<version>_<
 | `--key-alias <alias>` | `ANDROID_KEY_ALIAS` | Key alias inside keystore. |
 | `--key-password <pass>` | `ANDROID_KEY_PASSWORD` | Key password. |
 | `--gradle-opts <opts>` | — | Custom JVM options passed via `GRADLE_OPTS` (automatically appends `-Dorg.gradle.daemon=false` if omitted). |
+| `--max-workers <n>` | `ANDROID_MAX_WORKERS`, else Gradle's default (CPU cores) | Maximum parallel Gradle workers, passed as Gradle `--max-workers`. Lower it (e.g. `2`) when a small CI runner runs out of memory; overrides `org.gradle.workers.max`. Must be at least `1`. |
 | `--match` | `false` | Fetch signing keystore from Match Git repository. |
 
 Plus [`MatchStorageOptions`](https://appitool.appibara.com/commands/overview#matchstorageoptions).
@@ -1126,6 +1132,9 @@ appitool build android -d appstore --match
 
 # Build staging flavor APK cleanly with custom JVM heap
 appitool build android -d adhoc --flavor staging --format apk --clean --gradle-opts "-Xmx4g"
+
+# Limit Gradle to 2 parallel workers on a small CI runner
+appitool build android -d appstore --match --max-workers 2
 ```
 
 ---
@@ -2930,14 +2939,14 @@ appitool inspect --project-dir ~/projects/my-mobile-app
 
 # `appitool marketing`
 
-Renders store marketing images (App Store / Google Play screenshots with a headline, tags, a phone frame and a footer) as JPEG. Two JSON files describe an image:
+Renders store marketing images (App Store / Google Play screenshots with a headline, tags, a phone frame and a footer) as JPEG or PNG. Two JSON files describe an image:
 
 - **Layout** (`--layout`): where everything goes: the reference canvas, the header, tags, image and footer slots, font sizes and weights. Reusable across apps and languages.
 - **Content** (`--content`): what goes there: output size, texts (plain or styled spans), screenshots, background, phone frames and laurel images.
 
 `marketing batch` renders many images at once (slides × locales × sizes) from one manifest, straight into the `<locale>/<type>/` folders `apple assets upload` and `google assets upload` read.
 
-Rendering uses appitool's built-in MarketingRenderer library (HarfBuzz text shaping, its own raster engine, PNG/JPEG codecs). It does not use CoreGraphics or CoreText, so macOS and Linux produce the same image from the same fonts. Images can be PNG or JPEG.
+Rendering uses appitool's built-in MarketingRenderer library (HarfBuzz text shaping, its own raster engine, PNG/JPEG codecs). It does not use CoreGraphics or CoreText, so macOS and Linux produce the same image from the same fonts. Input images can be PNG or JPEG.
 
 ## Synopsis
 
@@ -2957,18 +2966,19 @@ Renders one image.
 |:---|:---|:---|
 | `--layout <source>` | — (required) | Layout JSON as a file path, `file://` URL or http(s) URL. |
 | `--content <path>` | — (required) | Content JSON file. Relative image paths in it are resolved against its folder (then the current folder). |
-| `-o, --output <path>` | `<content name>-<layout name>.jpg` next to the content file | Output JPEG. Missing folders are created. E.g. `promo.json` with `layouts/large-header.json` writes `promo-large-header.jpg`; with `https://…/layouts/7.json`, `promo-7.jpg`. |
+| `-o, --output <path>` | `<content name>-<layout name>.jpg` (`.png` with `--format png`) next to the content file | Output file. Missing folders are created. E.g. `promo.json` with `layouts/large-header.json` writes `promo-large-header.jpg`; with `https://…/layouts/7.json`, `promo-7.jpg`. |
 | `--font <source>` | System font | TrueType/OpenType font (`.ttf`/`.otf`) as a path or http(s) URL (also `file://`, `data:` URL or base64). Relative paths are resolved against the current folder. See [Fonts](#fonts). |
 | `--fallback-font <source>` | System color emoji font | Font for characters the main font lacks (e.g. Arabic, CJK, emoji). Repeat to add more; tried in order. See [Color emoji](#color-emoji). |
 | `--text-color <hex>` | Picked per text | `#RRGGBB` or `#RGB` for every text without a [span](#styled-text-spans) color of its own. Without it, each text (header, tags, footer) gets dark gray (`#333333`) or white, whichever reads better over the pixels behind it. See [Text color](#text-color). |
-| `--quality <0-1>` | `0.9` | JPEG quality. |
+| `--quality <0-1>` | `0.9` | JPEG quality. Ignored for PNG. |
+| `--format <format>` | `jpeg` | `jpeg` or `png`. PNG has no alpha channel (RGB) unless [`bg_color`](#content-json) has transparency (`#RRGGBBAA` or `transparent`), then it is RGBA. App Store Connect product page header images must be PNG without alpha. JPEG can't store transparency, so a transparent `bg_color` is an error with `jpeg`. |
 | `--rtl` | Off | Lays out header, footer and tags right-to-left: `leading` alignment becomes the right edge and tags start from the right edge. The text's language is not inspected; use it for Arabic, Hebrew, etc. |
 
 Warnings (truncated text, dropped tags, low contrast, missing glyphs, …) are printed with 🟡 and do not fail the command. Errors (missing keys, invalid values, unreadable images or fonts) exit with a non-zero status.
 
 ## `appitool marketing batch`
 
-Renders every slide for every locale and target size from one [batch manifest](#batch-manifest) and writes `<output>/<target path>/<slide name>.jpg`. Everything is checked first (layouts loaded, every merged content decoded and validated, output paths unique), so an error stops the run before any file is written. Images are then rendered in parallel (one per CPU core); fonts are loaded once per distinct font set.
+Renders every slide for every locale and target size from one [batch manifest](#batch-manifest) and writes `<output>/<target path>/<slide name>.jpg` (`.png` with `render.format` `"png"`). Everything is checked first (layouts loaded, every merged content decoded and validated, output paths unique), so an error stops the run before any file is written. Images are then rendered in parallel (one per CPU core); fonts are loaded once per distinct font set.
 
 | Option | Default | Description |
 |:---|:---|:---|
@@ -3253,7 +3263,7 @@ A filled `tags` list:
 | `tags[].style` | `laurel` (text centered between two laurel branches), `plain` (text only) or `""` (the layout's default). |
 | `tags[].max_lines` | Maximum lines inside the tag. The text is split into balanced lines so the tag stays as narrow as possible, never inside a word. `0` uses the layout's default. |
 | `laurel.leading`, `laurel.trailing` | Left and right laurel branch PNGs (with alpha); same sources as `images[].path`. Scaled to the tag slot's height and tinted with the tag's first span color, else the tags' text color (only the alpha channel is used). Both are required when any tag uses the `laurel` style. |
-| `bg_color` | `#RRGGBB` or `#RGB`; empty means white. Always drawn first. |
+| `bg_color` | `#RRGGBB` or `#RGB`; empty means white. Always drawn first. `#RRGGBBAA` (alpha `00`–`FF`) or `transparent` leaves the background (partly) transparent where nothing else is drawn; this needs PNG output (`--format png`). Automatically picked text colors treat transparent areas as black, so set `--text-color` for text over them. |
 | `bg_gradient` | Optional linear or radial gradient; see [Background gradient](#background-gradient). No `stops` means none. |
 | `bg_image.path` | Background image; same sources as `images[].path`. Empty means none. |
 | `bg_image.position` | Anchor: `top left`, `top center`, `top right`, `center left`, `center`, `center right`, `bottom left`, `bottom center`, `bottom right`. That point of the image sits on the same point of the canvas. Empty means `top left`. |
@@ -3374,7 +3384,7 @@ A manifest lists locales, target sizes and slides; `marketing batch` renders eve
 {
   "version": 1,
   "output": "store",
-  "render": { "font": "fonts/Inter.ttf", "fallback_fonts": [], "text_color": "", "quality": 0.9, "rtl": false },
+  "render": { "font": "fonts/Inter.ttf", "fallback_fonts": [], "text_color": "", "quality": 0.9, "format": "jpeg", "rtl": false },
   "content": { "bg_color": "#0C0A09", "bezel": { "path": "bezel.png" } },
   "locales": {
     "en-US": {},
@@ -3411,17 +3421,17 @@ A manifest lists locales, target sizes and slides; `marketing batch` renders eve
 |:---|:---|
 | `version` | Currently `1`. |
 | `output` | Output folder, relative to the manifest. Optional; default the manifest's folder. `-o` overrides it. |
-| `render` | Optional render settings, all optional: `font`, `fallback_fonts`, `text_color`, `quality` (0–1, default 0.9), `rtl` (default false); the same as `render`'s options. Unknown keys are an error. |
+| `render` | Optional render settings, all optional: `font`, `fallback_fonts`, `text_color`, `quality` (0–1, default 0.9), `format` (`"jpeg"` or `"png"`, default `"jpeg"`), `rtl` (default false); the same as `render`'s options. Unknown keys are an error. |
 | `content` | Optional content keys shared by every image (any [content](#content-json) key except `width` / `height`). |
 | `locales` | Locale name → `{ "render": …, "content": … }` (both optional). At least one; rendered in name order. |
 | `targets[]` | `path` (folder under `output`), `width`, `height` (100–8000). At least one. Optional: `name` (unique; lets slides give settings for this target), `layout` (used by every slide for this target, e.g. a tablet layout), `render` and `content` (e.g. the tablet's bezel and screenshots). |
-| `slides[]` | `name` (output file name without `.jpg`, unique, no slashes; a prefix such as `01-` keeps the store order), `layout` (file path relative to the manifest, `file://` or http(s) URL), and optional `render`, `content` and `locales` (locale name → `{ "render", "content" }`, e.g. the slide's texts per locale; locales must be in `locales`) and `targets` (target name → `{ "layout", "render", "content" }`: this slide's settings for a named target; names must match a `targets[].name`). |
+| `slides[]` | `name` (output file name without extension, unique, no slashes; a prefix such as `01-` keeps the store order), `layout` (file path relative to the manifest, `file://` or http(s) URL), and optional `render`, `content` and `locales` (locale name → `{ "render", "content" }`, e.g. the slide's texts per locale; locales must be in `locales`) and `targets` (target name → `{ "layout", "render", "content" }`: this slide's settings for a named target; names must match a `targets[].name`). |
 
 - **Merging:** each image's content is `content`, then `locales.<locale>.content`, then `slides[].content`, then `slides[].locales.<locale>.content`, then `targets[].content`, then `slides[].targets.<name>.content`, then the target's `width` and `height`. Objects merge key by key; strings, numbers and arrays replace (an `images` list is replaced as a whole). `render` settings merge in the same order. The result is read as normal content, so missing keys take their defaults.
 - **Layout per target:** `slides[].targets.<name>.layout`, else the target's `layout`, else the slide's `layout`. A target with a different aspect ratio (an iPad next to iPhones) usually needs its own layout and screenshots: without them the phone layout is only scaled (x and widths by the width, y and heights by the height, fonts and image widths by the smaller factor).
 - **`{locale}`** in any string (paths, texts, target paths, fonts) becomes the locale being rendered.
 - **Paths:** relative image, font, layout and output paths resolve against the manifest's folder.
-- **Output:** `<output>/<target path>/<slide name>.jpg`. With target paths `apple/{locale}/<slot>` and `google/{locale}/<type>`, the folders are the `<locale>/<type>/` trees [`apple assets upload`](https://appitool.appibara.com/commands/apple) and [`google assets upload`](https://appitool.appibara.com/commands/google) read; use App Store Connect locales (e.g. `en-US`) and Google Play locales (e.g. `en-US`, `tr-TR`) as their store expects, with separate manifests or targets if they differ.
+- **Output:** `<output>/<target path>/<slide name>.jpg` (`.png` with `render.format` `"png"`). With target paths `apple/{locale}/<slot>` and `google/{locale}/<type>`, the folders are the `<locale>/<type>/` trees [`apple assets upload`](https://appitool.appibara.com/commands/apple) and [`google assets upload`](https://appitool.appibara.com/commands/google) read; use App Store Connect locales (e.g. `en-US`) and Google Play locales (e.g. `en-US`, `tr-TR`) as their store expects, with separate manifests or targets if they differ.
 - Two images writing the same file (e.g. two locales with a target path without `{locale}`) are an error.
 
 ## Fonts
@@ -3493,22 +3503,23 @@ Loading the module sets `globalThis.appitoolMarketing`:
 
 | Function | Returns |
 |:---|:---|
-| `render(layout, content, options?)` | `Promise<{ jpeg: Uint8Array, warnings: string[], textColors: Record<string, string>, timings: { stage: string, ms: number }[] }>` |
+| `render(layout, content, options?)` | `Promise<{ image: Uint8Array, format: "jpeg" \| "png", jpeg?: Uint8Array, warnings: string[], textColors: Record<string, string>, timings: { stage: string, ms: number }[] }>` |
 | `schema(type?)` | `{ document, path, type, description }[]` for `"layout"`, `"content"`, `"batch"` or all (the same fields as `appitool marketing schema`) |
 | `clearCache()` | Drops the decoded images and fonts kept between renders |
 
 - `layout` and `content` are JSON strings, the same formats as the files above (spans, alignment, shadows and per-image bezels included). Batch rendering is CLI-only.
 - `options.font` (required, since there is no system font) and `options.fallbackFonts` take a `Uint8Array`, a `data:` URL or base64. Add a color emoji font to `fallbackFonts` for emoji.
 - `options.files` maps image paths in the content (screenshots, `images[].bezel`, background, bezel, laurels) to `Uint8Array`s. Images can also be `data:` URLs or base64 in the content itself. The module has no network or file access, so URLs and plain paths can't be loaded.
-- `options.textColor`, `options.quality` (0–1, default 0.9) and `options.rightToLeft` work like `--text-color`, `--quality` and `--rtl`.
-- `timings` lists the time spent per render stage (loading, background, screenshots and frames, downscaling, shadows, text, JPEG encoding), in the order the stages first ran. Each stage counts only its own time, so they add up to the whole render.
+- `options.textColor`, `options.quality` (0–1, default 0.9), `options.format` (`"jpeg"` or `"png"`, default `"jpeg"`) and `options.rightToLeft` work like `--text-color`, `--quality`, `--format` and `--rtl`.
+- `image` holds the encoded bytes in `format`. `jpeg` is the same bytes, set only for JPEG output (kept for existing callers).
+- `timings` lists the time spent per render stage (loading, background, screenshots and frames, downscaling, shadows, text, JPEG or PNG encoding), in the order the stages first ran. Each stage counts only its own time, so they add up to the whole render.
 - The module keeps decoded images (and their versions shrunk to slot size), frame analyses, blurred shadows and loaded fonts between renders, keyed by their bytes (shadows also by where the device is drawn): rendering the same files again (an editor re-rendering on every change) skips decoding them, and a file replaced under the same name is decoded again. Decoded images are kept up to 256 MB (least recently used dropped first). `clearCache()` frees them; WebAssembly memory doesn't shrink, but freed memory is reused.
 
 ```js
 import { init } from "./appitool-marketing/index.js";
 
 await init();
-const { jpeg, warnings } = await globalThis.appitoolMarketing.render(layoutJSON, contentJSON, {
+const { image, warnings } = await globalThis.appitoolMarketing.render(layoutJSON, contentJSON, {
   font: new Uint8Array(await (await fetch("Roboto.ttf")).arrayBuffer()),
   files: { "screenshot.png": screenshotBytes },
 });

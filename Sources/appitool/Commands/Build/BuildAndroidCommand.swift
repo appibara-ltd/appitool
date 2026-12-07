@@ -55,12 +55,38 @@ struct BuildAndroidCommand: BaseCommand {
     @Option(name: .long, help: "Custom JVM options passed via GRADLE_OPTS to Gradle launcher.")
     var gradleOpts: String?
 
+    @Option(name: .long, help: BuildAndroidCommand.maxWorkersHelp)
+    var maxWorkers: Int?
+
     @Flag(name: .long, help: "Fetch signing keystore from Match Git repository.")
     var match: Bool = false
 
     @OptionGroup var matchOptions: MatchStorageOptions
 
+    static let maxWorkersHelp: ArgumentHelp = "Maximum parallel Gradle workers (Gradle --max-workers), e.g. 2 to limit memory on small CI runners. Defaults to ANDROID_MAX_WORKERS in .env, else Gradle's default (CPU cores)."
+
+    /// `--max-workers`, else `ANDROID_MAX_WORKERS`; nil leaves Gradle's default.
+    static func resolveMaxWorkers(_ explicit: Int?) throws -> Int? {
+        if let explicit {
+            guard explicit > 0 else { throw ValidationError("--max-workers must be at least 1, got \(explicit).") }
+            return explicit
+        }
+        guard let raw = CLIValues.trimmedNonEmpty(EnvLoader.value(for: "ANDROID_MAX_WORKERS")) else { return nil }
+        guard let value = Int(raw), value > 0 else {
+            throw ValidationError("ANDROID_MAX_WORKERS must be a whole number of at least 1, got '\(raw)'.")
+        }
+        return value
+    }
+
+    func validate() throws {
+        if let maxWorkers, maxWorkers < 1 {
+            throw ValidationError("--max-workers must be at least 1, got \(maxWorkers).")
+        }
+    }
+
     func execute() async throws {
+        let resolvedMaxWorkers = try Self.resolveMaxWorkers(maxWorkers)
+
         // 1. Resolve Android project directory
         let fm = FileManager.default
         let currentDir = fm.currentDirectoryPath
@@ -180,6 +206,7 @@ struct BuildAndroidCommand: BaseCommand {
             artifactName: artifactBaseName,
             signing: signingConfig,
             clean: clean,
+            maxWorkers: resolvedMaxWorkers,
             silent: silent,
             environment: gradleEnvironment
         ))

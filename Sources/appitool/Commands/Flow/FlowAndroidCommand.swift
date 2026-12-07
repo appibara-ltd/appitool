@@ -33,6 +33,9 @@ struct FlowAndroidCommand: BaseCommand {
     @Option(name: .long, help: "versionCode to build, e.g. 60. Skips the automatic increment; defaults to max(project, store) + 1.")
     var buildNumber: String?
 
+    @Option(name: .long, help: BuildAndroidCommand.maxWorkersHelp)
+    var maxWorkers: Int?
+
     @OptionGroup var googleCredentials: GoogleCredentialsOptions
     @OptionGroup var matchOptions: MatchStorageOptions
     @OptionGroup var notificationOptions: NotificationOptions
@@ -52,6 +55,9 @@ struct FlowAndroidCommand: BaseCommand {
 
     func validate() throws {
         try FlowCommand.validateAndroidVersionOptions(buildNumber: buildNumber)
+        if let maxWorkers, maxWorkers < 1 {
+            throw ValidationError("--max-workers must be at least 1, got \(maxWorkers).")
+        }
         if distribution == .appstore, format == .apk {
             throw ValidationError("Google Play requires an Android App Bundle for appstore distribution. Use --format aab (the default) or -d adhoc/development for APK builds.")
         }
@@ -72,6 +78,7 @@ struct FlowAndroidCommand: BaseCommand {
         let resolvedFlavor = (flavor ?? EnvLoader.value(for: "ANDROID_FLAVOR"))?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let match = matchOptions.resolve()
+        let resolvedMaxWorkers = try BuildAndroidCommand.resolveMaxWorkers(maxWorkers)
 
         let preset: (any FlowPreset) = {
             switch distribution {
@@ -103,6 +110,7 @@ struct FlowAndroidCommand: BaseCommand {
             preset: preset,
             androidFlavor: (resolvedFlavor?.isEmpty == false) ? resolvedFlavor : nil,
             androidFormat: resolvedFormat,
+            androidMaxWorkers: resolvedMaxWorkers,
             versionOverride: FlowCommand.trimmedVersionOption(appVersion),
             buildNumberOverride: FlowCommand.trimmedVersionOption(buildNumber),
             checkStoreVersion: versionCheck,
