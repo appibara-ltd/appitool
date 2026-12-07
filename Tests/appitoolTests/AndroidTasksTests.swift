@@ -179,6 +179,112 @@ struct AndroidTasksTests {
         ))
     }
 
+    @Test("parseAppBuildGradle reads defaultConfig past nested blocks and never takes a flavor's applicationId")
+    func parseAppBuildGradleNestedDefaultConfig() {
+        let nested = """
+        android {
+            productFlavors {
+                staging { applicationId "com.example.staging" }
+            }
+            defaultConfig {
+                ndk { abiFilters "arm64-v8a" }
+                externalNativeBuild { cmake { cppFlags "" } }
+                applicationId "com.example.app"
+                versionName "1.2.3"
+                versionCode 7
+            }
+        }
+        """
+        let parsed = AndroidTasks.parseAppBuildGradle(content: nested)
+        #expect(parsed.applicationId == "com.example.app")
+        #expect(parsed.versionName == "1.2.3")
+        #expect(parsed.versionCode == "7")
+        #expect(parsed.flavors.first?.applicationId == "com.example.staging")
+
+        // Top-level defaultConfig statements win over the same key inside a nested block.
+        let shadowed = """
+        defaultConfig {
+            testOptions { versionCode 99 }
+            versionCode 3
+        }
+        """
+        #expect(AndroidTasks.parseAppBuildGradle(content: shadowed).versionCode == "3")
+
+        // Without a literal defaultConfig applicationId, flavors and build types are ignored by the fallback.
+        let variantsOnly = """
+        android {
+            namespace "com.example.ns"
+            defaultConfig { applicationId appIdFromExt }
+            productFlavors { prod { applicationId "com.example.prod" } }
+            buildTypes { debug { versionName "9.9.9" } }
+        }
+        """
+        let fallback = AndroidTasks.parseAppBuildGradle(content: variantsOnly)
+        #expect(fallback.applicationId == nil)
+        #expect(fallback.versionName == nil)
+        #expect(fallback.namespace == "com.example.ns")
+
+        #expect(AndroidTasks.topLevelStatements(of: "a { b } c") == "a  c")
+        #expect(AndroidTasks.removingBracedBlock(named: "x", from: "1 x { y { } } 2") == "1  2")
+    }
+
+    @Test("parseAppBuildGradle finds Kotlin DSL register/maybeCreate/getByName flavors and ignores nested blocks")
+    func parseAppBuildGradleKotlinFlavorDeclarations() {
+        let kts = """
+        android {
+            namespace = "com.example.ns"
+            defaultConfig {
+                ndk { abiFilters += listOf("arm64-v8a") }
+                applicationId = "com.example.app"
+                versionName = "1.0.0"
+                versionCode = 1
+            }
+            flavorDimensions += "tier"
+            productFlavors {
+                create("free") {
+                    dimension = "tier"
+                    applicationIdSuffix = ".free"
+                }
+                register("paid") {
+                    dimension = "tier"
+                    ndk { versionCode = 99 }
+                    versionCode = 2
+                }
+                maybeCreate("beta").apply { }
+                getByName("internal") {
+                    applicationId = "com.example.internal"
+                    versionNameSuffix = "-internal"
+                }
+                all { versionName = "should-not-be-a-flavor" }
+            }
+        }
+        """
+        let parsed = AndroidTasks.parseAppBuildGradle(content: kts)
+        #expect(parsed.applicationId == "com.example.app")
+        #expect(parsed.versionName == "1.0.0")
+        #expect(parsed.versionCode == "1")
+        #expect(parsed.flavors.map(\.name) == ["free", "paid", "beta", "internal"])
+        #expect(parsed.flavors[0].applicationIdSuffix == ".free")
+        #expect(parsed.flavors[1].versionCode == "2")
+        #expect(parsed.flavors[3].applicationId == "com.example.internal")
+        #expect(parsed.flavors[3].versionNameSuffix == "-internal")
+
+        // Groovy: nested blocks inside a flavor are not flavors themselves.
+        let groovy = """
+        productFlavors {
+            staging {
+                externalNativeBuild { cmake { arguments "-DSTAGING=1" } }
+                applicationIdSuffix ".staging"
+            }
+            maybeCreate('qa') { versionNameSuffix '-qa' }
+        }
+        """
+        let groovyFlavors = AndroidTasks.parseAppBuildGradle(content: groovy).flavors
+        #expect(groovyFlavors.map(\.name) == ["staging", "qa"])
+        #expect(groovyFlavors[0].applicationIdSuffix == ".staging")
+        #expect(groovyFlavors[1].versionNameSuffix == "-qa")
+    }
+
     @Test("parseGradleAppInfoOutput and resolveEffectiveVersion handle flavor overrides and suffixes")
     func parseGradleAppInfoOutputAndResolveEffectiveVersion() {
         let output = """

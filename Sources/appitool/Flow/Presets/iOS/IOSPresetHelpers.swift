@@ -160,7 +160,7 @@ enum IOSPresetHelpers {
             Log("❌ \(message)".red)
             throw StoreVersionGuard.ConflictError(message: message)
         }
-        Log("   ✓ Version \(version) can receive new builds".green)
+        Log("   ✅ Version \(version) can receive new builds".green)
     }
 
     // MARK: - Prebuild: manual signing + build number
@@ -177,7 +177,7 @@ enum IOSPresetHelpers {
         Log("🔧 Preparing project for manual code signing...".dim)
 
         guard !context.installedProfiles.isEmpty else {
-            Log("🚧  No provisioning profiles installed in context to configure manual signing.".yellow)
+            Log("🚧 No provisioning profiles installed in context to configure manual signing.".yellow)
             // The build number still reaches xcodebuild as CURRENT_PROJECT_VERSION, so apply the explicit rule here too.
             if let override = context.buildNumberOverride {
                 context.buildNumber = BuildNumberPolicy.explicit(
@@ -331,9 +331,11 @@ enum IOSPresetHelpers {
         }
 
         let target = context.targetName ?? context.scheme ?? "app"
-        let outputDir = AppitoolPaths.buildDirectory(platform: "ios", target: target, name: context.buildDirectoryName).path
-        let derivedData = AppitoolPaths.iosDerivedDataDirectory(target: target).path
-        let sourcePackages = AppitoolPaths.iosSourcePackagesDirectory(target: target).path
+        // Same folder as `build ios`: the bundle ID, else the target name.
+        let projectKey = AppitoolPaths.projectKey(identifier: context.bundleId, fallback: target)
+        let outputDir = AppitoolPaths.buildDirectory(platform: "ios", target: projectKey, name: context.buildDirectoryName).path
+        let derivedData = AppitoolPaths.iosDerivedDataDirectory(target: projectKey).path
+        let sourcePackages = AppitoolPaths.iosSourcePackagesDirectory(target: projectKey).path
         let outputName = context.scheme ?? "app"
 
         let profiles = context.installedProfiles.mapValues { $0.name }
@@ -379,7 +381,7 @@ enum IOSPresetHelpers {
         let restored = context.fileRestorer.restoreAll()
         if !restored.isEmpty {
             let names = restored.map(\.lastPathComponent).sorted().joined(separator: ", ")
-            Log("↩️ Restored temporary workspace file(s): \(names)".dim)
+            Log("🔙 Restored temporary workspace file(s): \(names)".dim)
         }
     }
 }

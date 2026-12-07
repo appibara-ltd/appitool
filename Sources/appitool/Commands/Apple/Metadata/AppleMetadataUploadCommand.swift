@@ -118,7 +118,7 @@ struct AppleMetadataUploadCommand: BaseCommand {
                 try await context.service.updateAppLevelValues(appId: context.appId, changes: split.app)
                 updated += 1
             }
-            Log("  ✔ [app] updated \(storeChanges.count) field(s)".green)
+            Log("  ✅ [app] updated \(storeChanges.count) field(s)".green)
         }
 
         for code in localLocales {
@@ -133,7 +133,7 @@ struct AppleMetadataUploadCommand: BaseCommand {
                 try await context.service.updateVersionLocalization(id: localization.id, changes: versionChanges)
                 updated += 1
             }
-            Log("  ✔ [\(code)] updated \(localeChanges.count) field(s)".green)
+            Log("  ✅ [\(code)] updated \(localeChanges.count) field(s)".green)
         }
         Log("\n🟢 Metadata upload completed: \(plan.changes.count) field(s) in \(updated) update request(s).".green.bold + "\n")
     }

@@ -15,7 +15,7 @@ appitool build android [options]
 
 Builds and packages an iOS application using `xcodebuild` (comparable to Fastlane `build_app` / `gym`).
 
-Artifacts are written under `~/.appitool/ios/<MainTarget>/build/<version>_<build>[_adhoc|_development]/` (falling back to `<yyyy_MM_dd_HH_mm>` when version or build number cannot be resolved) with DerivedData isolated in `~/.appitool/ios/<MainTarget>/derivedData/` and Swift Package Manager checkouts in `~/.appitool/ios/<MainTarget>/SourcePackages/` (`-clonedSourcePackagesDirPath`, skipped when `xcargs` already sets it).
+Artifacts are written under `~/.appitool/ios/<BundleId>/build/<version>_<build>[_adhoc|_development]/` (falling back to `<yyyy_MM_dd_HH_mm>` when version or build number cannot be resolved) with DerivedData isolated in `~/.appitool/ios/<BundleId>/derivedData/` and Swift Package Manager checkouts in `~/.appitool/ios/<BundleId>/SourcePackages/` (`-clonedSourcePackagesDirPath`). `<BundleId>` is the main app bundle ID for the scheme and configuration, falling back to the main target name when it cannot be resolved.
 
 ### Options
 
@@ -29,7 +29,7 @@ Artifacts are written under `~/.appitool/ios/<MainTarget>/build/<version>_<build
 | `--team-id <id>` | `APPLE_TEAM_ID` | Apple Developer Team ID. |
 | `--codesigning-identity <id>` | — | Code signing identity override (e.g., `"Apple Distribution"`, `"Apple Development"`). |
 | `--clean` | `false` | Clean build folder before building. |
-| `--skip-build-archive` | `false` | Skip compiling `.xcarchive` and export an IPA from the latest `.xcarchive` found under `~/.appitool/ios/<MainTarget>/build/`. |
+| `--skip-build-archive` | `false` | Skip compiling `.xcarchive` and export an IPA from the latest `.xcarchive` found under `~/.appitool/ios/<BundleId>/build/`. |
 | `--skip-package-ipa` | `false` | Only compile `.xcarchive` and skip IPA packaging. |
 | `--allow-provisioning-updates` | `false` | Allow `xcodebuild` to communicate with Apple Developer Portal for provisioning updates (passes `-authenticationKeyPath`, `-authenticationKeyID`, `-authenticationKeyIssuerID` automatically if `APPLE_KEY` is a file path). |
 | `--manage-build-number` | `false` | Allow App Store Connect to automatically manage/increment version and build numbers during export. |
@@ -57,7 +57,7 @@ appitool build ios -d adhoc --skip-build-archive
 
 Builds an Android App Bundle (`.aab`) or APK (`.apk`) using Gradle (`./gradlew`).
 
-Artifacts are written under `~/.appitool/android/<Target>/build/<version>_<build>[_adhoc|_development]/` (falling back to `<yyyy_MM_dd_HH_mm>` when version or build number cannot be resolved) named `<Target>_<flavor_><buildType>.<aab|apk>`.
+Artifacts are written under `~/.appitool/android/<PackageName>/build/<version>_<build>[_adhoc|_development]/` (falling back to `<yyyy_MM_dd_HH_mm>` when version or build number cannot be resolved) named `<Target>_<flavor_><buildType>.<aab|apk>`. `<PackageName>` is the project's default `applicationId` (flavors share the folder), falling back to `--package-name` / `GOOGLE_PACKAGE_NAME`, then the app name.
 
 ### Signing Resolution Order
 

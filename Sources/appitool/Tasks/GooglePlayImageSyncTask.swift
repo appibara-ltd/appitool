@@ -143,7 +143,7 @@ struct GooglePlayImageSyncTask {
                 case .keep:
                     Log("    = keep      \(item.file)".dim)
                 case .reupload:
-                    Log("    ↻ re-upload \(item.file) (unchanged, after first change)".dim)
+                    Log("    🔁 re-upload \(item.file) (unchanged, after first change)".dim)
                 case .replace:
                     Log("    ~ replace   \(item.file)".yellow)
                 case .add:
@@ -188,7 +188,7 @@ struct GooglePlayImageSyncTask {
             )
             uploaded[item.file] = image
             summary.uploaded += 1
-            Log("  ✔ \(slot.label) uploaded \(item.file) [ID: \(image.id)]".green)
+            Log("  ✅ \(slot.label) uploaded \(item.file) [ID: \(image.id)]".green)
         }
         summary.slotsChanged += 1
         return uploaded

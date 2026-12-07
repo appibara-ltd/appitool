@@ -39,7 +39,7 @@ struct AppleDeleteUserCommand: DestructiveCommand {
         } else if let targetUsername {
             Log("🔍 Searching for user '\(targetUsername)' in App Store Connect...".dim)
             guard let matched = try await service.findUser(identifier: targetUsername) else {
-                Log("🟡️ User '\(targetUsername)' does not exist in App Store Connect (already absent).".yellow)
+                Log("🟡 User '\(targetUsername)' does not exist in App Store Connect (already absent).".yellow)
                 return
             }
             resolvedUserId = matched.id
@@ -47,12 +47,12 @@ struct AppleDeleteUserCommand: DestructiveCommand {
             return
         }
 
-        Log("🗑️ Removing user '\(label)' [ID: \(resolvedUserId)] from App Store Connect...".dim)
+        Log("🚮 Removing user '\(label)' [ID: \(resolvedUserId)] from App Store Connect...".dim)
         let deleted = try await service.deleteUser(id: resolvedUserId)
         if deleted {
             Log("🟢 Successfully removed user '\(label)' from App Store Connect.".green.bold)
         } else {
-            Log("🟡️ User '\(label)' does not exist in App Store Connect (already absent).".yellow)
+            Log("🟡 User '\(label)' does not exist in App Store Connect (already absent).".yellow)
         }
     }
 }

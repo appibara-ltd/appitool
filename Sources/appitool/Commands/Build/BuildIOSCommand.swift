@@ -87,9 +87,18 @@ struct BuildIOSCommand: BaseCommand {
             mainTarget = resolvedScheme
         }
 
-        let buildRoot = AppitoolPaths.targetBuildRoot(platform: "ios", target: mainTarget)
-        let resolvedDerivedData = AppitoolPaths.iosDerivedDataDirectory(target: mainTarget).path
-        let resolvedSourcePackages = AppitoolPaths.iosSourcePackagesDirectory(target: mainTarget).path
+        // Folder under ~/.appitool/ios: the bundle ID for this scheme and configuration, else the target name.
+        let bundleId = await Self.detectBundleId(
+            workspace: resolvedWorkspace,
+            project: resolvedProject,
+            scheme: resolvedScheme,
+            configuration: resolvedConfiguration
+        )
+        let projectKey = AppitoolPaths.projectKey(identifier: bundleId, fallback: mainTarget)
+
+        let buildRoot = AppitoolPaths.targetBuildRoot(platform: "ios", target: projectKey)
+        let resolvedDerivedData = AppitoolPaths.iosDerivedDataDirectory(target: projectKey).path
+        let resolvedSourcePackages = AppitoolPaths.iosSourcePackagesDirectory(target: projectKey).path
         let resolvedOutputName = resolvedScheme
 
         var resolvedArchivePath: String? = nil
@@ -135,7 +144,7 @@ struct BuildIOSCommand: BaseCommand {
         )
         let resolvedOutputDir = AppitoolPaths.buildDirectory(
             platform: "ios",
-            target: mainTarget,
+            target: projectKey,
             name: buildTagName
         ).path
 
@@ -221,5 +230,19 @@ struct BuildIOSCommand: BaseCommand {
         if let dsym = output.dsymPath {
             Log("   dSYM:    ".dim + "\(dsym)".dim)
         }
+    }
+
+    /// Main app bundle ID for the scheme and configuration, detected from the Xcode project next to the
+    /// resolved workspace or project. Returns nil when it cannot be resolved.
+    static func detectBundleId(workspace: String?, project: String?, scheme: String, configuration: String) async -> String? {
+        guard let path = project ?? workspace else { return nil }
+        let url = URL(fileURLWithPath: path)
+        let result = try? await XCodeTasks.getIosIdentifiers(
+            workspaceRoot: url.deletingLastPathComponent(),
+            workspaceName: project.map { URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent },
+            scheme: scheme,
+            configuration: configuration
+        )
+        return CLIValues.trimmedNonEmpty(result?.bundleId)
     }
 }

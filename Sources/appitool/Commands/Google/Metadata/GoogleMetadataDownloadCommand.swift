@@ -56,7 +56,7 @@ struct GoogleMetadataDownloadCommand: BaseCommand {
                 values: values
             )
             fileCount += written.count
-            Log("  ✔ \(listing.language)/metadata/ ".green + "(\(written.count) file(s))".dim)
+            Log("  ✅ \(listing.language)/metadata/ ".green + "(\(written.count) file(s))".dim)
         }
 
         // App-level contact details (all languages mode only).
@@ -69,7 +69,7 @@ struct GoogleMetadataDownloadCommand: BaseCommand {
             } else {
                 let written = try StoreMetadataFiles.write(directory: StoreMetadataFiles.storeDirectory(storeRoot: root), values: values)
                 fileCount += written.count
-                Log("  ✔ metadata/ (app-level) ".green + "(\(written.count) file(s))".dim)
+                Log("  ✅ metadata/ (app-level) ".green + "(\(written.count) file(s))".dim)
             }
         }
 

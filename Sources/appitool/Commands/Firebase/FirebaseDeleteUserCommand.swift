@@ -80,7 +80,7 @@ struct FirebaseDeleteUserCommand: DestructiveCommand {
                 return
             }
 
-            Log("🗑️  Deleting \(anonymousUsers.count) anonymous user(s) from project [\(project)]...".dim)
+            Log("🚮 Deleting \(anonymousUsers.count) anonymous user(s) from project [\(project)]...".dim)
 
             let chunkSize = 500
             var totalDeleted = 0
@@ -98,10 +98,10 @@ struct FirebaseDeleteUserCommand: DestructiveCommand {
 
             if !allErrors.isEmpty {
                 for err in allErrors.prefix(10) {
-                    Log("⚠️  \(err)".yellow)
+                    Log("🟡 \(err)".yellow)
                 }
                 if allErrors.count > 10 {
-                    Log("⚠️  ...and \(allErrors.count - 10) more errors.".yellow)
+                    Log("🟡 ...and \(allErrors.count - 10) more errors.".yellow)
                 }
             }
 
@@ -139,7 +139,7 @@ struct FirebaseDeleteUserCommand: DestructiveCommand {
             return
         }
 
-        Log("🗑️  Deleting Firebase Auth user '\(targetLabel)' from project [\(project)]...".dim)
+        Log("🚮 Deleting Firebase Auth user '\(targetLabel)' from project [\(project)]...".dim)
         try await service.deleteAuthUser(project: project, uid: targetUid)
         Log("🟢 Successfully deleted Firebase Auth user '\(targetLabel)'.".green.bold)
     }

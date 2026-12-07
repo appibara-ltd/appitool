@@ -66,7 +66,7 @@ struct AppleCreateProfileCommand: BaseCommand {
         if let fileURL = result.savedURL {
             Log("  💾 Saved to: ".green.bold + "\(fileURL.path)")
         } else {
-            Log("🟡️ To save the profile to a file, re-run with -o, --output <path>.".dim)
+            Log("🟡 To save the profile to a file, re-run with -o, --output <path>.".dim)
         }
         Log("")
     }

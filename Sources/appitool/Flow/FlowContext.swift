@@ -155,6 +155,11 @@ struct FlowContext: Sendable {
     // `--attest-key`: sign with this private key instead of the GitHub Actions identity
     var attestationKey: AttestationSigningKey?
 
+    /// Line logged after prebuild: the version and build number the build stage will use.
+    var buildVersionSummary: String {
+        "📌 Building \(version ?? "-")(\(buildNumber ?? "-"))"
+    }
+
     /// Applies `versionOverride` / `buildNumberOverride` after the project values were read in setup.
     mutating func applyVersionOverrides(versionLabel: String, buildNumberLabel: String) {
         if let versionOverride {

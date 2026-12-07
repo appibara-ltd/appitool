@@ -193,7 +193,7 @@ extension MatchRunner {
         )
 
         if !config.silent {
-            Log("   ✓ Keystore for '\(config.packageName)' successfully added and encrypted in Match repo!".green.bold)
+            Log("   ✅ Keystore for '\(config.packageName)' successfully added and encrypted in Match repo!".green.bold)
         }
 
         return MatchAndroidResult(
@@ -264,7 +264,7 @@ extension MatchRunner {
         try fm.copyItem(at: matchedKeystoreUrl, to: destKeystoreUrl)
 
         if !config.silent {
-            Log("   ✓ Keystore for '\(config.packageName)' successfully resolved and decrypted.".green)
+            Log("   ✅ Keystore for '\(config.packageName)' successfully resolved and decrypted.".green)
         }
 
         return MatchAndroidResult(

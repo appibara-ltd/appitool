@@ -39,7 +39,7 @@ struct AppleCancelInvitationCommand: DestructiveCommand {
         } else if let targetEmail {
             Log("🔍 Searching for pending invitation for '\(targetEmail)' in App Store Connect...".dim)
             guard let matched = try await service.findUserInvitation(identifier: targetEmail) else {
-                Log("🟡️ No pending invitation for '\(targetEmail)' exists in App Store Connect (already absent).".yellow)
+                Log("🟡 No pending invitation for '\(targetEmail)' exists in App Store Connect (already absent).".yellow)
                 return
             }
             resolvedInvitationId = matched.id
@@ -52,7 +52,7 @@ struct AppleCancelInvitationCommand: DestructiveCommand {
         if canceled {
             Log("🟢 Successfully canceled invitation for '\(label)'.".green.bold)
         } else {
-            Log("🟡️ Invitation '\(label)' does not exist in App Store Connect (already absent).".yellow)
+            Log("🟡 Invitation '\(label)' does not exist in App Store Connect (already absent).".yellow)
         }
     }
 }

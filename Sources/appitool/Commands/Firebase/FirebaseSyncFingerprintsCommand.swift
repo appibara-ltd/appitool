@@ -93,7 +93,7 @@ struct FirebaseSyncFingerprintsCommand: BaseCommand {
 
         Log("\n🔐 Fingerprints for Firebase app \(appId):".bold)
         for fingerprint in plan.unchanged {
-            Log("  ✔ ".green + "\(FirebaseAppSupport.label(fingerprint.type)) \(GoogleSigningCertsCommand.colonHex(fingerprint.hash.uppercased()))".dim + " already registered (\(fingerprint.source))".dim)
+            Log("  ✅ ".green + "\(FirebaseAppSupport.label(fingerprint.type)) \(GoogleSigningCertsCommand.colonHex(fingerprint.hash.uppercased()))".dim + " already registered (\(fingerprint.source))".dim)
         }
         for fingerprint in plan.add {
             Log("  + ".green.bold + "\(FirebaseAppSupport.label(fingerprint.type)) \(GoogleSigningCertsCommand.colonHex(fingerprint.hash.uppercased()))" + " (\(fingerprint.source))".dim)

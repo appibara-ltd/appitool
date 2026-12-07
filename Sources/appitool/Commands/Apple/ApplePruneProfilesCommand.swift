@@ -50,7 +50,7 @@ struct ApplePruneProfilesCommand: DestructiveCommand {
         Log("")
 
         if dryRun {
-            Log("🟡️ Dry run complete. No profiles were modified. Re-run without --dry-run to delete them.".yellow)
+            Log("🟡 Dry run complete. No profiles were modified. Re-run without --dry-run to delete them.".yellow)
             return
         }
 

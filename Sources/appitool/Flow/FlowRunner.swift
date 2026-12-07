@@ -55,7 +55,7 @@ struct FlowRunner: Sendable {
             let restored = context.fileRestorer.restoreAll()
             if !restored.isEmpty {
                 let names = restored.map(\.lastPathComponent).sorted().joined(separator: ", ")
-                Log("↩️ Restored temporary workspace file(s): \(names)".dim)
+                Log("🔙 Restored temporary workspace file(s): \(names)".dim)
             }
 
             let fm = FileManager.default

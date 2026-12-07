@@ -208,6 +208,7 @@ import ArgumentParser
     #expect(cmd.sourcePackages == true)
     #expect(cmd.derivedDataOnly == true)
     #expect(cmd.platform == "ios")
+    #expect(try CleanCommand.parse(["--sp"]).sourcePackages == true)
 }
 
 @Test func testUnifiedSilentFlagDefaults() throws {

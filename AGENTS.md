@@ -62,6 +62,12 @@
 - Each helper type lives in exactly one file named after the type (no `+Suffix` split files), organized with `// MARK: - <Stage>: <Topic>` sections in pipeline order (Setup → Prebuild → Build → Release).
 - Stage logic shared by presets belongs in the platform helper; presets only supply what differs (profile type, remote build-number source, export method/format, release destination). Presets must never call CLI commands; reuse Tasks/Services instead.
 
+# Console Log Icon Standards
+- Every icon in a `Log(...)` / `print(...)` string must be a 2-column emoji (Unicode East Asian Width `W`, default emoji presentation) followed by exactly one space (e.g. `"🟢 Done"`, `"  ✅ Uploaded"`), so lines align in every terminal.
+- Never use text-presentation emoji that need U+FE0F (`🗑️ ℹ️ 🏷️ ⏭️ ↩️ ⚠️ ✉️ ⚙️ ✍️ 🏗️`): terminals count them as 1 column but draw 2. Use wide equivalents instead (`🚮 💡 🔖 ⏩ 🔙 🟡 📧 🔧 📝 🔨`), and never append U+FE0F to an already wide emoji (`🟡️`).
+- Never start a log line with a 1-column symbol (`✔ ✓ ↕ ↻ ◆`); use `✅` for sub-step results. Arrows and bullets inside text (`→`, `◦`) and fixed-width table cells (e.g. a `✓` badge column) are typography, not icons, and may stay narrow.
+- Status icons are fixed: `🟢` success, `🟡` warning/notice/dry-run, `🔴` error. Generated Markdown (e.g. `### ⚠️ Breaking Changes` in release notes) is not console output and is exempt.
+
 # Documentation Synchronization Rules (STRICT)
 - Documentation under `docs/` MUST NEVER become outdated. Every code change that affects CLI behavior, options, environment variables, architecture, or workflows MUST update the corresponding documentation in the same task before finishing.
 - **Commands & Subcommands**: Whenever a command or subcommand is added, renamed, modified, or removed:

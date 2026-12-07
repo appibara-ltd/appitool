@@ -126,7 +126,7 @@ struct GoogleMetadataUploadCommand: BaseCommand {
         let appLevel = changes.filter { $0.locale == StoreMetadataFiles.appLevelLabel }
         if !appLevel.isEmpty {
             try await service.patchAppDetails(packageName: packageName, editId: editId, changes: GooglePlayAppDetails.changes(from: appLevel))
-            Log("  ✔ [app] updated \(appLevel.count) field(s)".green)
+            Log("  ✅ [app] updated \(appLevel.count) field(s)".green)
         }
         let languages = Array(Set(changes.map(\.locale))).filter { $0 != StoreMetadataFiles.appLevelLabel }.sorted()
         for language in languages {
@@ -135,7 +135,7 @@ struct GoogleMetadataUploadCommand: BaseCommand {
                 editId: editId,
                 changes: Self.listingChanges(language: language, changes: changes)
             )
-            Log("  ✔ [\(language)] updated \(changes.filter { $0.locale == language }.count) field(s)".green)
+            Log("  ✅ [\(language)] updated \(changes.filter { $0.locale == language }.count) field(s)".green)
         }
         return .applied(summary: "\(changes.count) field(s) (\(languages.count) language(s)\(appLevel.isEmpty ? "" : " + app details"))")
     }

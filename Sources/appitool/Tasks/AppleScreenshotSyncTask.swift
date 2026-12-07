@@ -158,7 +158,7 @@ struct AppleScreenshotSyncTask {
                 Log("    ? keep untracked remote screenshot [Placement: \(id)] (not in manifest)".yellow)
             }
             if !set.finalOrderIsSame || set.plan.hasMutations {
-                Log("    ↕ apply file-name order".dim)
+                Log("    🔃 apply file-name order".dim)
             }
         }
     }
@@ -189,7 +189,7 @@ struct AppleScreenshotSyncTask {
             try await service.deletePlacement(id: deletion.remoteId)
             count -= 1
             summary.deleted += 1
-            Log("  🗑️  \(set.label) removed \(deletion.file) [Placement: \(deletion.remoteId)]".dim)
+            Log("  🚮 \(set.label) removed \(deletion.file) [Placement: \(deletion.remoteId)]".dim)
         }
 
         // 2. Upload new and changed files in display order.
@@ -203,7 +203,7 @@ struct AppleScreenshotSyncTask {
                 count += 1
                 summary.uploaded += 1
                 finalIds.append(id)
-                Log("  ✔ \(set.label) added \(item.file) [Placement: \(id)]".green)
+                Log("  ✅ \(set.label) added \(item.file) [Placement: \(id)]".green)
             case .replace(let oldId):
                 let id: String
                 if count < Self.maxScreenshotsPerSet {
@@ -218,7 +218,7 @@ struct AppleScreenshotSyncTask {
                 summary.uploaded += 1
                 summary.deleted += 1
                 finalIds.append(id)
-                Log("  ✔ \(set.label) replaced \(item.file) [Placement: \(id)]".green)
+                Log("  ✅ \(set.label) replaced \(item.file) [Placement: \(id)]".green)
             }
         }
 
@@ -236,7 +236,7 @@ struct AppleScreenshotSyncTask {
                 placementIds: desiredOrder
             )
             summary.reordered += 1
-            Log("  ↕ \(set.label) applied file-name order".dim)
+            Log("  🔃 \(set.label) applied file-name order".dim)
         }
 
         // 4. Record the new state.

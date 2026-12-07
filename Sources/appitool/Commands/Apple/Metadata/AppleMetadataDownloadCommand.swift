@@ -47,7 +47,7 @@ struct AppleMetadataDownloadCommand: BaseCommand {
             }
             let written = try StoreMetadataFiles.write(directory: StoreMetadataFiles.directory(storeRoot: root, locale: code), values: values)
             fileCount += written.count
-            Log("  ✔ \(code)/metadata/ ".green + "(\(written.count) file(s))".dim)
+            Log("  ✅ \(code)/metadata/ ".green + "(\(written.count) file(s))".dim)
         }
 
         // App-level fields (all locales mode only). The demo account password is never written.
@@ -61,7 +61,7 @@ struct AppleMetadataDownloadCommand: BaseCommand {
             } else {
                 let written = try StoreMetadataFiles.write(directory: StoreMetadataFiles.storeDirectory(storeRoot: root), values: values)
                 fileCount += written.count
-                Log("  ✔ metadata/ (app-level) ".green + "(\(written.count) file(s))".dim)
+                Log("  ✅ metadata/ (app-level) ".green + "(\(written.count) file(s))".dim)
             }
         }
 

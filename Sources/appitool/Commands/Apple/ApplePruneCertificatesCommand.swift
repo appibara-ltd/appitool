@@ -54,7 +54,7 @@ struct ApplePruneCertificatesCommand: DestructiveCommand {
         Log("")
 
         if dryRun {
-            Log("🟡️ Dry run complete. No certificates were modified. Re-run without --dry-run to delete them.".yellow)
+            Log("🟡 Dry run complete. No certificates were modified. Re-run without --dry-run to delete them.".yellow)
             return
         }
 
@@ -69,7 +69,7 @@ struct ApplePruneCertificatesCommand: DestructiveCommand {
 
         Log("\n🟢 Pruning finished: \(result.deletedCount) certificate(s) deleted".green.bold + (result.failedCertificates.count > 0 ? ", \(result.failedCertificates.count) failed/skipped.".yellow : "."))
         if result.deletedCount > 0 {
-            Log("🟡️ Note: Any provisioning profiles that were tied to these pruned certificates have been invalidated by Apple.".dim)
+            Log("🟡 Note: Any provisioning profiles that were tied to these pruned certificates have been invalidated by Apple.".dim)
         }
     }
 }

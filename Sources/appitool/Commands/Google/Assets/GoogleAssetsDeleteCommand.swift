@@ -85,7 +85,7 @@ struct GoogleAssetsDeleteCommand: DestructiveCommand {
         }
 
         if let targetId = trimmedId, !targetId.isEmpty {
-            Log("🗑️  Deleting Google Play image '\(targetId)' (\(packageName) | \(cleanLocale) | \(imageType.rawValue))...".dim)
+            Log("🚮 Deleting Google Play image '\(targetId)' (\(packageName) | \(cleanLocale) | \(imageType.rawValue))...".dim)
             try await service.withEditSession(
                 packageName: packageName,
                 commit: true,
@@ -101,7 +101,7 @@ struct GoogleAssetsDeleteCommand: DestructiveCommand {
             }
             Log("🟢 Successfully deleted Google Play image '\(targetId)'.".green.bold)
         } else {
-            Log("🗑️  Deleting all Google Play images for \(cleanLocale) | \(imageType.rawValue) (\(packageName))...".dim)
+            Log("🚮 Deleting all Google Play images for \(cleanLocale) | \(imageType.rawValue) (\(packageName))...".dim)
             let deleted = try await service.withEditSession(
                 packageName: packageName,
                 commit: true,

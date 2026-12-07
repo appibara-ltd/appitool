@@ -203,7 +203,7 @@ struct AppleAssetsDownloadCommand: BaseCommand {
             try data.write(to: destination, options: .atomic)
             downloadedCount += 1
             let sizeStr = ByteCountFormatter.string(fromByteCount: Int64(data.count), countStyle: .file)
-            Log("  ✔ \(item.locale)/\(item.typeKey)/\(filename) ".green + "(\(sizeStr))".dim)
+            Log("  ✅ \(item.locale)/\(item.typeKey)/\(filename) ".green + "(\(sizeStr))".dim)
             drafts[item.setId]?.entries.append(.init(
                 file: filename,
                 remoteId: item.screenshotId,
@@ -243,7 +243,7 @@ struct AppleAssetsDownloadCommand: BaseCommand {
             let destination = targetDir.appendingPathComponent(filename)
             try data.write(to: destination, options: .atomic)
             creativeCount += 1
-            Log("  ✔ \(label)/\(filename) ".green + "(\(ByteCountFormatter.string(fromByteCount: Int64(data.count), countStyle: .file)))".dim)
+            Log("  ✅ \(label)/\(filename) ".green + "(\(ByteCountFormatter.string(fromByteCount: Int64(data.count), countStyle: .file)))".dim)
 
             let manifestEntry = ScreenshotManifest.Entry(file: filename, remoteId: image.id, sha256: try ScreenshotManifest.sha256(of: destination))
             try ScreenshotManifest.cleanUpAfterDownload(

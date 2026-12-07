@@ -175,7 +175,7 @@ enum AndroidPresetHelpers {
 
         context.androidSigningConfig = result.signingConfig
         context.androidSigningTempUrl = result.tempUrl
-        Log("   ✓ Resolved signing keystore for '\(packageName)' from Match".green)
+        Log("   ✅ Resolved signing keystore for '\(packageName)' from Match".green)
     }
 
     /// Error raised when a configured Match keystore lookup cannot complete.
@@ -213,7 +213,7 @@ enum AndroidPresetHelpers {
             Log("❌ \(message)".red)
             throw StoreVersionGuard.ConflictError(message: message)
         }
-        Log("   ✓ versionName \(versionName) is not released on production yet".green)
+        Log("   ✅ versionName \(versionName) is not released on production yet".green)
     }
 
     // MARK: - Prebuild: versionCode
@@ -262,7 +262,13 @@ enum AndroidPresetHelpers {
         }
 
         let targetName = context.targetName ?? context.bundleId ?? "AndroidApp"
-        let outputDir = AppitoolPaths.buildDirectory(platform: "android", target: targetName, name: context.buildDirectoryName).path
+        // Same folder as `build android`: the package name detected from the project (not the flavor's
+        // applicationId), then the flow's package name, else the target name.
+        let projectKey = AppitoolPaths.projectKey(
+            identifier: CLIValues.trimmedNonEmpty(AndroidTasks.resolvePackageName(in: URL(fileURLWithPath: projectDir))) ?? context.bundleId,
+            fallback: targetName
+        )
+        let outputDir = AppitoolPaths.buildDirectory(platform: "android", target: projectKey, name: context.buildDirectoryName).path
         let artifactName = AppitoolPaths.androidArtifactName(target: targetName, flavor: context.androidFlavor, buildType: buildType)
 
         let output = try await GradleTask().run(

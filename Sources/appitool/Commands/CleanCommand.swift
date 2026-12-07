@@ -17,7 +17,7 @@ struct CleanCommand: AsyncParsableCommand {
     @Flag(name: [.customLong("ddo"), .long], help: "Only clean Xcode derived data directories without deleting build archives.")
     var derivedDataOnly: Bool = false
 
-    @Flag(name: .long, help: "Also clean Swift package checkouts (SourcePackages) under ~/.appitool/ios. They are fetched again on the next build.")
+    @Flag(name: [.customLong("sp"), .long], help: "Also clean Swift package checkouts (SourcePackages) under ~/.appitool/ios. They are fetched again on the next build.")
     var sourcePackages: Bool = false
 
     @Flag(name: .long, help: "Also clean downloaded store assets under ~/.appitool/assets and the legacy ~/.appitool/screenshots (apple for ios, google for android).")
@@ -232,7 +232,7 @@ struct CleanCommand: AsyncParsableCommand {
                 try fm.removeItem(at: item.url)
                 deletedCount += 1
                 freedBytes += item.size
-                Log("  ✔ Removed: ".green + "\(item.url.lastPathComponent)".bold + " (\(formatBytes(item.size)))".dim)
+                Log("  ✅ Removed: ".green + "\(item.url.lastPathComponent)".bold + " (\(formatBytes(item.size)))".dim)
             } catch {
                 failedCount += 1
                 Log("  🔴 Failed to remove '\(item.url.path)': \(error.localizedDescription)".red)

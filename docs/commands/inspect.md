@@ -1,6 +1,6 @@
 # `appitool inspect`
 
-Inspects local iOS (Xcode) and Android (Gradle) project files in a workspace and prints resolved identifiers, versions, build numbers / version codes, targets, schemes, and product flavors. When `-s, --scheme` is omitted on iOS, all distributable schemes are inspected and listed; when `--flavor` is omitted on Android, all product flavors are listed with their effective application IDs, versions, and version codes.
+Inspects local iOS (Xcode) and Android (Gradle) project files in a workspace and prints resolved identifiers, versions, build numbers / version codes, targets, schemes, and product flavors. When `-s, --scheme` is omitted on iOS, all distributable schemes are inspected and listed; when `--flavor` is omitted on Android, all product flavors are listed with their effective application IDs, versions, and version codes. Android values are read statically from `app/build.gradle` or `app/build.gradle.kts` (`defaultConfig` and `productFlavors`, including Kotlin DSL `create`/`register`/`maybeCreate`/`getByName` flavors); Gradle is evaluated only when a value, the requested flavor, or the declared flavors cannot be resolved that way.
 
 ## Synopsis
 

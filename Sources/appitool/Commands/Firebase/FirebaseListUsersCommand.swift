@@ -118,7 +118,7 @@ struct FirebaseListUsersCommand: BaseCommand {
         }
 
         if let nextToken = currentToken, !nextToken.isEmpty {
-            Log("\n⏭️  Next Page Token: ".dim + "\(nextToken)".yellow)
+            Log("\n⏩ Next Page Token: ".dim + "\(nextToken)".yellow)
             Log("   Fetch next page with: ".dim + "appitool firebase users list -l \(targetLimit) -t \"\(nextToken)\"".cyan)
         }
         Log("")

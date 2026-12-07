@@ -37,7 +37,7 @@ struct NotesCommand: AsyncParsableCommand {
         let markdown = result.notes
 
         if markdown.isEmpty {
-            Log("ℹ️ No commits found for the specified range.".yellow)
+            Log("💡 No commits found for the specified range.".yellow)
             return
         }
 

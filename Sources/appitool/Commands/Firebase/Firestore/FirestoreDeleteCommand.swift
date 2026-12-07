@@ -48,7 +48,7 @@ struct FirestoreDeleteCommand: DestructiveCommand {
             return
         }
 
-        Log("🗑️  Deleting Firestore document '\(normalized)' in project [\(projectId)]...".dim)
+        Log("🚮 Deleting Firestore document '\(normalized)' in project [\(projectId)]...".dim)
         try await service.deleteFirestoreDocument(
             projectId: projectId,
             databaseId: databaseId,

@@ -79,7 +79,7 @@ struct ScreenshotManifest: Codable, Equatable, Sendable {
                 let staleURL = directory.appendingPathComponent(entry.file)
                 if fm.fileExists(atPath: staleURL.path) {
                     try fm.removeItem(at: staleURL)
-                    Log("  🗑️  Removed \(label)/\(entry.file) (no longer on \(storeName))".dim)
+                    Log("  🚮 Removed \(label)/\(entry.file) (no longer on \(storeName))".dim)
                 }
             }
         }

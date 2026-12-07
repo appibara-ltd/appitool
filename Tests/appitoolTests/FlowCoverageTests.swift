@@ -70,6 +70,18 @@ struct FlowPresetCoverageTests {
         }
     }
 
+    @Test("buildVersionSummary shows version(build) for every platform")
+    func buildVersionSummary() {
+        let dir = URL(fileURLWithPath: NSTemporaryDirectory())
+        var ios = FlowContext(platform: .ios, distribution: .appstore, projectDirectory: dir, fileRestorer: TemporaryFileRestorer(enableSignalHandlers: false))
+        ios.version = "1.2.3"
+        ios.buildNumber = "45"
+        #expect(ios.buildVersionSummary == "📌 Building 1.2.3(45)")
+
+        let android = FlowContext(platform: .android, distribution: .appstore, projectDirectory: dir, fileRestorer: TemporaryFileRestorer(enableSignalHandlers: false))
+        #expect(android.buildVersionSummary == "📌 Building -(-)")
+    }
+
     @Test("validateRequirements lists missing values and passes when all present")
     func requirements() throws {
         let dir = try makeDir()

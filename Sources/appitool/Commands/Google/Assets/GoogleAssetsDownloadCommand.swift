@@ -143,7 +143,7 @@ struct GoogleAssetsDownloadCommand: BaseCommand {
                 try data.write(to: destination, options: .atomic)
                 downloadedCount += 1
                 let sizeStr = ByteCountFormatter.string(fromByteCount: Int64(data.count), countStyle: .file)
-                Log("  ✔ \(entry.language)/\(entry.imageType.cliKey)/\(filename) ".green + "(\(sizeStr))".dim)
+                Log("  ✅ \(entry.language)/\(entry.imageType.cliKey)/\(filename) ".green + "(\(sizeStr))".dim)
                 manifestEntries.append(.init(
                     file: filename,
                     remoteId: image.id,

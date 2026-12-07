@@ -199,7 +199,7 @@ struct AppleAssetsUploadCommand: BaseCommand {
             let label = "[\(resolvedLocale) | \(batch.type.key)]"
 
             if replace, let existing = existingBySlot[index], !existing.isEmpty {
-                Log("🗑️  Removing \(existing.count) existing screenshot(s) in \(label)...".dim)
+                Log("🚮 Removing \(existing.count) existing screenshot(s) in \(label)...".dim)
                 for placement in existing {
                     try await service.deletePlacement(id: placement.id)
                     totalDeletedCount += 1
@@ -218,7 +218,7 @@ struct AppleAssetsUploadCommand: BaseCommand {
                     service: service
                 )
                 uploadedScreenshots.append((resolvedLocale, batch.type, file, placement.id))
-                Log("  ✔ \(label) \(file.lastPathComponent): Placement \(placement.id) [State: \(placement.state ?? "-")]".green)
+                Log("  ✅ \(label) \(file.lastPathComponent): Placement \(placement.id) [State: \(placement.state ?? "-")]".green)
                 if replace && sourceRoot != nil {
                     manifestEntries.append(.init(file: file.lastPathComponent, remoteId: placement.id, sha256: try ScreenshotManifest.sha256(of: file)))
                 }
@@ -394,7 +394,7 @@ struct AppleAssetsUploadCommand: BaseCommand {
         Log("📤 Uploading \(file.lastPathComponent) to the Asset Library...".dim)
         let image = try await service.uploadAssetLibraryImage(assetLibraryId: assetLibraryId, fileUrl: file, waitForProcessing: waitProcessing)
         cache[file.path] = image
-        Log("  ✔ Image \(image.id) [State: \(image.state)]".green)
+        Log("  ✅ Image \(image.id) [State: \(image.state)]".green)
         return image
     }
 

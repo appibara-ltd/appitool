@@ -15,7 +15,7 @@ appitool clean [options]
 | `-p, --platform <platform>` | `all` | Platform to clean: `ios`, `android`, or `all`. |
 | `--dd, --derived-data` | `false` | Also clean Xcode `derivedData` directories under `~/.appitool/ios/<project>/derivedData`. Swift package checkouts in `~/.appitool/ios/<project>/SourcePackages` are kept (see `--source-packages`). |
 | `--ddo, --derived-data-only` | `false` | Only clean Xcode `derivedData` directories without deleting build archives. |
-| `--source-packages` | `false` | Also clean Swift Package Manager checkouts under `~/.appitool/ios/<project>/SourcePackages` (`-clonedSourcePackagesDirPath`). They are fetched again on the next build; use it to recover from a broken package state. Ignored with `-p android`. Combined with `--ddo`, cleans derived data and packages but no build archives. |
+| `--sp, --source-packages` | `false` | Also clean Swift Package Manager checkouts under `~/.appitool/ios/<project>/SourcePackages` (`-clonedSourcePackagesDirPath`). They are fetched again on the next build; use it to recover from a broken package state. Ignored with `-p android`. Combined with `--ddo`, cleans derived data and packages but no build archives. |
 | `--assets` | `false` | Also clean downloaded store assets (screenshots, header/search images, Google Play graphics, their sync manifests, and downloaded `metadata/` text files) under `~/.appitool/assets/<project>/<store>/` and the legacy `~/.appitool/screenshots/<project>/<store>/` (removed once empty). A custom `STORE_ASSETS_PATH` folder is never cleaned (it usually lives in your project). `-p ios` limits it to `apple`, `-p android` to `google`, `all` cleans every store folder. Combined with `--ddo`, cleans derived data and assets but no build archives. |
 | `--dry-run` | `false` | Scan and display items with disk sizes without deleting anything. |
 
@@ -32,7 +32,7 @@ appitool clean
 appitool clean --ddo
 
 # Reset Xcode DerivedData and Swift package checkouts, keeping build archives
-appitool clean --ddo --source-packages
+appitool clean --ddo --sp
 
 # Clean only Android build outputs
 appitool clean -p android

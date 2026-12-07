@@ -61,7 +61,7 @@ struct FirestoreSetCommand: BaseCommand {
         let (service, projectId, databaseId) = try firestore.resolveServiceAndProject()
 
         if !json {
-            Log("✍️  Writing Firestore document at '\(path)' in project [\(projectId)]...".dim)
+            Log("📝 Writing Firestore document at '\(path)' in project [\(projectId)]...".dim)
         }
 
         let document = try await service.setFirestoreDocument(

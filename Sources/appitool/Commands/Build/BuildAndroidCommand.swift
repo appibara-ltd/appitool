@@ -139,9 +139,15 @@ struct BuildAndroidCommand: BaseCommand {
             buildNumber: resolvedAndroidVersion.versionCode,
             distribution: distribution
         )
+        // Folder under ~/.appitool/android: the package name detected from the project (as flow does),
+        // then the resolved one, else the app name.
+        let projectKey = AppitoolPaths.projectKey(
+            identifier: CLIValues.trimmedNonEmpty(AndroidTasks.resolvePackageName(in: projectURL)) ?? resolvedPackageName,
+            fallback: mainTarget
+        )
         let resolvedOutputDir = AppitoolPaths.buildDirectory(
             platform: "android",
-            target: mainTarget,
+            target: projectKey,
             name: buildTagName
         ).path
 
@@ -153,7 +159,7 @@ struct BuildAndroidCommand: BaseCommand {
 
         // 6. Execute GradleTask
         let task = GradleTask()
-        Log("\n" + "🏗️  Starting Android build for ".bold + "\(mainTarget)".cyan.bold + " (\(distribution.rawValue.capitalized))...".dim)
+        Log("\n" + "🔨 Starting Android build for ".bold + "\(mainTarget)".cyan.bold + " (\(distribution.rawValue.capitalized))...".dim)
         if let pkg = resolvedPackageName {
             Log("   Package:     ".dim + "\(pkg)".yellow)
         }

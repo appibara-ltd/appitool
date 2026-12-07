@@ -90,7 +90,7 @@ public struct GitTagTask: Task, Sendable {
 
         let remoteCheck = try await Self.runGit(arguments: ["remote", "get-url", input.remote], workingDirectory: workDir)
         guard remoteCheck.exitCode == 0 else {
-            Log("ℹ️ Created local Git tag '\(tagName)' (remote '\(input.remote)' not configured; skipping push).".yellow)
+            Log("💡 Created local Git tag '\(tagName)' (remote '\(input.remote)' not configured; skipping push).".yellow)
             return Output(tagName: tagName, pushed: false)
         }
 

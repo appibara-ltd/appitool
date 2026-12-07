@@ -41,7 +41,7 @@ struct AppleDeleteVersionCommand: DestructiveCommand {
             return
         }
 
-        Log("🗑️  Deleting App Store version \(label)...".dim)
+        Log("🚮 Deleting App Store version \(label)...".dim)
         do {
             if try await service.deleteAppStoreVersion(id: target.id) {
                 Log("🟢 Deleted App Store version \(label).".green.bold)

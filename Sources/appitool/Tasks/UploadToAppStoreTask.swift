@@ -165,7 +165,7 @@ struct UploadToAppStoreTask: Task {
             fileId: reservation.id,
             buildUploadId: buildUploadId
         )
-        Log("   ✓ Upload committed, App Store Connect is processing the build.".green)
+        Log("   ✅ Upload committed, App Store Connect is processing the build.".green)
 
         let trimmedChangelog = input.changelog?.trimmingCharacters(in: .whitespacesAndNewlines)
         let shouldWait = input.waitForProcessing || (trimmedChangelog?.isEmpty == false)
@@ -197,7 +197,7 @@ struct UploadToAppStoreTask: Task {
                 whatsNew: changelog,
                 locale: input.changelogLocale
             )
-            Log("   ✓ TestFlight release notes updated.".green)
+            Log("   ✅ TestFlight release notes updated.".green)
         }
 
         return UploadToAppStoreResult(
@@ -422,7 +422,7 @@ struct UploadToAppStoreTask: Task {
             switch status.state {
             case .complete:
                 for warning in status.warnings {
-                    Log("   🟡  \(warning)".yellow)
+                    Log("   🟡 \(warning)".yellow)
                 }
                 return status
             case .failed:

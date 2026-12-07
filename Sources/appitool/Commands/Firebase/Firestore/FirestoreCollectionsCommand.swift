@@ -63,7 +63,7 @@ struct FirestoreCollectionsCommand: BaseCommand {
         }
 
         if let nextPageToken, !nextPageToken.isEmpty {
-            Log("\n⏭️  Next Page Token: ".dim + nextPageToken.yellow)
+            Log("\n⏩ Next Page Token: ".dim + nextPageToken.yellow)
         }
         Log("")
     }

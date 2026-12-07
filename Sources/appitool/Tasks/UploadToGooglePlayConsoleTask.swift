@@ -164,7 +164,7 @@ struct UploadToGooglePlayConsoleTask: Task {
         } catch {
             throw UploadToGooglePlayConsoleError.editCreationFailed(error.localizedDescription)
         }
-        Log("   ✓ Edit session created: \(editId)".dim)
+        Log("   ✅ Edit session created: \(editId)".dim)
 
         // 3–5. Upload, assign track, commit or validate. An uncommitted edit is always deleted (and awaited)
         // before returning, so no edit session is left open on Google Play when the process exits.
@@ -209,7 +209,7 @@ struct UploadToGooglePlayConsoleTask: Task {
                 )
                 versionCode = result.versionCode
                 sha256 = result.sha256
-                Log("   ✓ Android App Bundle uploaded (versionCode: \(versionCode))".green)
+                Log("   ✅ Android App Bundle uploaded (versionCode: \(versionCode))".green)
             } else {
                 let result = try await input.service.uploadApk(
                     packageName: packageName,
@@ -218,7 +218,7 @@ struct UploadToGooglePlayConsoleTask: Task {
                 )
                 versionCode = result.versionCode
                 sha256 = result.sha256
-                Log("   ✓ APK uploaded (versionCode: \(versionCode))".green)
+                Log("   ✅ APK uploaded (versionCode: \(versionCode))".green)
             }
         } catch {
             throw UploadToGooglePlayConsoleError.uploadFailed(error.localizedDescription)
@@ -255,7 +255,7 @@ struct UploadToGooglePlayConsoleTask: Task {
                 track: input.track,
                 releases: [trackRelease]
             )
-            Log("   ✓ Track '\(input.track)' updated successfully".green)
+            Log("   ✅ Track '\(input.track)' updated successfully".green)
         } catch {
             throw UploadToGooglePlayConsoleError.trackUpdateFailed(error.localizedDescription)
         }
@@ -265,7 +265,7 @@ struct UploadToGooglePlayConsoleTask: Task {
             if input.validateOnly {
                 Log("🔍 Validating edit session without committing...".dim)
                 _ = try await input.service.validateEdit(packageName: packageName, editId: editId)
-                Log("   ✓ Google Play edit session validated successfully.".green)
+                Log("   ✅ Google Play edit session validated successfully.".green)
             } else {
                 Log("🚀 Committing Google Play edit session...".dim)
                 _ = try await input.service.commitEdit(
@@ -274,7 +274,7 @@ struct UploadToGooglePlayConsoleTask: Task {
                     changesNotSentForReview: input.changesNotSentForReview
                 )
                 isCommitted = true
-                Log("   ✓ Edit session committed. Release published to track '\(input.track)'!".green.bold)
+                Log("   ✅ Edit session committed. Release published to track '\(input.track)'!".green.bold)
             }
         } catch {
             throw UploadToGooglePlayConsoleError.commitFailed(error.localizedDescription)

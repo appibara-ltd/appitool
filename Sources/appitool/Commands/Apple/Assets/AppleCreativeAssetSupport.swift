@@ -318,13 +318,13 @@ enum CreativeAssetOperations {
                 try await service.deletePlacement(id: old.id)
             }
             let retried = try await service.createPlacement(imageId: image.id, localizationId: localization.id, placementType: type.placementType)
-            Log("  ✔ \(label) placed \(image.fileName ?? image.id) [Placement: \(retried.id), State: \(retried.state ?? "-")]".green)
+            Log("  ✅ \(label) placed \(image.fileName ?? image.id) [Placement: \(retried.id), State: \(retried.state ?? "-")]".green)
             return retried
         }
         for old in existing {
             try await service.deletePlacement(id: old.id)
         }
-        Log("  ✔ \(label) placed \(image.fileName ?? image.id) [Placement: \(placement.id), State: \(placement.state ?? "-")]".green)
+        Log("  ✅ \(label) placed \(image.fileName ?? image.id) [Placement: \(placement.id), State: \(placement.state ?? "-")]".green)
         return placement
     }
 

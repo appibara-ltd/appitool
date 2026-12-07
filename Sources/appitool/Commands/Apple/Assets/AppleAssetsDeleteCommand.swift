@@ -51,7 +51,7 @@ struct AppleAssetsDeleteCommand: DestructiveCommand {
                 Log("🟡 [Dry Run] Would remove placement '\(targetId)'.".yellow)
                 return
             }
-            Log("🗑️  Removing placement '\(targetId)'...".dim)
+            Log("🚮 Removing placement '\(targetId)'...".dim)
             if try await service.deletePlacement(id: targetId) {
                 Log("🟢 Removed placement '\(targetId)' from App Store Connect.".green.bold)
             } else {
@@ -108,7 +108,7 @@ struct AppleAssetsDeleteCommand: DestructiveCommand {
         for item in targets {
             try await service.deletePlacement(id: item.placement.id)
             removed += 1
-            Log("  ✔ Removed [\(item.label)] \(item.placement.image?.fileName ?? "-") [Placement: \(item.placement.id)]".green)
+            Log("  ✅ Removed [\(item.label)] \(item.placement.image?.fileName ?? "-") [Placement: \(item.placement.id)]".green)
         }
         Log("🟢 Removed \(removed) placement(s).".green.bold)
     }

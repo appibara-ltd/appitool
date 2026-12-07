@@ -164,6 +164,17 @@ struct CoreHelpersCoverageTests {
         #expect(AppitoolPaths.targetBuildRoot(platform: "ios", target: "App") == root.appendingPathComponent("ios/App/build"))
         #expect(AppitoolPaths.iosDerivedDataDirectory(target: "App") == root.appendingPathComponent("ios/App/derivedData"))
         #expect(AppitoolPaths.iosSourcePackagesDirectory(target: "App") == root.appendingPathComponent("ios/App/SourcePackages"))
+
+        // Project key: identifier first, target name as fallback, both sanitized.
+        #expect(AppitoolPaths.projectKey(identifier: "com.example.app", fallback: "App") == "com.example.app")
+        #expect(AppitoolPaths.projectKey(identifier: "  com.example.app  ", fallback: "App") == "com.example.app")
+        #expect(AppitoolPaths.projectKey(identifier: nil, fallback: "My App") == "My App")
+        #expect(AppitoolPaths.projectKey(identifier: "", fallback: "App") == "App")
+        #expect(AppitoolPaths.projectKey(identifier: "$(PRODUCT_BUNDLE_IDENTIFIER)", fallback: "App") == "App")
+        #expect(AppitoolPaths.projectKey(identifier: nil, fallback: "Foo/Bar") == "Foo_Bar")
+        // Target segments are sanitized, so display names cannot create nested folders.
+        #expect(AppitoolPaths.iosDerivedDataDirectory(target: "Foo/Bar") == root.appendingPathComponent("ios/Foo_Bar/derivedData"))
+        #expect(AppitoolPaths.buildDirectory(platform: "android", target: "../x", name: "1").pathComponents.suffix(4) == ["android", "__x", "build", "1"])
         #expect(AppitoolPaths.androidKeystoresDirectory == root.appendingPathComponent("android/keystores"))
         #expect(AppitoolPaths.androidKeystoreFile(packageName: "com.a").lastPathComponent == "com.a.keystore")
         #expect(AppitoolPaths.assetsDirectory(project: ".", store: "apple", customRoot: nil).pathComponents.suffix(2) == ["default", "apple"])

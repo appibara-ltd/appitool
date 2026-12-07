@@ -117,7 +117,7 @@ struct InspectCommand: BaseCommand {
     // MARK: - Console Output Helpers
 
     private func printIosIdentifiers(_ result: XCodeTasks.IosIdentifiersResult, root: URL) {
-        print("\n" + "◆ ".blue.bold + "iOS".bold)
+        print("\n" + "🍎 " + "iOS".bold)
         let relRoot = relativePath(from: root, to: result.iosRoot)
         print("  Path: ".dim + relRoot.bold)
 
@@ -160,7 +160,7 @@ struct InspectCommand: BaseCommand {
 
         if let version {
             let buildSuffix = buildNumber.map { " (\($0))" } ?? ""
-            print("\(indent)🏷️  Version:         ".dim + "\(version)\(buildSuffix)".green.bold)
+            print("\(indent)🔖 Version:         ".dim + "\(version)\(buildSuffix)".green.bold)
         } else if let buildNumber {
             print("\(indent)🔢 Build Number:    ".dim + buildNumber.green.bold)
         }
@@ -182,7 +182,7 @@ struct InspectCommand: BaseCommand {
     }
 
     private func printAndroidIdentifiers(_ result: AndroidTasks.AndroidIdentifiersResult, root: URL) {
-        print("\n" + "◆ ".blue.bold + "Android".bold)
+        print("\n" + "🤖 " + "Android".bold)
         let relRoot = relativePath(from: root, to: URL(fileURLWithPath: result.androidRoot))
         print("  Path: ".dim + relRoot.bold)
 
@@ -191,7 +191,7 @@ struct InspectCommand: BaseCommand {
         }
 
         if let namespace = result.namespace {
-            print("  🏷️  Namespace:      ".dim + namespace.magenta)
+            print("  🔖 Namespace:      ".dim + namespace.magenta)
         }
 
         if let pkg = result.packageName, pkg != result.namespace {

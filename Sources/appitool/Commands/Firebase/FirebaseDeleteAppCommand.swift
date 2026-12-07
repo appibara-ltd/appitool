@@ -76,7 +76,7 @@ struct FirebaseDeleteAppCommand: DestructiveCommand {
         }
 
         let mode = immediate ? "permanently" : "(restorable for 30 days)"
-        Log("🗑  \(dryRun ? "Validating removal of" : "Removing") \(app.displayName ?? app.appId) [\(app.namespace ?? "-")] \(mode) from Firebase project [\(project)]...".dim)
+        Log("🚮 \(dryRun ? "Validating removal of" : "Removing") \(app.displayName ?? app.appId) [\(app.namespace ?? "-")] \(mode) from Firebase project [\(project)]...".dim)
         do {
             try await service.removeApp(project: project, platform: platform, appId: app.appId, immediate: immediate, validateOnly: dryRun)
         } catch let error as FirebaseAppsError {

@@ -22,6 +22,17 @@ package enum AppitoolPaths {
         rootDirectory.appendingPathComponent(platform)
     }
 
+    /// Folder name of a project under `~/.appitool/<platform>/`: the bundle ID (iOS) or package name
+    /// (Android) when resolved, otherwise the target name. Identifiers are unique and filesystem-safe,
+    /// while target names collide across projects (e.g. Capacitor's `App`) and Android app names are
+    /// display text. Both are sanitized; identifiers with unresolved `$(...)` references fall back.
+    package static func projectKey(identifier: String?, fallback: String) -> String {
+        if let id = identifier?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty, !id.contains("$") {
+            return sanitizeSegment(id)
+        }
+        return sanitizeSegment(fallback)
+    }
+
     /// Resolves the standardized build output directory:
     /// `~/.appitool/<platform>/<target>/build/<name>/`
     /// Defaults to `Date().appitoolTimestamp` (`yyyy_MM_dd_HH_mm`) when `name` is nil or blank.
@@ -37,7 +48,7 @@ package enum AppitoolPaths {
             folderName = Date().appitoolTimestamp
         }
         return platformDirectory(platform)
-            .appendingPathComponent(target)
+            .appendingPathComponent(sanitizeSegment(target))
             .appendingPathComponent("build")
             .appendingPathComponent(folderName)
     }
@@ -84,7 +95,7 @@ package enum AppitoolPaths {
         target: String
     ) -> URL {
         platformDirectory(platform)
-            .appendingPathComponent(target)
+            .appendingPathComponent(sanitizeSegment(target))
             .appendingPathComponent("build")
     }
 
@@ -92,7 +103,7 @@ package enum AppitoolPaths {
     /// `~/.appitool/ios/<target>/derivedData/`
     package static func iosDerivedDataDirectory(target: String) -> URL {
         platformDirectory("ios")
-            .appendingPathComponent(target)
+            .appendingPathComponent(sanitizeSegment(target))
             .appendingPathComponent("derivedData")
     }
 
@@ -102,7 +113,7 @@ package enum AppitoolPaths {
     /// `~/.appitool/ios/<target>/SourcePackages/`
     package static func iosSourcePackagesDirectory(target: String) -> URL {
         platformDirectory("ios")
-            .appendingPathComponent(target)
+            .appendingPathComponent(sanitizeSegment(target))
             .appendingPathComponent("SourcePackages")
     }
 

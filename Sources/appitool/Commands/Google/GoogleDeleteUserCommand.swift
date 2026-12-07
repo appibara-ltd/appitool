@@ -23,7 +23,7 @@ struct GoogleDeleteUserCommand: DestructiveCommand {
     func execute() async throws {
         let accountId = try account.requireAccountId()
         let service = try account.requireService()
-        Log("🗑️  Removing \(email) from Play Console account \(accountId)...".dim)
+        Log("🚮 Removing \(email) from Play Console account \(accountId)...".dim)
         try await GoogleUserSupport.run("remove \(email)") {
             try await service.deleteUser(developerId: accountId, email: email)
         }

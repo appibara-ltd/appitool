@@ -54,7 +54,7 @@ extension FlowPreset {
     var stageHandlers: [FlowStage: any FlowStageHandler] {
         [
             .setup: AnyFlowStageHandler { try await self.setup(context: &$0) },
-            .prebuild: AnyFlowStageHandler { try await self.prebuild(context: &$0) },
+            .prebuild: AnyFlowStageHandler { try await self.runPrebuild(context: &$0) },
             .build: AnyFlowStageHandler { try await self.build(context: &$0) },
             .postbuild: AnyFlowStageHandler { try await self.postbuild(context: &$0) },
             .prerelease: AnyFlowStageHandler { try await self.prerelease(context: &$0) },
@@ -63,13 +63,19 @@ extension FlowPreset {
         ]
     }
 
+    /// Runs the preset's prebuild, then logs the version and build number the build stage will use.
+    func runPrebuild(context: inout FlowContext) async throws {
+        try await prebuild(context: &context)
+        Log(context.buildVersionSummary.green)
+    }
+
     /// Dispatches execution to the matching stage method.
     func execute(stage: FlowStage, context: inout FlowContext) async throws {
         switch stage {
         case .setup:
             try await setup(context: &context)
         case .prebuild:
-            try await prebuild(context: &context)
+            try await runPrebuild(context: &context)
         case .build:
             try await build(context: &context)
         case .postbuild:
@@ -125,7 +131,7 @@ extension FlowPreset {
         }
 
         let formattedSize = ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
-        Log("   ✓ Verified \(ext.uppercased()) artifact: \(artifactUrl.lastPathComponent) (\(formattedSize))".dim)
+        Log("   ✅ Verified \(ext.uppercased()) artifact: \(artifactUrl.lastPathComponent) (\(formattedSize))".dim)
 
         try await AttestationPresetHelpers.attest(context: &context, artifact: artifactUrl)
     }
@@ -183,11 +189,11 @@ extension FlowPreset {
             if trimmed.isEmpty {
                 switch output.source {
                 case .tag(let tag):
-                    Log("ℹ️ No commits found since tag '\(tag)'; release notes left empty.".yellow)
+                    Log("💡 No commits found since tag '\(tag)'; release notes left empty.".yellow)
                 case .explicitFrom(let ref):
-                    Log("ℹ️ No commits found since '\(ref)'; release notes left empty.".yellow)
+                    Log("💡 No commits found since '\(ref)'; release notes left empty.".yellow)
                 default:
-                    Log("ℹ️ No commits found since last '\(tagPrefix)*' tag; release notes left empty.".yellow)
+                    Log("💡 No commits found since last '\(tagPrefix)*' tag; release notes left empty.".yellow)
                 }
             } else {
                 context.changelog = trimmed
@@ -255,7 +261,7 @@ extension FlowPreset {
 
         guard !context.isDryRun else {
             if let tagName = context.releaseTagName {
-                Log("🏷️  [Dry Run] Would create and push git tag: \(tagName)".yellow)
+                Log("🔖 [Dry Run] Would create and push git tag: \(tagName)".yellow)
             }
             Log("🟡 Skipping notifications (dry-run mode).".yellow)
             let slackText = context.slackNotificationText(status: .success, defaultTitle: title, defaultMessage: message)
@@ -284,13 +290,13 @@ extension FlowPreset {
                 context.metadata["git_tag"] = tagResult.tagName
                 metadata["Git Tag"] = tagResult.tagName
                 if tagResult.pushed {
-                    Log("🏷️  Created and pushed git tag: \(tagResult.tagName)".green.bold)
+                    Log("🔖 Created and pushed git tag: \(tagResult.tagName)".green.bold)
                 }
             } catch {
                 Log("🚧 Failed to create/push git tag '\(tagName)': \(error.localizedDescription)".yellow)
             }
         } else {
-            Log("ℹ️ Skipping git tag creation (version or build number unavailable).".dim)
+            Log("💡 Skipping git tag creation (version or build number unavailable).".dim)
         }
 
         // Rendered after tagging so {{git_tag}} is available.

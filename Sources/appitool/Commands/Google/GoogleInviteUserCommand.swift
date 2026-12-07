@@ -49,7 +49,7 @@ struct GoogleInviteUserCommand: BaseCommand {
         let appGrant = try GoogleUserSupport.permissions(appPermissions, developerLevel: false)
         let expirationTime = try GoogleUserSupport.expiration(expiration)
 
-        Log("✉️  Inviting \(email) to Play Console account \(accountId)...".dim)
+        Log("📧 Inviting \(email) to Play Console account \(accountId)...".dim)
         let user = try await GoogleUserSupport.run("invite \(email)") {
             try await service.createUser(developerId: accountId, email: email, permissions: accountPermissions, expirationTime: expirationTime)
         }

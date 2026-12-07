@@ -52,7 +52,7 @@ enum AttestationPresetHelpers {
             .init(provenance: provenance, bundleURL: bundleURL, signing: signing, urlSession: urlSession)
         )
         context.metadata["attestation_path"] = bundleURL.path
-        Log("   ✓ Wrote \(bundleURL.lastPathComponent) (signed \(mode))".green)
+        Log("   ✅ Wrote \(bundleURL.lastPathComponent) (signed \(mode))".green)
     }
 
     /// The provenance statement for `artifact` (the first subject) and, on iOS, the exported

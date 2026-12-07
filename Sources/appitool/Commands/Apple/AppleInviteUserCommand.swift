@@ -43,7 +43,7 @@ struct AppleInviteUserCommand: BaseCommand {
         let rawApps = CLIValues.commaSeparated(visibleApps)
         let resolvedAppIds = rawApps.isEmpty ? [] : try await service.resolveAppIds(rawApps)
 
-        Log("✉️  Sending App Store Connect team invitation to '\(email)'...".dim)
+        Log("📧 Sending App Store Connect team invitation to '\(email)'...".dim)
         let invitation = try await service.inviteUser(
             email: email,
             firstName: firstName,

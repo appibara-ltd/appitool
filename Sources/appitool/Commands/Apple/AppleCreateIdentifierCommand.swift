@@ -56,7 +56,7 @@ struct AppleCreateIdentifierCommand: BaseCommand {
         Log("  • Prefix/Seed ID: ".cyan + "\(seedId)")
 
         if !capList.isEmpty {
-            Log("\n⚙️  Configuring capabilities...".dim)
+            Log("\n🔧 Configuring capabilities...".dim)
             for cap in result.enabledCapabilities {
                 Log("  🟢 Enabled: ".green + "\(cap.rawValue)".bold)
             }

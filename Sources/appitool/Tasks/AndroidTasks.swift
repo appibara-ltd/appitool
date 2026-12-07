@@ -90,6 +90,12 @@ public enum AndroidTasks {
 
     /// Returns the contents between the balanced `{ ... }` that follows `name` (e.g. `productFlavors { ... }`), or `nil` if not found.
     internal static func extractBracedBlock(named name: String, in content: String) -> String? {
+        bracedBlockRanges(named: name, in: content).map { String(content[$0.body]) }
+    }
+
+    /// Range of the first `<name> { ... }` block (`whole` includes the name and braces, `body` is the inside),
+    /// matching braces so nested blocks do not end it early.
+    private static func bracedBlockRanges(named name: String, in content: String) -> (whole: Range<String.Index>, body: Range<String.Index>)? {
         let pattern = "\\b" + NSRegularExpression.escapedPattern(for: name) + "\\s*\\{"
         guard let regex = try? NSRegularExpression(pattern: pattern),
               let match = regex.firstMatch(in: content, range: NSRange(content.startIndex..., in: content)),
@@ -106,7 +112,7 @@ public enum AndroidTasks {
             case "}":
                 depth -= 1
                 if depth == 0 {
-                    return String(content[bodyStart..<index])
+                    return (openRange.lowerBound..<content.index(after: index), bodyStart..<index)
                 }
             default:
                 break
@@ -114,6 +120,66 @@ public enum AndroidTasks {
             index = content.index(after: index)
         }
         return nil
+    }
+
+    /// `content` without the first `<name> { ... }` block.
+    internal static func removingBracedBlock(named name: String, from content: String) -> String {
+        guard let ranges = bracedBlockRanges(named: name, in: content) else { return content }
+        var result = content
+        result.removeSubrange(ranges.whole)
+        return result
+    }
+
+    /// Gradle container calls that configure every element rather than declaring one, so they are not names.
+    private static let containerConfigurationCalls: Set<String> = [
+        "all", "configureEach", "each", "forEach", "whenObjectAdded", "apply", "run", "also", "let", "with",
+    ]
+
+    /// Named blocks declared at the top level of a container body such as `productFlavors { ... }`, in order:
+    /// Groovy `name { }` and Kotlin DSL `create("name") { }`, `register("name") { }`, `maybeCreate("name") { }`,
+    /// `getByName("name") { }` (optionally `.apply { }`). Bodies are matched with balanced braces; nested blocks
+    /// and container-wide calls (`all { }`, `configureEach { }`) are not treated as names.
+    internal static func topLevelNamedBlocks(in body: String) -> [(name: String, body: String)] {
+        let pattern = #"(?:\b(?:create|register|maybeCreate|getByName)\(\s*["']([^"']+)["']\s*\)(?:\s*\.apply)?|\b([A-Za-z_][A-Za-z0-9_]*))\s*\{"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        var blocks: [(name: String, body: String)] = []
+        var consumedUntil = body.startIndex
+        for match in regex.matches(in: body, range: NSRange(body.startIndex..., in: body)) {
+            // Headers inside an already consumed block are nested blocks, not names.
+            guard let headerRange = Range(match.range, in: body), headerRange.lowerBound >= consumedUntil else { continue }
+            let nameRange = Range(match.range(at: 1), in: body) ?? Range(match.range(at: 2), in: body)
+            guard let nameRange else { continue }
+            let name = String(body[nameRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+
+            var depth = 1
+            var index = headerRange.upperBound
+            while index < body.endIndex, depth > 0 {
+                if body[index] == "{" { depth += 1 } else if body[index] == "}" { depth -= 1 }
+                if depth > 0 { index = body.index(after: index) }
+            }
+            guard depth == 0 else { break }
+            consumedUntil = body.index(after: index)
+            if !name.isEmpty, !containerConfigurationCalls.contains(name) {
+                blocks.append((name, String(body[headerRange.upperBound..<index])))
+            }
+        }
+        return blocks
+    }
+
+    /// Only the top-level statements of a block body: the contents of nested `{ ... }` blocks are dropped.
+    internal static func topLevelStatements(of body: String) -> String {
+        var result = ""
+        var depth = 0
+        for character in body {
+            if character == "{" {
+                depth += 1
+            } else if character == "}" {
+                depth = max(0, depth - 1)
+            } else if depth == 0 {
+                result.append(character)
+            }
+        }
+        return result
     }
 
     /// Parses namespace, defaultConfig applicationId, versionName, versionCode, and product flavors from `build.gradle` or `build.gradle.kts` content.
@@ -147,74 +213,44 @@ public enum AndroidTasks {
         let vnPattern = #"\bversionName\b\s*(?:=|\s)\s*(?:.*:\s*)?["']([^"']+)["']"#
         let vcPattern = #"\bversionCode\b\s*(?:=|\s)\s*(?:.*:\s*)?(\d+)"#
 
-        // Match defaultConfig applicationId, versionName, and versionCode
-        let defaultConfigPattern = #"defaultConfig\s*\{([^}]+)\}"#
-        if let regex = try? NSRegularExpression(pattern: defaultConfigPattern, options: .dotMatchesLineSeparators),
-           let match = regex.firstMatch(in: content, range: NSRange(content.startIndex..., in: content)),
-           let range = Range(match.range(at: 1), in: content) {
-            let defaultConfigContent = String(content[range])
-            applicationId = matchNonInterpolated(appIdPattern, defaultConfigContent)
-            versionName = matchNonInterpolated(vnPattern, defaultConfigContent)
-            versionCode = firstRegexMatch(vcPattern, in: defaultConfigContent)
+        // Match defaultConfig applicationId, versionName, and versionCode. The block is extracted with balanced
+        // braces so nested blocks (ndk { }, externalNativeBuild { }) do not end it early, and its top-level
+        // statements win over anything inside those nested blocks.
+        if let defaultConfigContent = extractBracedBlock(named: "defaultConfig", in: content) {
+            let topLevel = topLevelStatements(of: defaultConfigContent)
+            applicationId = matchNonInterpolated(appIdPattern, topLevel) ?? matchNonInterpolated(appIdPattern, defaultConfigContent)
+            versionName = matchNonInterpolated(vnPattern, topLevel) ?? matchNonInterpolated(vnPattern, defaultConfigContent)
+            versionCode = firstRegexMatch(vcPattern, in: topLevel) ?? firstRegexMatch(vcPattern, in: defaultConfigContent)
         }
 
-        // Fallback: general applicationId
+        // Fallbacks outside defaultConfig ignore productFlavors and buildTypes, so a flavor's or build type's
+        // applicationId / version is never taken for the default one.
+        let outsideVariants = removingBracedBlock(named: "buildTypes", from: removingBracedBlock(named: "productFlavors", from: content))
+
         if applicationId == nil {
-            applicationId = matchNonInterpolated(appIdPattern, content)
+            applicationId = matchNonInterpolated(appIdPattern, outsideVariants)
         }
 
-        // Fallback: general versionName if not found in defaultConfig
         if versionName == nil {
-            versionName = matchNonInterpolated(vnPattern, content)
+            versionName = matchNonInterpolated(vnPattern, outsideVariants)
         }
 
-        // Fallback: general versionCode if not found in defaultConfig
         if versionCode == nil {
-            versionCode = firstRegexMatch(vcPattern, in: content)
+            versionCode = firstRegexMatch(vcPattern, in: outsideVariants)
         }
 
         // Match productFlavors (balanced-brace extraction so nested flavor blocks don't end the match early)
         if let flavorBlock = extractBracedBlock(named: "productFlavors", in: content) {
-            let flavorRegexPattern = #"(?:create\(\s*["']([^"']+)["']\s*\)|([a-zA-Z0-9_]+))\s*\{([^}]*)\}"#
-            if let flavorRegex = try? NSRegularExpression(pattern: flavorRegexPattern) {
-                let matches = flavorRegex.matches(in: flavorBlock, range: NSRange(flavorBlock.startIndex..., in: flavorBlock))
-                for m in matches {
-                    let nameRange: Range<String.Index>?
-                    if m.range(at: 1).location != NSNotFound {
-                        nameRange = Range(m.range(at: 1), in: flavorBlock)
-                    } else if m.range(at: 2).location != NSNotFound {
-                        nameRange = Range(m.range(at: 2), in: flavorBlock)
-                    } else {
-                        nameRange = nil
-                    }
-
-                    guard let nRange = nameRange else { continue }
-                    let flavorName = String(flavorBlock[nRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-
-                    var flavorAppId: String? = nil
-                    var flavorSuffix: String? = nil
-                    var flavorVersionName: String? = nil
-                    var flavorVersionNameSuffix: String? = nil
-                    var flavorVersionCode: String? = nil
-
-                    if m.range(at: 3).location != NSNotFound, let contentRange = Range(m.range(at: 3), in: flavorBlock) {
-                        let fContent = String(flavorBlock[contentRange])
-                        flavorAppId = matchNonInterpolated(appIdPattern, fContent)
-                        flavorSuffix = matchNonInterpolated(#"applicationIdSuffix\s*=?\s*["']([^"']+)["']"#, fContent)
-                        flavorVersionName = matchNonInterpolated(vnPattern, fContent)
-                        flavorVersionNameSuffix = matchNonInterpolated(#"\bversionNameSuffix\b\s*=?\s*["']([^"']+)["']"#, fContent)
-                        flavorVersionCode = firstRegexMatch(vcPattern, in: fContent)
-                    }
-
-                    flavors.append(AndroidFlavor(
-                        name: flavorName,
-                        applicationId: flavorAppId,
-                        applicationIdSuffix: flavorSuffix,
-                        versionName: flavorVersionName,
-                        versionNameSuffix: flavorVersionNameSuffix,
-                        versionCode: flavorVersionCode
-                    ))
-                }
+            for (flavorName, fBody) in topLevelNamedBlocks(in: flavorBlock) {
+                let fContent = topLevelStatements(of: fBody)
+                flavors.append(AndroidFlavor(
+                    name: flavorName,
+                    applicationId: matchNonInterpolated(appIdPattern, fContent),
+                    applicationIdSuffix: matchNonInterpolated(#"applicationIdSuffix\s*=?\s*["']([^"']+)["']"#, fContent),
+                    versionName: matchNonInterpolated(vnPattern, fContent),
+                    versionNameSuffix: matchNonInterpolated(#"\bversionNameSuffix\b\s*=?\s*["']([^"']+)["']"#, fContent),
+                    versionCode: firstRegexMatch(vcPattern, in: fContent)
+                ))
             }
         }
 

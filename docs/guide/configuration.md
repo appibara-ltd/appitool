@@ -160,12 +160,12 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
 
 ## Local Storage Architecture (`~/.appitool`)
 
-`appitool` centralizes build artifacts, Xcode DerivedData, temporary keystores, and exported certificates under `~/.appitool` (`AppitoolPaths`):
+`appitool` centralizes build artifacts, Xcode DerivedData, temporary keystores, and exported certificates under `~/.appitool` (`AppitoolPaths`). Each project gets one folder named after its bundle ID (iOS) or package name (Android), so projects with the same target name (such as Capacitor's `App`) never share build caches. Older versions used the target name; those folders are no longer used and can be removed with `appitool clean`. Folder names never contain `/`, `\`, `:` or `..` (replaced with `_`).
 
 ```text
 ~/.appitool/
 ├── ios/
-│   └── <TargetName>/
+│   └── <BundleId>/              # Main app bundle ID for the scheme and configuration (falls back to the target name)
 │       ├── build/
 │       │   └── <version>_<build>[_adhoc|_development]/  # Falls back to <yyyy_MM_dd_HH_mm>
 │       │       ├── <Scheme>.xcarchive
@@ -174,7 +174,7 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
 │       ├── derivedData/
 │       └── SourcePackages/      # Swift Package Manager checkouts (-clonedSourcePackagesDirPath), cleaned only by clean --source-packages
 ├── android/
-│   ├── <TargetName>/
+│   ├── <PackageName>/           # Default applicationId, shared by flavors (falls back to the app name)
 │   │   └── build/
 │   │       └── <version>_<build>[_adhoc|_development]/  # Falls back to <yyyy_MM_dd_HH_mm>
 │   │           ├── <Target>_release.aab
