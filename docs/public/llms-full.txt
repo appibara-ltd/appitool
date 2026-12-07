@@ -3042,6 +3042,13 @@ appitool marketing render --layout layout.json --content arabic.json --rtl \
 appitool marketing render --layout layout.json --content promo.json \
   --font https://example.com/Inter.ttf --text-color "#FFFFFF"
 
+# PNG without alpha (opaque bg_color), e.g. an App Store Connect product page header
+appitool marketing render --layout header.json --content header.json --font Roboto.ttf --format png
+
+# PNG with alpha: set "bg_color": "transparent" (or "#RRGGBBAA") in the content file
+appitool marketing render --layout layout.json --content overlay.json --font Roboto.ttf \
+  --format png --text-color "#FFFFFF"
+
 # Check a layout before using it
 appitool marketing validate --layout my-layout.json
 
@@ -3421,7 +3428,7 @@ A manifest lists locales, target sizes and slides; `marketing batch` renders eve
 |:---|:---|
 | `version` | Currently `1`. |
 | `output` | Output folder, relative to the manifest. Optional; default the manifest's folder. `-o` overrides it. |
-| `render` | Optional render settings, all optional: `font`, `fallback_fonts`, `text_color`, `quality` (0–1, default 0.9), `format` (`"jpeg"` or `"png"`, default `"jpeg"`), `rtl` (default false); the same as `render`'s options. Unknown keys are an error. |
+| `render` | Optional render settings, all optional: `font`, `fallback_fonts`, `text_color`, `quality` (0–1, default 0.9), `format` (`"jpeg"` or `"png"`, default `"jpeg"`), `rtl` (default false); the same as `render`'s options. Like every render setting, `format` can be set per locale, slide or target, e.g. `{ "path": "apple/{locale}/header", "width": 3840, "height": 1646, "render": { "format": "png" } }` writes that target's files as `.png`. Unknown keys are an error. |
 | `content` | Optional content keys shared by every image (any [content](#content-json) key except `width` / `height`). |
 | `locales` | Locale name → `{ "render": …, "content": … }` (both optional). At least one; rendered in name order. |
 | `targets[]` | `path` (folder under `output`), `width`, `height` (100–8000). At least one. Optional: `name` (unique; lets slides give settings for this target), `layout` (used by every slide for this target, e.g. a tablet layout), `render` and `content` (e.g. the tablet's bezel and screenshots). |
