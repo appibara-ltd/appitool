@@ -1,7 +1,7 @@
 # appitool — Complete CLI Documentation
 
 > Unified CLI utility for Apple App Store Connect and Google Play operations.
-> Version: 0.12.7
+> Version: 0.12.8
 > Generated automatically from VitePress Markdown documentation.
 
 ---
@@ -58,7 +58,7 @@ Use [`appibara-ltd/setup-appitool`](https://github.com/appibara-ltd/setup-appito
 ```yaml
 - uses: appibara-ltd/setup-appitool@v1
   with:
-    version: 0.12.7   # or latest
+    version: 0.12.8   # or latest
 
 - run: appitool flow ios ...
 ```
