@@ -63,6 +63,8 @@ Use [`appibara-ltd/setup-appitool`](https://github.com/appibara-ltd/setup-appito
 - run: appitool flow ios ...
 ```
 
+Add `cache-spm: true` to cache Swift package checkouts (`~/.appitool/ios/<BundleId>/SourcePackages`) between runs, keyed by the hash of your `Package.resolved` files. Only package sources are cached, never DerivedData build products.
+
 ### Build from Source
 
 ```bash
