@@ -28,7 +28,7 @@ Full documentation: **[appitool.appibara.com](https://appitool.appibara.com/)** 
 - **Release notes:** categorized Markdown notes from Git conventional commits.
 - **Self-update:** `self-update` upgrades the binary in place after SHA256 and build provenance checks (sigstore-swift, cross-checked with `gh` when installed).
 - **Dry runs:** `--dry-run` shows what would happen without building or changing remote state.
-- **CI guard (`--ci` / `--no-ci`):** in CI (`CI`, `GITHUB_ACTIONS`, `GITLAB_CI`, ...), destructive commands (`* delete`, `* prune`, `devices disable`, `invitations cancel`, `users revoke`, `match ios nuke/prune`) are skipped as a no-op with exit code `0`.
+- **CI guard (`--ci` / `--no-ci`):** in CI (`CI`, `GITHUB_ACTIONS`, `GITLAB_CI`, ...), destructive commands (`* delete`, `* prune`, `devices disable`, `invitations cancel`, `users revoke`, `match ios nuke/prune`, `match reencrypt`) are skipped as a no-op with exit code `0`.
 - **Agent skill:** `skills install` adds a short `SKILL.md` so coding agents (Claude Code, Codex, Cursor, ...) use appitool correctly.
 
 ---
@@ -143,7 +143,7 @@ Run `appitool -h` or `appitool <command> [<subcommand> ...] -h` for the live opt
 | `flow` | `ios`, `android` | Runs the 7-stage release pipeline. |
 | `build` | `ios`, `android` | Builds iOS (`.xcarchive` / `.ipa`) and Android (`.aab` / `.apk`) artifacts. |
 | `check` | `ios`, `android` | Shows app info and the latest build number from App Store Connect, Google Play, or Firebase. |
-| `match` | `ios`, `android` | Syncs, prunes, nukes, or adds Git-encrypted certificates, profiles, and keystores, and creates Android keystores. |
+| `match` | `ios`, `android`, `reencrypt` | Syncs, prunes, nukes, or adds Git-encrypted certificates, profiles, and keystores, creates Android keystores, and changes the repository password. |
 | `apple` | `apps`, `versions`, `identifiers`, `capabilities`, `profiles`, `certificates`, `devices`, `users`, `invitations`, `assets`, `metadata`, `categories` | Manages App Store Connect and the Developer Portal. |
 | `google` | `apps`, `signing-certs`, `users`, `invitations`, `assets`, `metadata` | Manages Google Play Console apps, signing certificates, users, invitations, store assets, and listing text. |
 | `firebase` | `apps`, `fingerprints`, `releases`, `groups`, `users`, `firestore` | Manages Firebase apps, App Distribution, Auth users, and Cloud Firestore. |
@@ -206,6 +206,7 @@ appitool match ios nuke -t development
 appitool match android                           # download the stored keystore
 appitool match android -k ./release.keystore     # add an existing keystore
 appitool match android create --common-name "Example Ltd" -o ./release.keystore
+appitool match reencrypt --new-password "new_secret"  # change the repository password
 ```
 
 See [Code signing (Match)](https://appitool.appibara.com/guide/code-signing-match).

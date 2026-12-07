@@ -1,17 +1,12 @@
 import ArgumentParser
 import Foundation
-#if canImport(Glibc)
-@preconcurrency import Glibc // `stdout` is a mutable C global; Swift 6 rejects it without @preconcurrency.
-#elseif canImport(Musl)
-@preconcurrency import Musl
-#endif
 
 @main
 struct appitool: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "appitool",
         abstract: "A unified CLI utility for Apple App Store Connect and Google Play operations.",
-        version: "0.12.7",
+        version: "0.12.8",
         subcommands: [
             BuildCommand.self,
             CleanCommand.self,
@@ -34,10 +29,9 @@ struct appitool: AsyncParsableCommand {
     @OptionGroup
     var ciOptions: GlobalCIOptions
 
-    /// Line-buffers stdout before running the command. When stdout is a pipe (CI logs, `| tee`), libc buffers it
-    /// in 4 KB blocks, so progress lines would only appear once a later step fills the buffer.
+    /// Line-buffers stdout (see `StdoutBuffering`) before running the command.
     static func main() async {
-        setvbuf(stdout, nil, _IOLBF, 0)
+        StdoutBuffering.lineBuffer()
         await main(nil)
     }
 }

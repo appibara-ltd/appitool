@@ -1,6 +1,6 @@
 # `appitool match`
 
-Synchronizes, prunes, nukes, or adds encrypted code signing certificates, provisioning profiles, and Android keystores stored in a Git repository, and creates new Android keystores. Fully compatible with Fastlane Match V1 (`AES-256-CBC`) and V2 (`AES-256-GCM`) encryption.
+Synchronizes, prunes, nukes, re-encrypts, or adds encrypted code signing certificates, provisioning profiles, and Android keystores stored in a Git repository, and creates new Android keystores. Fully compatible with Fastlane Match V1 (`AES-256-CBC`) and V2 (`AES-256-GCM`) encryption.
 
 ## Synopsis
 
@@ -10,9 +10,10 @@ appitool match ios nuke [options]
 appitool match ios prune [options]
 appitool match android [sync] [options]
 appitool match android create [options]
+appitool match reencrypt --new-password <pass> [options]
 ```
 
-> `match` has no default platform: always pass `ios` or `android`. `sync` is the `defaultSubcommand` of `match ios` and `match android`, so `appitool match ios -t adhoc` runs `appitool match ios sync -t adhoc` and `appitool match android -k release.keystore` runs `appitool match android sync -k release.keystore`. Actions (`sync`, `nuke`, `prune`, `create`) are subcommands; distribution types are always passed with `-t, --type`.
+> `match` has no default platform: pass `ios` or `android` (or `reencrypt`, which covers both). `sync` is the `defaultSubcommand` of `match ios` and `match android`, so `appitool match ios -t adhoc` runs `appitool match ios sync -t adhoc` and `appitool match android -k release.keystore` runs `appitool match android sync -k release.keystore`. Actions (`sync`, `nuke`, `prune`, `create`, `reencrypt`) are subcommands; distribution types are always passed with `-t, --type`.
 
 ---
 
@@ -190,4 +191,42 @@ appitool match android create --package-name com.example.app \
 
 # Check it with keytool (optional)
 keytool -list -v -keystore ./release.keystore -alias upload
+```
+
+---
+
+## `appitool match reencrypt`
+
+Changes the Match repository password: re-encrypts every encrypted certificate, provisioning profile, Android keystore, and keystore metadata file on the branch (iOS and Android share one password) with the new password using Match V2 (`AES-256-GCM`), and pushes them in one commit. This is the equivalent of `fastlane match change_password`.
+
+- Every file is decrypted in memory with the current password before anything is written, so a wrong password or a corrupted file pushes nothing.
+- Each new ciphertext is decrypted again with the new password and compared with the original content before it is written.
+- V1 (`AES-256-CBC`) files are re-encrypted as V2. Unencrypted files are left untouched.
+- Destructive: skipped as a no-op in CI mode unless `--no-ci` is passed, because every machine and CI job using the old password stops decrypting the repository.
+
+After it succeeds, update `MATCH_PASSWORD` everywhere it is set (`.env` files, CI secrets).
+
+### Options & Flags
+
+| Flag | `.env` Fallback / Default | Description |
+|:---|:---|:---|
+| `--old-password <pass>` | `MATCH_PASSWORD` | Current Match password. |
+| `--new-password <pass>` | — (required) | New Match password. |
+| `--dry-run` | `false` | Decrypt and re-encrypt locally to verify the current password, without pushing. |
+| `--silent` / `--no-silent` | `true` (silent) | Suppress verbose output. |
+| `--ci` / `--no-ci` | auto-detected | Override CI detection. |
+
+Plus the Git options of [`MatchStorageOptions`](/commands/overview#matchstorageoptions) (`--match-git-url`, `--match-git-branch`, `--match-git-token`); the current password is `--old-password`, not `--match-password`.
+
+### Examples
+
+```bash
+# Check that MATCH_PASSWORD decrypts every file, without pushing
+appitool match reencrypt --new-password "new_secret" --dry-run
+
+# Change the password (current one from MATCH_PASSWORD)
+appitool match reencrypt --new-password "new_secret" --no-silent
+
+# Pass the current password explicitly
+appitool match reencrypt --old-password "old_secret" --new-password "new_secret"
 ```

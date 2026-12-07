@@ -22,6 +22,8 @@
 | **V2 (Default for writes)** | `match_encrypted_v2__` | `AES-256-GCM` (Base64-encoded, 64-char lines) | PBKDF2-HMAC-SHA256 (10,000 iterations, 8-byte random salt, 24-byte AAD) | Used for all newly encrypted files |
 | **V1 (Legacy read support)** | `Salted__` | `AES-256-CBC` (Base64-encoded) | OpenSSL `EVP_BytesToKey` (MD5, SHA-256) or PBKDF2-HMAC-SHA256 fallback | Supported seamlessly during decryption |
 
+To change the repository password, run [`appitool match reencrypt`](/commands/match#appitool-match-reencrypt). It re-encrypts every file with the new password (as V2) in one commit, and pushes nothing if the current password fails on any file. Then update `MATCH_PASSWORD` everywhere it is set.
+
 ---
 
 ## Git Repository Structure

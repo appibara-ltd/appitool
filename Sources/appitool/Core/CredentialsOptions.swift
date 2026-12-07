@@ -290,8 +290,8 @@ struct NotificationOptions: ParsableArguments, Sendable {
     }
 }
 
-/// Reusable CLI options and environment resolution for Match Git storage.
-struct MatchStorageOptions: ParsableArguments, Sendable {
+/// Reusable CLI options and environment resolution for the Match Git repository (URL, branch, credentials).
+struct MatchGitOptions: ParsableArguments, Sendable {
     @Option(name: .long, help: "Git repository URL for Match storage (defaults to MATCH_GIT_URL in .env).")
     var matchGitUrl: String?
 
@@ -301,8 +301,41 @@ struct MatchStorageOptions: ParsableArguments, Sendable {
     @Option(name: .long, help: "Git authentication token or SSH private/deploy key (HTTPS PAT, or SSH key as file path, raw PEM, or Base64; defaults to MATCH_GIT_TOKEN, GITHUB_TOKEN, or GH_TOKEN in .env).")
     var matchGitToken: String?
 
+    /// Resolves the Match Git options by checking CLI flags first, falling back to environment variables.
+    func resolve() -> (gitUrl: String?, gitBranch: String, gitToken: String?) {
+        let resolvedGitUrl = matchGitUrl ?? EnvLoader.value(for: "MATCH_GIT_URL")
+        let resolvedGitBranch = matchGitBranch ?? EnvLoader.value(for: "MATCH_GIT_BRANCH") ?? "master"
+        let resolvedGitToken = matchGitToken
+            ?? EnvLoader.value(for: "MATCH_GIT_TOKEN")
+            ?? EnvLoader.value(for: "GITHUB_TOKEN")
+            ?? EnvLoader.value(for: "GH_TOKEN")
+        return (
+            gitUrl: resolvedGitUrl?.isEmpty == false ? resolvedGitUrl : nil,
+            gitBranch: resolvedGitBranch,
+            gitToken: resolvedGitToken?.isEmpty == false ? resolvedGitToken : nil
+        )
+    }
+
+    /// Returns the resolved Match Git options or throws a `ValidationError` when the URL is missing.
+    func require() throws -> (gitUrl: String, gitBranch: String, gitToken: String?) {
+        let resolved = resolve()
+        guard let gitUrl = resolved.gitUrl else {
+            throw ValidationError("Missing Git repository URL. Provide --match-git-url or configure MATCH_GIT_URL in .env.")
+        }
+        return (gitUrl: gitUrl, gitBranch: resolved.gitBranch, gitToken: resolved.gitToken)
+    }
+}
+
+/// Reusable CLI options and environment resolution for Match Git storage.
+struct MatchStorageOptions: ParsableArguments, Sendable {
+    @OptionGroup var git: MatchGitOptions
+
     @Option(name: .long, help: "Passphrase for Match AES encryption/decryption (defaults to MATCH_PASSWORD in .env).")
     var matchPassword: String?
+
+    var matchGitUrl: String? { git.matchGitUrl }
+    var matchGitBranch: String? { git.matchGitBranch }
+    var matchGitToken: String? { git.matchGitToken }
 
     /// Resolves Match storage options by checking CLI flags first, falling back to environment variables.
     func resolve() -> (
@@ -311,17 +344,12 @@ struct MatchStorageOptions: ParsableArguments, Sendable {
         gitToken: String?,
         password: String?
     ) {
-        let resolvedGitUrl = matchGitUrl ?? EnvLoader.value(for: "MATCH_GIT_URL")
-        let resolvedGitBranch = matchGitBranch ?? EnvLoader.value(for: "MATCH_GIT_BRANCH") ?? "master"
-        let resolvedGitToken = matchGitToken
-            ?? EnvLoader.value(for: "MATCH_GIT_TOKEN")
-            ?? EnvLoader.value(for: "GITHUB_TOKEN")
-            ?? EnvLoader.value(for: "GH_TOKEN")
+        let resolvedGit = git.resolve()
         let resolvedPassword = matchPassword ?? EnvLoader.value(for: "MATCH_PASSWORD")
         return (
-            gitUrl: resolvedGitUrl?.isEmpty == false ? resolvedGitUrl : nil,
-            gitBranch: resolvedGitBranch,
-            gitToken: resolvedGitToken?.isEmpty == false ? resolvedGitToken : nil,
+            gitUrl: resolvedGit.gitUrl,
+            gitBranch: resolvedGit.gitBranch,
+            gitToken: resolvedGit.gitToken,
             password: resolvedPassword?.isEmpty == false ? resolvedPassword : nil
         )
     }

@@ -5,10 +5,11 @@ import Foundation
 struct MatchCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "match",
-        abstract: "Syncs, nukes, or manages certificates, profiles, and Android keystores using Git storage.",
+        abstract: "Syncs, nukes, re-encrypts, or manages certificates, profiles, and Android keystores using Git storage.",
         subcommands: [
             MatchIOSCommand.self,
             MatchAndroidCommand.self,
+            MatchReencryptCommand.self,
         ]
     )
 }

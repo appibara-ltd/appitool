@@ -24,6 +24,41 @@ package struct MatchEncryption: Sendable {
         }
     }
 
+    /// Re-encrypts every encrypted match file in the directory with `newPassword` (Match V2, AES-256-GCM) and
+    /// returns the re-encrypted paths. Unencrypted files are left untouched.
+    ///
+    /// All files are decrypted in memory with `oldPassword` before anything is written, so a wrong old password or a
+    /// corrupted file changes nothing. Each new ciphertext is decrypted again with `newPassword` and compared with
+    /// the original plaintext before it is written.
+    package func reencryptDirectory(_ directoryPath: String, oldPassword: String, newPassword: String) async throws -> [String] {
+        var plaintexts: [(path: String, data: Data)] = []
+        for path in findMatchFiles(in: directoryPath).sorted() {
+            let rawContent = try Data(contentsOf: URL(fileURLWithPath: path))
+            let fileName = URL(fileURLWithPath: path).lastPathComponent
+            let (format, payload) = detectFormat(data: rawContent)
+            guard format.isEncrypted, let payload else { continue }
+            let plaintext = format.isV2
+                ? try decryptV2(encryptedPayload: payload, password: oldPassword, fileName: fileName)
+                : try await decryptV1(encryptedPayload: payload, password: oldPassword, fileName: fileName)
+            plaintexts.append((path, plaintext))
+        }
+
+        var reencrypted: [(path: String, data: Data)] = []
+        for (path, plaintext) in plaintexts {
+            let fileName = URL(fileURLWithPath: path).lastPathComponent
+            let ciphertext = try encryptV2(data: plaintext, password: newPassword)
+            guard try decryptV2(encryptedPayload: ciphertext, password: newPassword, fileName: fileName) == plaintext else {
+                throw MatchError.encryptionFailed("Re-encrypted '\(fileName)' does not decrypt back to its original content.")
+            }
+            reencrypted.append((path, ciphertext.base64EncodedData(options: .lineLength64Characters)))
+        }
+
+        for (path, data) in reencrypted {
+            try data.write(to: URL(fileURLWithPath: path), options: .atomic)
+        }
+        return reencrypted.map(\.path)
+    }
+
     package enum EncryptionFormat: String, Sendable, Equatable {
         case v2 = "v2"
         case v1 = "v1"

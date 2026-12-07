@@ -78,7 +78,7 @@ enum AgentSkill {
 
     ## Conventions
 
-    - Store commands are `<store> <resource> <action>`: `appitool apple users list`, `appitool google metadata upload`. There are no dashed actions such as `list-users`. Some groups are nested deeper (`appitool firebase firestore query`), and `match` always needs `ios` or `android`, then defaults to `sync`: `appitool match ios` runs `match ios sync`.
+    - Store commands are `<store> <resource> <action>`: `appitool apple users list`, `appitool google metadata upload`. There are no dashed actions such as `list-users`. Some groups are nested deeper (`appitool firebase firestore query`), and `match` needs `ios` or `android`, which default to `sync` (`appitool match ios` runs `match ios sync`), or `reencrypt` to change the repository password.
     - Values are always options, never positional: `appitool apple metadata upload -f ./store/apple`, not `appitool apple metadata upload ./store/apple`, and `appitool firebase firestore get --path users/alice`.
     - Single-letter options mean the same thing in every command: `-d` distribution, `-p` platform, `-b` bundle-id, `-t` type, `-s` scheme, `-c` configuration, `-l` limit, `-o` output, `-e` email, `-f` file, `-r` roles, `-m` message, `-n` name, `-g` google-key, `-k` keystore, `-w` where (a Firestore query filter such as `-w 'status == active'`). Every other option is long-only, such as `--locale`, `--app-version`, `--package-name`, and `--dry-run`.
     - Credentials and defaults come from environment variables or a `.env` file in the current directory, for example `APPLE_KEY_ID`, `APPLE_ISSUER_ID`, `APPLE_KEY`, `APPLE_BUNDLE_ID`, `GOOGLE_KEY`, `GOOGLE_PACKAGE_NAME`, and `MATCH_PASSWORD`. The configuration page lists them all.

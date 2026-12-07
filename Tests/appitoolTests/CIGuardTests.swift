@@ -167,6 +167,23 @@ struct CIGuardTests {
         #expect(syncDefaultIOS.type == "adhoc")
         #expect(syncDefaultIOS.isDestructive == false)
 
+        let reencrypt = try #require(try appitool.parseAsRoot([
+            "match", "reencrypt", "--old-password", "old", "--new-password", "new", "--dry-run", "--match-git-url", "git@example.com:org/certs.git",
+        ]) as? MatchReencryptCommand)
+        #expect(reencrypt.oldPassword == "old")
+        #expect(reencrypt.newPassword == "new")
+        #expect(reencrypt.dryRun == true)
+        #expect(reencrypt.matchGit.matchGitUrl == "git@example.com:org/certs.git")
+        #expect(reencrypt.isDestructive == true)
+        #expect(reencrypt.destructiveCommandDescription == "match reencrypt")
+        #expect(reencrypt.ciSkipResolution(environment: ["CI": "true"])?.isCI == true)
+        #expect(MatchReencryptCommand.resolveOldPassword("explicit") == "explicit")
+        // --new-password is required, and the current password is --old-password (no --match-password alias).
+        #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["match", "reencrypt", "--old-password", "old"]) }
+        #expect(throws: (any Error).self) {
+            _ = try appitool.parseAsRoot(["match", "reencrypt", "--new-password", "new", "--match-password", "old"])
+        }
+
         // `match` has no default platform: ios or android must be given.
         #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["--ci", "match", "--type", "appstore"]) }
         #expect(!(try appitool.parseAsRoot(["match"]) is MatchIOSSyncCommand))

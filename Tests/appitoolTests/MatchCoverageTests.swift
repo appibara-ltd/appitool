@@ -198,6 +198,61 @@ struct MatchEncryptionCoverageTests {
         // Missing directory yields no files.
         try enc.encryptDirectory(dir.appendingPathComponent("nope").path, password: "pw")
     }
+
+    @Test("reencryptDirectory moves V1 and V2 files to the new password and leaves plain files alone")
+    func reencryptDirectory() async throws {
+        let dir = try TestFiles.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fm = FileManager.default
+        let certs = dir.appendingPathComponent("certs/distribution")
+        let android = dir.appendingPathComponent("android/release")
+        try fm.createDirectory(at: certs, withIntermediateDirectories: true)
+        try fm.createDirectory(at: android, withIntermediateDirectories: true)
+
+        let v2File = certs.appendingPathComponent("ABC.cer")
+        let v1File = certs.appendingPathComponent("legacy.p12")
+        let json = android.appendingPathComponent("com.example.app.json")
+        let plainPem = certs.appendingPathComponent("plain.pem")
+        try MatchFixtures.derPayload.write(to: v2File)
+        try enc.encryptFile(atPath: v2File.path, password: "old")
+        try MatchFixtures.v1Encrypt(MatchFixtures.derPayload, password: "old", derivation: .sha256).write(to: v1File)
+        try Data(#"{"alias":"key"}"#.utf8).write(to: json)
+        try enc.encryptFile(atPath: json.path, password: "old")
+        let plainContent = Data("-----BEGIN CERTIFICATE-----\nabc".utf8)
+        try plainContent.write(to: plainPem)
+
+        let changed = try await enc.reencryptDirectory(dir.path, oldPassword: "old", newPassword: "new")
+        #expect(Set(changed.map { URL(fileURLWithPath: $0).lastPathComponent }) == ["ABC.cer", "legacy.p12", "com.example.app.json"])
+        #expect(try Data(contentsOf: plainPem) == plainContent)
+        #expect(enc.detectFormat(atPath: v1File.path) == .v2)
+
+        // The old password no longer works; the new one restores the original content.
+        await #expect(throws: (any Error).self) {
+            try await enc.decryptFile(atPath: v2File.path, password: "old")
+        }
+        try await enc.decryptDirectory(dir.path, password: "new")
+        #expect(try Data(contentsOf: v2File) == MatchFixtures.derPayload)
+        #expect(try Data(contentsOf: v1File) == MatchFixtures.derPayload)
+        #expect(try Data(contentsOf: json) == Data(#"{"alias":"key"}"#.utf8))
+    }
+
+    @Test("reencryptDirectory with a wrong old password changes nothing")
+    func reencryptDirectoryWrongPassword() async throws {
+        let dir = try TestFiles.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let first = dir.appendingPathComponent("a.cer")
+        let second = dir.appendingPathComponent("b.cer")
+        try MatchFixtures.derPayload.write(to: first)
+        try enc.encryptFile(atPath: first.path, password: "old")
+        try MatchFixtures.derPayload.write(to: second)
+        try enc.encryptFile(atPath: second.path, password: "other")
+        let before = try [Data(contentsOf: first), Data(contentsOf: second)]
+
+        await #expect(throws: (any Error).self) {
+            _ = try await enc.reencryptDirectory(dir.path, oldPassword: "old", newPassword: "new")
+        }
+        #expect(try [Data(contentsOf: first), Data(contentsOf: second)] == before)
+    }
 }
 
 // MARK: - Models
