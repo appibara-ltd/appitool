@@ -81,7 +81,6 @@ struct MatchAndroidSyncCommand: BaseCommand {
                 Log("   Package:      ".dim + "\(targetPackage)".bold)
                 Log("   Build Type:   ".dim + "\(resolvedBuildType.rawValue)")
                 Log("   Keystore:     ".dim + "\(result.keystorePath)".green)
-                Log("   Key Alias:    ".dim + "\(result.alias)")
             }
         }
     }

@@ -252,7 +252,6 @@ public struct GradleTask: Task {
             Log("   Working Dir: ".dim + "\(workingDirectory)".dim)
             if let signing = input.signing {
                 Log("   Keystore:    ".dim + "\(signing.storeFile)".yellow)
-                Log("   Key Alias:   ".dim + "\(signing.keyAlias)".yellow)
             }
         }
 

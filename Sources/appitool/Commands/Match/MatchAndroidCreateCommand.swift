@@ -110,7 +110,6 @@ struct MatchAndroidCreateCommand: BaseCommand {
         Log("\n🎉 Keystore created and added to Match storage!".green.bold)
         Log("   Package:      ".dim + "\(targetPackage)".bold)
         Log("   Build Type:   ".dim + "\(buildType.rawValue)")
-        Log("   Key Alias:    ".dim + "\(result.alias)")
         Log("   Keystore:     ".dim + "\(result.keystorePath)".green)
         if let outputURL {
             Log("   Copy:         ".dim + "\(outputURL.path)".green)
