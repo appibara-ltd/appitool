@@ -28,6 +28,8 @@ Artifacts are written under `~/.appitool/ios/<BundleId>/build/<version>_<build>[
 | `-c, --configuration <name>` | `XCODE_CONFIGURATION` or `Release` | Build configuration (`Debug`, `Release`). |
 | `--team-id <id>` | `APPLE_TEAM_ID` | Apple Developer Team ID. |
 | `--codesigning-identity <id>` | — | Code signing identity override (e.g., `"Apple Distribution"`, `"Apple Development"`). |
+| `--simulator` | `false` | Build a `.app` for the iOS Simulator (`xcodebuild build -sdk iphonesimulator`, signed to run locally) instead of an archive and IPA. Cannot be used with `--skip-build-archive` or `--skip-package-ipa`. See [Simulator builds](#simulator-builds). |
+| `--simulator-signing <local\|development>` | `local` | How `--simulator` signs the app. `local` signs ad hoc; `development` signs with the Apple Development certificate in the keychain (or `--codesigning-identity`) and `--team-id`. Only with `--simulator`. |
 | `--clean` | `false` | Clean build folder before building. |
 | `--skip-build-archive` | `false` | Skip compiling `.xcarchive` and export an IPA from the latest `.xcarchive` found under `~/.appitool/ios/<BundleId>/build/`. |
 | `--skip-package-ipa` | `false` | Only compile `.xcarchive` and skip IPA packaging. |
@@ -37,6 +39,12 @@ Artifacts are written under `~/.appitool/ios/<BundleId>/build/<version>_<build>[
 | `--xcodebuild-formatter <cmd>` | `XCODEBUILD_FORMATTER` or `xcbeautify --renderer github-actions` | Formatter command piped from `xcodebuild` output. |
 
 Plus [`AppleCredentialsOptions`](/commands/overview#applecredentialsoptions) (`--apple-key-id`, `--apple-issuer-id`, `--apple-key`).
+
+### Simulator builds
+
+`--simulator` builds the scheme for the iOS Simulator and signs it to run locally (`CODE_SIGN_IDENTITY=-`), so no certificate, provisioning profile or Apple account is needed. The ad hoc signature carries the target's entitlements, which the simulator's keychain checks: without them Firebase Auth, Sign in with Apple and other keychain users fail. It uses the same DerivedData and `SourcePackages` folders as an archive build, takes the build configuration from `-c, --configuration`, and requires exactly one `.app` in `~/.appitool/ios/<BundleId>/derivedData/Build/Products/<Configuration>-iphonesimulator/`. The app stays there, and its path is printed at the end; the folder name tells a Release build from a Debug one, and the next build replaces it. Pass it to [`compliance check --simulator-app`](/commands/compliance#runtime-checks) to run the runtime checks on it.
+
+`--simulator-signing development` signs the app with your Apple Development certificate instead, the way an ad hoc build signs with the ad hoc certificate. The certificate must be in the keychain first, for example from `appitool match ios -t development`; the identity defaults to `Apple Development` (override it with `--codesigning-identity`), and the team comes from `--team-id` or `APPLE_TEAM_ID`. The simulator needs no provisioning profile either way, and both ways embed the entitlements, so `local` is the default because it needs no credentials.
 
 ### Examples
 
@@ -49,6 +57,14 @@ appitool build ios -d adhoc --clean --allow-provisioning-updates
 
 # Re-export IPA from the most recent existing .xcarchive
 appitool build ios -d adhoc --skip-build-archive
+
+# Build a simulator app and run the runtime checks on it
+appitool build ios --simulator -s MyApp
+
+# Same, signed with the development certificate
+appitool match ios -t development
+appitool build ios --simulator --simulator-signing development -s MyApp
+appitool compliance check --simulator-app ~/.appitool/ios/com.example.app/derivedData/Build/Products/Release-iphonesimulator/MyApp.app -o report.md
 ```
 
 ---

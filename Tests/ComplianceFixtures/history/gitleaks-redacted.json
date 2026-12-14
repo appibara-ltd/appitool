@@ -1,0 +1,82 @@
+[
+  {
+    "RuleID": "aws-access-token",
+    "Description": "Identified a pattern that may indicate AWS credentials.",
+    "StartLine": 12,
+    "EndLine": 12,
+    "StartColumn": 18,
+    "EndColumn": 37,
+    "Match": "REDACTED",
+    "Secret": "REDACTED",
+    "File": "ios/App/Config.swift",
+    "SymlinkFile": "",
+    "Commit": "3F2A9C1D8E7B6A5948372615F0E1D2C3B4A59687",
+    "Entropy": 3.6,
+    "Author": "Example Developer",
+    "Email": "developer@example.com",
+    "Date": "2025-03-14T10:22:31Z",
+    "Message": "add upload config",
+    "Tags": [],
+    "Fingerprint": "3f2a9c1d8e7b6a5948372615f0e1d2c3b4a59687:ios/App/Config.swift:aws-access-token:12"
+  },
+  {
+    "RuleID": "aws-access-token",
+    "Description": "Identified a pattern that may indicate AWS credentials.",
+    "StartLine": 14,
+    "EndLine": 14,
+    "Match": "REDACTED",
+    "Secret": "REDACTED",
+    "File": "ios/App/Config.swift",
+    "Commit": "3f2a9c1d8e7b6a5948372615f0e1d2c3b4a59687",
+    "Date": "2025-03-14T10:22:31Z",
+    "Fingerprint": "3f2a9c1d8e7b6a5948372615f0e1d2c3b4a59687:ios/App/Config.swift:aws-access-token:14"
+  },
+  {
+    "RuleID": "Stripe-Access-Token",
+    "Match": "STRIPE_SECRET_KEY = \"REDACTED\"",
+    "Secret": "REDACTED",
+    "File": "src/payments/keys.ts",
+    "Commit": "a1b2c3d4e5f6",
+    "Date": "2025-06-02T08:00:00Z"
+  },
+  {
+    "RuleID": "generic-api-key",
+    "Match": "EXPO_PUBLIC_MIXPANEL_TOKEN=REDACTED",
+    "Secret": "REDACTED",
+    "File": ".env.dev",
+    "Commit": "5e6f7a8b9c0d",
+    "Date": "2025-05-10T12:00:00Z"
+  },
+  {
+    "RuleID": "generic api key!",
+    "Match": "REDACTED",
+    "Secret": "REDACTED",
+    "File": ".env.production",
+    "Commit": "0badc0ffee11",
+    "Date": "2025-07-21T17:45:09Z"
+  },
+  {
+    "RuleID": "generic-api-key",
+    "Match": "REDACTED",
+    "Secret": "REDACTED",
+    "File": "ios/Podfile.lock",
+    "Commit": "1234567abcdef",
+    "Date": "2025-01-05T09:00:00Z"
+  },
+  {
+    "RuleID": "gcp-api-key",
+    "Match": "REDACTED",
+    "Secret": "REDACTED",
+    "File": "ios/App/GoogleService-Info.plist",
+    "Commit": "7654321fedcba",
+    "Date": "2025-01-05T09:00:00Z"
+  },
+  {
+    "RuleID": "private-key",
+    "Match": "REDACTED",
+    "Secret": "REDACTED",
+    "File": "certs/push.pem",
+    "Commit": "not-a-commit",
+    "Date": "2025-02-01T00:00:00Z"
+  }
+]

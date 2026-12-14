@@ -466,7 +466,7 @@ All `assets` subcommands (except `types` and `specs`) accept shared app-resoluti
 
 | Option | Default / `.env` Fallback | Description |
 |:---|:---|:---|
-| `-b, --bundle-id <id>` | `APPLE_BUNDLE_ID` or auto-detected from Xcode project | Target application bundle identifier |
+| `-b, --bundle-id <id>` | `APPLE_BUNDLE_ID`, else the Xcode project, else the Expo config | Target application bundle identifier |
 | `--app-id <id>` | — | Numeric App Store Connect App ID (takes precedence over `--bundle-id`) |
 | `-p, --platform <platform>` | `ios` | Target platform (`ios`, `macos`, `tvos`, `visionos`) |
 | `--app-version <ver>` | Auto-selects editable version (or latest for `list`) | Explicit App Store version string (e.g. `1.2.0`) |

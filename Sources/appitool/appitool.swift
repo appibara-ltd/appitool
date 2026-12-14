@@ -11,6 +11,7 @@ struct appitool: AsyncParsableCommand {
             BuildCommand.self,
             CleanCommand.self,
             CheckCommand.self,
+            ComplianceCommand.self,
             FlowCommand.self,
             KokonoCommand.self,
             SlackCommand.self,
@@ -26,6 +27,7 @@ struct appitool: AsyncParsableCommand {
             SkillsCommand.self,
         ]
     )
+
     @OptionGroup
     var ciOptions: GlobalCIOptions
 

@@ -64,7 +64,7 @@ Registers an app in the project and waits for Firebase to finish creating it, th
 | Option | Default | Description |
 |:---|:---|:---|
 | `-p, --platform <platform>` | **Required** | `ios`, `android`, or `web`. |
-| `-b, --bundle-id <id>` | `APPLE_BUNDLE_ID` / Xcode project | iOS bundle identifier (`-p ios` only). |
+| `-b, --bundle-id <id>` | `APPLE_BUNDLE_ID` / Xcode project / Expo config | iOS bundle identifier (`-p ios` only). |
 | `--package-name <name>` | `GOOGLE_PACKAGE_NAME` / Android project | Android package name (`-p android` only). |
 | `-n, --name <display>` | — | Display name in Firebase (required for `-p web`). |
 | `--app-store-id <id>` | — | Apple ID of the app in the App Store (`-p ios` only). |

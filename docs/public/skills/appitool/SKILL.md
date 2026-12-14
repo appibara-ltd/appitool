@@ -1,6 +1,6 @@
 ---
 name: appitool
-description: Use when a task involves the appitool CLI (alias aptl) - building, code signing (match), or releasing (flow) iOS and Android apps, managing App Store Connect, Google Play Console, or Firebase resources such as apps, versions, profiles, certificates, devices, users, screenshots, store metadata, App Distribution, Auth, and Firestore, inspecting a local iOS or Android project, rendering store marketing images, writing release notes from git, sending Slack or KokoNo push notifications, or signing and verifying build provenance.
+description: Use when a task involves the appitool CLI (alias aptl) - building, code signing (match), or releasing (flow) iOS and Android apps, managing App Store Connect, Google Play Console, or Firebase resources such as apps, versions, profiles, certificates, devices, users, screenshots, store metadata, App Distribution, Auth, and Firestore, checking an iOS project or built app against the App Store Review Guidelines before submission (compliance), inspecting a local iOS or Android project, rendering store marketing images, writing release notes from git, sending Slack or KokoNo push notifications, or signing and verifying build provenance.
 ---
 
 # appitool
@@ -14,7 +14,7 @@ appitool is a Swift CLI for iOS and Android builds, code signing, and releases, 
    - Index of all pages: https://appitool.appibara.com/llms.txt
    - Everything in one plain-text file: https://appitool.appibara.com/llms-full.txt
    - All commands and shared options: https://appitool.appibara.com/commands/overview
-   - One command: https://appitool.appibara.com/commands/<command>, where `<command>` is one of flow, build, check (latest store and distribution build info), match, apple, google, firebase, inspect (local project metadata), marketing (render store marketing images from a layout and a content JSON; `appitool marketing schema` lists every JSON key with its type), clean, notes (release notes from git), kokono (KokoNo push notifications), slack, self-update, attestation (verify build provenance, manage signing keys), skills
+   - One command: https://appitool.appibara.com/commands/<command>, where `<command>` is one of flow, build, check (latest store and distribution build info), compliance (App Store review rejection risks: `compliance check` scans a project, a built app or a simulator run, `compliance review` prepares the semantic review), match, apple, google, firebase, inspect (local project metadata), marketing (render store marketing images from a layout and a content JSON; `appitool marketing schema` lists every JSON key with its type), clean, notes (release notes from git), kokono (KokoNo push notifications), slack, self-update, attestation (verify build provenance, manage signing keys), skills
    - Environment variables and `.env`: https://appitool.appibara.com/guide/configuration
 
 ## Conventions
@@ -28,5 +28,6 @@ appitool is a Swift CLI for iOS and Android builds, code signing, and releases, 
 
 - When a state-changing command offers `--dry-run` (uploads, downloads, deletes, syncs), run it first, show the plan, and continue only if it matches what was asked.
 - Never put secrets (key contents, passwords, tokens) on the command line or in output. Use environment variables or `.env`. Passing a file path is fine, for example `-g ./service-account.json` or `-k ./release.keystore`.
+- `appitool compliance review --send` sends a redacted extract of the project's source and store listing to an outside model. Run it only when the user asked for that; without `--send`, answer `review-prompt.md` yourself.
 - Destructive commands are skipped in CI mode (`--ci`, or detected from CI environment variables). Add `--no-ci` only when the user asked for that destructive action.
 - When a command fails, read its error and hint and fix the cause instead of retrying the same command.

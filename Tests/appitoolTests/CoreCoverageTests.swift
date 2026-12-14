@@ -136,6 +136,60 @@ struct CoreHelpersCoverageTests {
         _ = AppIdentifierResolver.firebaseAppId(explicit: nil, platform: nil)
     }
 
+    @Test("Expo projects: the bundle ID comes from a plain string in app.config.*, else app.json")
+    func expoBundleId() throws {
+        let dir = try TestFiles.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        func write(_ name: String, _ text: String) throws { try text.write(to: dir.appendingPathComponent(name), atomically: true, encoding: .utf8) }
+        func remove(_ name: String) { try? FileManager.default.removeItem(at: dir.appendingPathComponent(name)) }
+
+        #expect(AppIdentifierResolver.expoBundleId(in: dir) == .none)
+        try write("app.json", #"{"expo": {"name": "Demo", "ios": {"bundleIdentifier": "com.example.json"}}}"#)
+        #expect(AppIdentifierResolver.expoBundleId(in: dir) == .found("com.example.json", file: "app.json"))
+        try write("app.json", #"{"ios": {"bundleIdentifier": "com.example.top"}}"#)
+        #expect(AppIdentifierResolver.expoBundleId(in: dir) == .found("com.example.top", file: "app.json"))
+
+        // A config script wins; comments and a URL in a string do not confuse it.
+        try write("app.config.ts", """
+        // bundleIdentifier: "com.example.old",
+        export default {
+          name: "Demo", // https://example.com
+          owner: "https://expo.dev/x",
+          ios: { bundleIdentifier: 'com.example.ts', supportsTablet: true },
+          /* ios: { bundleIdentifier: "com.example.commented" } */
+        };
+        """)
+        #expect(AppIdentifierResolver.expoBundleId(in: dir) == .found("com.example.ts", file: "app.config.ts"))
+
+        // An environment switch, a variable or a template is not guessed.
+        // The strings written there are listed for the notice; none is picked.
+        try write("app.config.ts", "export default { ios: { bundleIdentifier: IS_PROD ? 'com.example' : \"com.example.dev\", supportsTablet: true } };")
+        #expect(AppIdentifierResolver.expoBundleId(in: dir) == .notLiteral(file: "app.config.ts", candidates: ["com.example", "com.example.dev"]))
+        try write("app.config.ts", "export default { ios: { bundleIdentifier: `com.example.${variant}` } };")
+        #expect(AppIdentifierResolver.expoBundleId(in: dir) == .notLiteral(file: "app.config.ts", candidates: []))
+        try write("app.config.ts", "const a = { ios: { bundleIdentifier: 'com.example' } };\nconst b = { ios: { bundleIdentifier: 'com.example.dev' } };\nconst c = { ios: { bundleIdentifier: 'com.example' } };")
+        #expect(AppIdentifierResolver.expoBundleId(in: dir) == .notLiteral(file: "app.config.ts", candidates: ["com.example", "com.example.dev"]))
+        try write("app.config.ts", "export default { ios: { bundleIdentifier: BUNDLE_ID } };")
+        #expect(AppIdentifierResolver.expoBundleId(in: dir) == .notLiteral(file: "app.config.ts", candidates: []))
+
+        // A script that sets no bundle ID leaves app.json's.
+        try write("app.config.ts", "export default ({ config }) => ({ ...config, name: 'Demo' });")
+        #expect(AppIdentifierResolver.expoBundleId(in: dir) == .found("com.example.top", file: "app.json"))
+        remove("app.config.ts")
+        try write("app.config.js", #"module.exports = { expo: { ios: { "bundleIdentifier": "com.example.js" } } };"#)
+        #expect(AppIdentifierResolver.expoBundleId(in: dir) == .found("com.example.js", file: "app.config.js"))
+    }
+
+    @Test("with no option, APPLE_BUNDLE_ID or Xcode project, the resolver reads the Expo config")
+    func expoResolver() async throws {
+        let dir = try TestFiles.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try #"{"expo": {"ios": {"bundleIdentifier": "com.example.expo"}}}"#.write(to: dir.appendingPathComponent("app.json"), atomically: true, encoding: .utf8)
+        let fromEnv = CLIValues.trimmedNonEmpty(EnvLoader.value(for: "APPLE_BUNDLE_ID"))
+        #expect(await AppIdentifierResolver.iosBundleId(explicit: nil, projectRoot: dir) == (fromEnv ?? "com.example.expo"))
+        #expect(await AppIdentifierResolver.iosBundleId(explicit: nil, projectRoot: dir, detectFromProject: false) == fromEnv)
+    }
+
     @Test("??= assigns only when nil, for optional and non-optional right-hand sides")
     func operators() {
         var a: Int? = nil

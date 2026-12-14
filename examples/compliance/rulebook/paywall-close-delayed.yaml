@@ -1,0 +1,9 @@
+id: paywall-close-delayed
+guideline: "3.1.2"
+title: The paywall's close button is hidden or delayed
+severity: block
+risk: high
+sources: ["App Store Review Guidelines: https://developer.apple.com/app-store/review/guidelines/", "patterns seen in apps' code that App Review rejected"]
+checks:
+  - { by: code, severity: warn }
+fix: Show the close button at once, in a normal size and place. The user must be able to leave the purchase screen without waiting or searching.

@@ -18,6 +18,14 @@ public struct XcodeBuildTask: Task {
         case automatic
     }
 
+    /// How a simulator build is signed.
+    public enum SimulatorSigning: String, Sendable, CaseIterable {
+        /// Ad hoc "Sign to Run Locally" (`CODE_SIGN_IDENTITY=-`): no certificate needed.
+        case local
+        /// The Apple Development certificate from the keychain (for example from `match ios -t development`).
+        case development
+    }
+
     /// Configuration input for `XcodeBuildTask`.
     public struct Input: Sendable {
         /// Path to the `.xcworkspace` file (if building with workspace).
@@ -47,6 +55,12 @@ public struct XcodeBuildTask: Task {
         /// Directory for Swift Package Manager checkouts (`-clonedSourcePackagesDirPath`).
         /// When nil, Xcode uses `<derivedData>/SourcePackages`.
         public let sourcePackagesPath: String?
+
+        /// Whether to build a `.app` for the iOS Simulator, signed to run locally, instead of archiving and exporting an IPA.
+        public let simulator: Bool
+
+        /// How a simulator build is signed. Defaults to `.local`.
+        public let simulatorSigning: SimulatorSigning
 
         /// Whether to skip the archive compilation step (e.g., when packaging an existing archive).
         public let skipBuildArchive: Bool
@@ -106,6 +120,8 @@ public struct XcodeBuildTask: Task {
             archivePath: String? = nil,
             derivedDataPath: String? = nil,
             sourcePackagesPath: String? = nil,
+            simulator: Bool = false,
+            simulatorSigning: SimulatorSigning = .local,
             skipBuildArchive: Bool = false,
             skipPackageIpa: Bool = false,
             clean: Bool = false,
@@ -132,6 +148,8 @@ public struct XcodeBuildTask: Task {
             self.archivePath = archivePath
             self.derivedDataPath = derivedDataPath
             self.sourcePackagesPath = sourcePackagesPath
+            self.simulator = simulator
+            self.simulatorSigning = simulatorSigning
             self.skipBuildArchive = skipBuildArchive
             self.skipPackageIpa = skipPackageIpa
             self.clean = clean
@@ -162,6 +180,9 @@ public struct XcodeBuildTask: Task {
         /// Path to generated `.dSYM.zip` file (if symbols were exported or discovered).
         public let dsymPath: String?
 
+        /// Path to the iOS Simulator `.app` in derived data (simulator builds only).
+        public let appPath: String?
+
         /// Directory containing all output artifacts.
         public let outputDirectory: String
 
@@ -169,11 +190,13 @@ public struct XcodeBuildTask: Task {
             archivePath: String? = nil,
             ipaPath: String? = nil,
             dsymPath: String? = nil,
+            appPath: String? = nil,
             outputDirectory: String
         ) {
             self.archivePath = archivePath
             self.ipaPath = ipaPath
             self.dsymPath = dsymPath
+            self.appPath = appPath
             self.outputDirectory = outputDirectory
         }
     }
@@ -190,6 +213,8 @@ public struct XcodeBuildTask: Task {
         case exportFailed(exitCode: Int32, output: String)
         case ipaNotFound(expectedPath: String)
         case ambiguousIpa(paths: [String])
+        case simulatorBuildFailed(exitCode: Int32, output: String)
+        case simulatorAppNotFound(path: String, found: [String])
         case plistSerializationFailed(String)
 
         public var errorDescription: String? {
@@ -215,6 +240,11 @@ public struct XcodeBuildTask: Task {
                 return "Exported IPA file was not found in directory: \(path)"
             case .ambiguousIpa(let paths):
                 return "Export produced multiple IPA files, cannot determine which one to use: \(paths.joined(separator: ", "))"
+            case .simulatorBuildFailed(let code, let output):
+                return "xcodebuild build for the iOS Simulator failed with exit code \(code):\n\(output)"
+            case .simulatorAppNotFound(let path, let found):
+                let list = found.isEmpty ? "none" : found.joined(separator: ", ")
+                return "The simulator build must produce exactly one .app in \(path) (found \(list))"
             case .plistSerializationFailed(let message):
                 return "Failed to generate ExportOptions.plist: \(message)"
             }
@@ -227,8 +257,10 @@ public struct XcodeBuildTask: Task {
     public func run(_ input: Input) async throws -> Output {
         let fileManager = FileManager.default
 
-        // 1. Ensure output directory exists
-        try fileManager.createDirectory(atPath: input.outputDirectory, withIntermediateDirectories: true)
+        // 1. Ensure output directory exists (a simulator build leaves its app in derived data)
+        if !input.simulator {
+            try fileManager.createDirectory(atPath: input.outputDirectory, withIntermediateDirectories: true)
+        }
 
         let resolvedScheme: String
         if !input.skipBuildArchive {
@@ -254,6 +286,11 @@ public struct XcodeBuildTask: Task {
             resolvedScheme = outputName
         } else {
             throw XcodeBuildError.missingScheme
+        }
+
+        if input.simulator {
+            let appPath = try await executeSimulatorBuild(input: input, scheme: resolvedScheme)
+            return Output(appPath: appPath, outputDirectory: input.outputDirectory)
         }
 
         let baseName = input.outputName ?? resolvedScheme
@@ -652,6 +689,116 @@ public struct XcodeBuildTask: Task {
         if !input.silent {
             Log("🟢 Xcode archive created at \(archivePath)".dim)
         }
+    }
+
+    // MARK: - Simulator Build
+
+    /// Arguments for an `xcodebuild build` for the iOS Simulator. By default it is signed to run
+    /// locally: an ad hoc signature (`-`) needs no certificate or provisioning profile, and it embeds
+    /// the target's entitlements. Without them the keychain refuses the app (`errSecMissingEntitlement`),
+    /// which breaks Firebase Auth, Sign in with Apple and keychain storage on the simulator.
+    /// `.development` signs with the Apple Development certificate (or `codesigningIdentity`) and the
+    /// team instead; the simulator still needs no provisioning profile.
+    internal static func simulatorBuildArguments(input: Input, scheme: String, derivedDataPath: String) -> [String] {
+        var arguments: [String] = []
+        if let workspace = input.workspace {
+            arguments.append(contentsOf: ["-workspace", workspace])
+        } else if let project = input.project {
+            arguments.append(contentsOf: ["-project", project])
+        }
+        arguments.append(contentsOf: [
+            "-scheme", scheme,
+            "-configuration", input.configuration,
+            "-destination", "generic/platform=iOS Simulator",
+            "-sdk", "iphonesimulator",
+            "-derivedDataPath", derivedDataPath,
+        ])
+        if let sourcePackagesPath = input.sourcePackagesPath, !sourcePackagesPath.isEmpty,
+           !input.xcargs.contains("-clonedSourcePackagesDirPath") {
+            arguments.append(contentsOf: ["-clonedSourcePackagesDirPath", sourcePackagesPath])
+        }
+        if input.clean {
+            arguments.append("clean")
+        }
+        arguments.append("build")
+        arguments.append(contentsOf: simulatorSigningArguments(input: input))
+        if let buildNumber = input.buildNumber, !buildNumber.isEmpty {
+            arguments.append("CURRENT_PROJECT_VERSION=\(buildNumber)")
+        }
+        if let marketingVersion = input.marketingVersion, !marketingVersion.isEmpty {
+            arguments.append("MARKETING_VERSION=\(marketingVersion)")
+        }
+        arguments.append(contentsOf: input.xcargs)
+        return arguments
+    }
+
+    /// Build settings that sign a simulator build, by `input.simulatorSigning`.
+    internal static func simulatorSigningArguments(input: Input) -> [String] {
+        var arguments: [String] = []
+        switch input.simulatorSigning {
+        case .local:
+            arguments.append("CODE_SIGN_IDENTITY=-")
+        case .development:
+            let identity = input.codesigningIdentity.flatMap { $0.isEmpty ? nil : $0 } ?? "Apple Development"
+            arguments.append("CODE_SIGN_IDENTITY=\(identity)")
+            if let teamId = input.exportTeamId, !teamId.isEmpty {
+                arguments.append("DEVELOPMENT_TEAM=\(teamId)")
+            }
+        }
+        arguments.append(contentsOf: [
+            "CODE_SIGN_STYLE=Manual",
+            "PROVISIONING_PROFILE_SPECIFIER=",
+            "PROVISIONING_PROFILE=",
+        ])
+        return arguments
+    }
+
+    /// The `.app` bundles with an `Info.plist` directly inside a products folder, sorted by name.
+    internal static func simulatorApps(in productsDirectory: URL) -> [URL] {
+        let fileManager = FileManager.default
+        let items = (try? fileManager.contentsOfDirectory(at: productsDirectory, includingPropertiesForKeys: nil)) ?? []
+        return items
+            .filter { $0.pathExtension == "app" && fileManager.fileExists(atPath: $0.appendingPathComponent("Info.plist").path) }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    /// Builds the scheme for the iOS Simulator, signed to run locally, and returns the path of the one
+    /// `.app` it produces in `<derivedData>/Build/Products/<Configuration>-iphonesimulator`. The app
+    /// stays there (the folder name tells a Release build from a Debug one) until the next build.
+    private func executeSimulatorBuild(input: Input, scheme: String) async throws -> String {
+        guard input.workspace != nil || input.project != nil else {
+            throw XcodeBuildError.missingWorkspaceOrProject
+        }
+        let derivedDataPath = CLIValues.trimmedNonEmpty(input.derivedDataPath)
+            ?? URL(fileURLWithPath: input.outputDirectory).appendingPathComponent("DerivedData").path
+        let arguments = Self.simulatorBuildArguments(input: input, scheme: scheme, derivedDataPath: derivedDataPath)
+
+        if !input.silent {
+            Log("🔨 ".bold + "Building \(scheme) for the iOS Simulator (\(input.configuration))...".dim)
+        }
+
+        let result = try await ProcessRunner.stream(
+            "xcodebuild",
+            arguments: arguments,
+            formatter: input.xcodebuildFormatter,
+            style: input.silent ? .silent : .logLines
+        )
+        guard result.exitCode == 0 else {
+            throw XcodeBuildError.simulatorBuildFailed(exitCode: result.exitCode, output: result.stdout)
+        }
+
+        let products = URL(fileURLWithPath: derivedDataPath)
+            .appendingPathComponent("Build/Products")
+            .appendingPathComponent("\(input.configuration)-iphonesimulator")
+        let apps = Self.simulatorApps(in: products)
+        guard apps.count == 1, let app = apps.first else {
+            throw XcodeBuildError.simulatorAppNotFound(path: products.path, found: apps.map(\.lastPathComponent))
+        }
+
+        if !input.silent {
+            Log("🟢 Simulator app built at \(app.path)".dim)
+        }
+        return app.path
     }
 
     // MARK: - Export Execution

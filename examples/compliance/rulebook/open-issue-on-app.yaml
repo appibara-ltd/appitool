@@ -1,0 +1,10 @@
+id: open-issue-on-app
+guideline: "—"
+title: This app already has an unresolved rejection in App Store Connect
+severity: warn
+history:
+  - { app: App 13, account: Account A, date: 2026-08-26 }       # in-app event left in unresolved issues
+  - { app: App 10, account: Account B, date: 2026-09-21 }   # custom product page left unresolved
+checks:
+  - { by: asc }
+fix: Resolve or withdraw the open submission before sending anything new; answer every point Apple raised.

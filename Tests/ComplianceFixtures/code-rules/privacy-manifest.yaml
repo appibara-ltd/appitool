@@ -1,0 +1,23 @@
+# appitool's test catalog of Required Reason API categories: a few categories and packages, in the
+# privacy-manifest.yaml format --code-rules reads. Reason codes are Apple's
+# (https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api).
+categories:
+  NSPrivacyAccessedAPICategoryFileTimestamp: { app: [DDA9.1, C617.1, 3B52.1], sdkOnly: [0A2A.1] }
+  NSPrivacyAccessedAPICategorySystemBootTime: { app: [35F9.1, 8FFB.1, 3D61.1], sdkOnly: [] }
+  NSPrivacyAccessedAPICategoryDiskSpace: { app: [85F4.1, E174.1, 7D9E.1, B728.1], sdkOnly: [] }
+  NSPrivacyAccessedAPICategoryUserDefaults: { app: [CA92.1, 1C8F.1, AC6B.1], sdkOnly: [C56D.1] }
+packages:
+  react-native:
+    tier: core
+    bundled: true
+    source: https://github.com/facebook/react-native
+    apis:
+      NSPrivacyAccessedAPICategoryFileTimestamp: [C617.1]
+      NSPrivacyAccessedAPICategoryUserDefaults: [CA92.1]
+      NSPrivacyAccessedAPICategorySystemBootTime: [35F9.1]
+  disk-meter:
+    tier: library
+    bundled: false
+    source: https://example.com/disk-meter
+    apis:
+      NSPrivacyAccessedAPICategoryDiskSpace: [E174.1]

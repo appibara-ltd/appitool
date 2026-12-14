@@ -1,0 +1,12 @@
+id: eula-link-missing
+guideline: "3.1.2(c)"
+title: Subscription app without a Terms of Use (EULA) link in its metadata
+severity: block
+history:
+  - { app: App 8, account: Account A, date: 2026-08-29, build: "3.8.18 (340)" }
+  - { app: App 7, account: Account A, date: 2026-03-26, build: "2.1.10" }
+checks:
+  - { by: asc }
+  # precheck's heuristic warns; the ipa and asc checks, with fuller context, block.
+  - { by: precheck, ref: subscription-eula-metadata, severity: warn }
+fix: Put a working Terms of Use link in the App Description (Apple's standard EULA or your own), or add a custom EULA in App Store Connect.

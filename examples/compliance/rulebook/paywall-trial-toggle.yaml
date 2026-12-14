@@ -1,0 +1,16 @@
+id: paywall-trial-toggle
+guideline: "3.1.2(c)"
+title: Free-trial on/off toggle, or a trial-first call to action, on the paywall
+severity: block
+history:
+  - { app: App 7, account: Account A, date: 2026-04-20, build: "6.6.27" }
+  - { app: App 1, account: Account B, date: 2026-08-12, build: "5.0.30 (196)" }
+  - { app: App 4, account: Account C, date: 2026-07-16, build: "4.6.3 (299)" }
+apple_says: "The purchase screen includes a toggle to add or remove a free trial"
+# precheck only ever WARNs on trial emphasis, so this rule cannot make it a FAIL.
+checks:
+  - { by: precheck, ref: paywall-trial-emphasis, severity: warn }
+  - { by: claude, ask: "Can users switch the free trial on or off on any purchase screen?", severity: warn }
+  - { by: sim, flow_step: paywall, severity: warn }
+  - { by: code, severity: warn }
+fix: Remove the toggle. Show one offer that states whether a free trial is included.

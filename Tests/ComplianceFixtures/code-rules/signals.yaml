@@ -1,0 +1,197 @@
+# appitool's test signals: small patterns written for the code-project fixtures, in the signals.yaml
+# format --code-rules reads (single-quoted YAML, JavaScript regular expressions).
+signals:
+  - id: call-camera-use
+    note: "a camera capture call"
+    langs: [ts, js, dart, swift]
+    pattern: '\b(?:launchCamera|CameraView|CameraController)\b'
+    strength: medium
+  - id: call-tracking-request
+    note: "the App Tracking Transparency prompt"
+    langs: [ts, js, dart]
+    pattern: '\brequestTrackingPermissions?(?:Async)?\s*\('
+    strength: strong
+  - id: call-purchases-init
+    note: "the purchase SDK set up"
+    langs: [ts, js, dart]
+    pattern: '\bPurchases\.(?:configure|setup)\b'
+    strength: strong
+  - id: call-purchases-make
+    note: "a purchase started"
+    langs: [ts, js, dart]
+    pattern: '\bpurchasePackage\b'
+    strength: strong
+  - id: call-paywall-restore-link
+    note: "a restore purchases action"
+    langs: [ts, js, dart]
+    pattern: '\brestorePurchases\b'
+    strength: medium
+  - id: call-paywall-terms-link
+    note: "a terms link"
+    langs: [ts, js, dart]
+    pattern: 'Terms of (?:Use|Service)'
+    strength: medium
+  - id: call-paywall-privacy-link
+    note: "a privacy policy link"
+    langs: [ts, js, dart]
+    pattern: 'Privacy Policy'
+    flags: i
+    strength: medium
+  - id: call-store-review-request
+    note: "the store review prompt"
+    langs: [ts, js, dart]
+    pattern: '\b(?:requestReview|RequestInAppReview)\s*\('
+    strength: strong
+  - id: call-ai-host
+    note: "a direct call to an AI provider"
+    langs: [ts, js, dart]
+    pattern: 'api\.(?:openai|anthropic)\.com'
+    strength: strong
+  - id: call-consent-ai
+    note: "an AI consent flag"
+    langs: [ts, js, dart]
+    pattern: '\baiConsent(?:Given)?\b'
+    strength: medium
+  - id: call-social-login
+    note: "Google sign-in"
+    langs: [ts, js, dart]
+    pattern: '\bGoogleSign[Ii]n\b[^\n]{0,20}\.signIn\b|\bGoogleSignIn\(\)\.signIn\b'
+    strength: strong
+  - id: call-apple-login
+    note: "Sign in with Apple"
+    langs: [ts, js, dart]
+    pattern: '\bappleAuth\b|\bSignInWithApple\b'
+    strength: strong
+  - id: call-account-delete
+    note: "account deletion"
+    langs: [ts, js, dart]
+    pattern: '\bdelete(?:Account|User)\s*\('
+    strength: strong
+  - id: call-signup
+    note: "account creation"
+    langs: [ts, js, dart]
+    pattern: '\bcreateUserWithEmailAndPassword\b|\bsignUp\s*\('
+    strength: medium
+  - id: call-webview
+    note: "a WebView"
+    langs: [ts, js, dart]
+    pattern: '<WebView\b|\bWebViewWidget\b'
+    strength: medium
+  - id: call-ota-check
+    note: "an over-the-air update fetched at runtime"
+    langs: [ts, js]
+    pattern: '\bUpdates\.(?:checkForUpdateAsync|fetchUpdateAsync)\b|\bcodePush\.sync\b'
+    strength: strong
+  - id: call-eval
+    note: "interpreted text"
+    langs: [ts, js]
+    pattern: '\beval\s*\(|\bnew Function\s*\('
+    strength: medium
+  - id: rm-rc-build-key
+    note: "the Remote Config key holding the build under review"
+    langs: [ts, js, dart, json]
+    pattern: '\b(?:appBuildNumber|app_build_number)\b'
+    strength: strong
+  - id: rm-build-compare
+    note: "the installed build compared with the remote build, possibly over several lines"
+    langs: [ts, js, dart]
+    pattern: '(?:nativeBuildVersion|installedBuild)[^]{0,120}?>\s*[\w.?()'']{0,80}(?:appBuildNumber|app_build_number)'
+    multiline: true
+    strength: strong
+  - id: rm-review-flag
+    note: "a review-mode flag set"
+    langs: [ts, js, dart, swift]
+    pattern: '\b(?:const|let|var|final)\s+isReviewMode\b\s*='
+    strength: strong
+  - id: rm-review-branch
+    note: "a branch on the review-mode flag"
+    langs: [ts, js, dart, swift]
+    pattern: '\bif\s*\(?\s*isReviewMode\b|\bisReviewMode\s*\?'
+    paths:
+      exclude: ["**/*.test.*"]
+    strength: strong
+  # The own checks (phase 5).
+  - id: hc-presentcode-redemption
+    note: "Apple's offer-code redemption sheet"
+    langs: [ts, js, dart, swift]
+    pattern: '\bpresentCodeRedemptionSheet\b'
+    strength: strong
+  - id: hc-redeem-module
+    note: "a redeem-code module of the app's own"
+    langs: [ts, js, dart, swift]
+    pattern: '\bRedeemCode\w*'
+    strength: strong
+  - id: hc-redeem-promo
+    note: "a promo code sent to the app's own backend"
+    langs: [ts, js, dart]
+    pattern: '\bredeemPromoCode\s*\('
+    strength: strong
+  - id: hc-debug-logger
+    note: "a debug panel or secret menu"
+    langs: [ts, js, dart, swift]
+    pattern: '\bDebugPanelController\b|\bisSecretMenuOn\b'
+    strength: strong
+  - id: hc-debug-tap-count
+    note: "a hidden tap counter"
+    langs: [ts, js, dart, swift]
+    pattern: '\btapCount\s*>=?\s*\d+'
+    strength: medium
+  - id: hc-debug-guard
+    note: "a compile-time debug guard"
+    langs: [ts, js, dart, swift]
+    pattern: '\b__DEV__\b|\bkDebugMode\b|#if\s+DEBUG\b'
+    strength: weak
+  - id: hc-hidden-categories
+    note: "content hidden by a remote list"
+    langs: [ts, js, dart, json]
+    pattern: '\bhiddenCategories\b'
+    strength: strong
+  - id: pw-close-delay-timer
+    note: "the close button waits closeSecs"
+    langs: [ts, js, dart]
+    pattern: '\bsetTimeout\s*\([\s\S]{0,160}?\bcloseSecs\b\s*\*\s*1000'
+    multiline: true
+    strength: strong
+  - id: pw-touchdown-purchase
+    note: "a purchase on touch-down: an inline onPressIn that buys, or onPressIn={handler} whose handler, defined earlier in the file, buys"
+    langs: [ts, js]
+    pattern: '\bonPressIn\s*=\s*\{\s*\(\)\s*=>\s*\{?\s*purchase\w*\s*\(|\bonPressIn\s*=\s*\{\s*(?<fn>\w+)\s*\}(?<=\bconst\s+\k<fn>\s*=[^\n]*=>\s*\{[^}]*\bpurchase\w*\s*\([\s\S]*\bonPressIn\s*=\s*\{\s*\k<fn>\s*\})'
+    multiline: true
+    paths: { include: ['**/paywall/**', '**/onboarding/**'] }
+    strength: strong
+  - id: pw-selection-purchase
+    note: "a product-row tap that buys when packagePaymentTrigger is on"
+    langs: [ts, js]
+    pattern: '\bif\s*\(\s*\w*\.?packagePaymentTrigger\s*\)\s*\{?\s*purchase\w*\s*\('
+    paths: { include: ['**/paywall/**'] }
+    strength: strong
+  - id: pw-trial-toggle
+    note: "a free-trial switch on a purchase screen"
+    langs: [ts, js, dart, swift]
+    pattern: '\bTrialSwitch\b'
+    strength: strong
+  - id: call-store-review-page
+    note: "the store's write-review page or listing opened"
+    langs: [ts, js, dart, swift]
+    pattern: 'action=write-review|\bopenStoreListing\s*\('
+    strength: strong
+  - id: rm-session-gate
+    note: "a session-count gate"
+    langs: [ts, js, dart, swift]
+    pattern: '\b(?:sessionCount|launchCount)\s*(?:<=?|===?)\s*\d'
+    strength: weak
+  - id: hc-credential-event
+    note: "an analytics event whose parameters name a credential"
+    langs: [ts, js, dart]
+    pattern: '\b(?:logEvent|trackEvent)\s*\([^;]{0,200}?\b(?:password|apiKey|secret|\w*[Tt]oken)\b'
+    strength: strong
+  - id: pw-countdown
+    note: "a countdown or seconds-left state"
+    langs: [ts, js, dart, swift]
+    pattern: '\bsecondsLeft\b|\b[Cc]ountdown\w*'
+    strength: medium
+  - id: pw-exit-paywall
+    note: "closing a paywall leads to another"
+    langs: [ts, js, dart, swift, json]
+    pattern: '\bisPaywallExit\w*'
+    strength: medium

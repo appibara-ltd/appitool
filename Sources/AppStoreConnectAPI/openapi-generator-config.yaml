@@ -49,6 +49,14 @@ filter:
     - /v1/appAssetLibraryPlacementOrderingRequests
     - /v1/appStoreVersionLocalizations/{id}/placements
     - /v1/appAssetLibraryRefData
+    - /v1/apps/{id}/inAppPurchasesV2
+    - /v1/apps/{id}/subscriptionGroups
+    - /v1/subscriptionGroups/{id}/subscriptions
+    - /v1/apps/{id}/appPriceSchedule
+    - /v1/apps/{id}/appAvailabilityV2
+    - /v2/appAvailabilities/{id}/territoryAvailabilities
+    - /v1/apps/{id}/endUserLicenseAgreement
+    - /v1/reviewSubmissions
   # Not referenced by any generated path; kept for screenshot display type parsing (AppleTypeMapper).
   schemas:
     - ScreenshotDisplayType

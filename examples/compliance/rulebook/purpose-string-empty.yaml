@@ -1,0 +1,13 @@
+id: purpose-string-empty
+guideline: "5.1.1"
+title: Empty or placeholder permission text
+severity: block
+history:
+  - { app: App 16, account: Account C, date: 2026-08-30, build: "3.9.21" }   # NSMotionUsageDescription: " " (found by an automated check)
+  - { app: App 4, account: Account C, date: 2026-07-26, build: "6.9.27" }
+checks:
+  - { by: ipa }
+  # precheck's heuristic warns; the ipa and asc checks, with fuller context, block.
+  - { by: precheck, ref: usage-description-crosscheck, severity: warn }
+  - { by: code, severity: warn }
+fix: Give every NS…UsageDescription a real sentence that says why the app needs the permission and what it does with it.

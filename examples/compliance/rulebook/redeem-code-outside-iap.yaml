@@ -1,0 +1,8 @@
+id: redeem-code-outside-iap
+guideline: "3.1.1"
+title: A code or key unlocks paid features outside In-App Purchase
+severity: block
+sources: ["App Store Review Guidelines: https://developer.apple.com/app-store/review/guidelines/", "patterns seen in apps' code that App Review rejected"]
+checks:
+  - { by: code, severity: warn }
+fix: Sell digital features only through In-App Purchase. Remove the code or key entry, or limit it to Apple's own offer-code redemption.

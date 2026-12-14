@@ -1,0 +1,8 @@
+name: notes_app
+version: 3.0.1+301
+dependencies:
+  flutter:
+    sdk: flutter
+  core:
+    path: ../packages/core
+  purchases_flutter: ^8.0.0

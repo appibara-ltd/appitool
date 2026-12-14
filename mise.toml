@@ -72,3 +72,30 @@ bash scripts/build-marketing-wasm.sh "$VERSION"
 [tasks.marketing-docs-images]
 description = "Copy a selection of examples/marketing/rendered/ into docs/public/marketing/gallery/"
 run = 'bash scripts/export-marketing-docs-images.sh'
+
+# Linux tasks run Docker/linux.sh inside the appitool-linux-test image with Apple's `container`
+# (see README "Linux"). Build the image once with `mise run linux-image`. 8 GB of memory: the
+# 1 GB default makes the Swift build thrash. Build products stay in the appitool-linux-build volume.
+[vars]
+linux_run = 'container run --rm -it --init -m 8G -c 4 -v "$PWD":/src -v appitool-linux-build:/build appitool-linux-test'
+
+[tasks.linux-image]
+description = "Build the appitool-linux-test container image from Docker/Dockerfile"
+run = 'container build -t appitool-linux-test Docker'
+
+[tasks.linux-test]
+description = "Run swift test on Linux in the appitool-linux-test container (extra args go to swift test, e.g. --filter X)"
+usage = 'arg "[args]..." var=#true help="Options for swift test"'
+run = 'eval "set -- ${usage_args:-}"; {{vars.linux_run}} test "$@"'
+
+[tasks.linux-build]
+description = "Build the static (musl) Linux release binary into .build/linux/appitool-<arch>"
+run = '{{vars.linux_run}} build'
+
+[tasks.linux-wasm]
+description = "Build the marketing renderer WebAssembly package on Linux into .build/marketing-wasm"
+run = '{{vars.linux_run}} wasm'
+
+[tasks.linux-shell]
+description = "Open a bash shell in the appitool-linux-test container"
+run = '{{vars.linux_run}} shell'

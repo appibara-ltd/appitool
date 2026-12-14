@@ -1,0 +1,245 @@
+# Which packages, pods and plist keys mean which capability. Package names only, no versions.
+# Source of the names: the packages and pods React Native and Flutter apps commonly use for each
+# capability, from a survey of real app dependencies, plus well-known public packages that survey did not see. Add a name here when a new SDK shows up; nothing else changes.
+capabilities:
+  camera:
+    # seen in apps: vision-camera, camera-roll, image-crop-picker, react-native-camera, expo-camera, mobile_scanner, camera; also: qr scanners
+    npm: [react-native-vision-camera, react-native-vision-camera-face-detector, react-native-camera, react-native-image-crop-picker, expo-camera, expo-barcode-scanner, react-native-camera-kit, react-native-qrcode-scanner]
+    pub: [camera, mobile_scanner, qr_code_scanner, camerawesome, flutter_better_camera]
+    pods: [VisionCamera, VisionCameraFaceDetector, react-native-camera, Permission-Camera, camera_avfoundation, mobile_scanner, ExpoCamera, RNImageCropPicker]
+    plistKeys: [NSCameraUsageDescription]
+  microphone:
+    # seen in apps: voice, audio-recorder-player, record, speech_to_text, flutter_webrtc; also: audio recorders.
+    # Recording packages only. Packages that also (or only) play audio (expo-av, expo-audio, react-native-audio-api,
+    # react-native-video, audio_session, just_audio, audioplayers, flutter_sound, flutter_pcm_sound) are left out: the
+    # microphone counts for them only with a recording call (call-microphone-use: Audio.Recording, useAudioRecorder,
+    # FlutterSoundRecorder, AVAudioRecorder…).
+    npm: ["@react-native-voice/voice", react-native-audio-recorder-player, react-native-audio-record, react-native-live-audio-stream]
+    pub: [record, flutter_webrtc, speech_to_text, flutter_audio_capture]
+    pods: [record_ios, flutter_webrtc, WebRTC-SDK, speech_to_text, RNVoice, Permission-Microphone]
+    plistKeys: [NSMicrophoneUsageDescription]
+  photos:
+    # seen in apps: image-picker, media-library, camera-roll, document-picker, file_picker, gal, photo_manager; also: photo savers
+    npm: [expo-image-picker, expo-media-library, "@react-native-camera-roll/camera-roll", expo-document-picker, react-native-image-picker, react-native-image-crop-picker, "@react-native-community/cameraroll", react-native-photo-manipulator]
+    pub: [image_picker, file_picker, gal, photo_manager, photo_manager_image_provider, image_gallery_saver, saver_gallery, wechat_assets_picker]
+    pods: [react-native-cameraroll, react-native-image-picker, Permission-PhotoLibrary, RNImageCropPicker, file_picker, image_picker_ios, DKImagePickerController, photo_manager, gal, ExpoImagePicker, ExpoMediaLibrary]
+    plistKeys: [NSPhotoLibraryUsageDescription, NSPhotoLibraryAddUsageDescription]
+  location:
+    # seen in apps: expo-location, react-native-maps, maplibre, google_maps_flutter; also: geolocator, geolocation libs
+    npm: [expo-location, react-native-maps, "@maplibre/maplibre-react-native", "@rnmapbox/maps", react-native-geolocation-service, "@react-native-community/geolocation", react-native-background-geolocation]
+    pub: [google_maps_flutter, geolocator, location, flutter_map_location_marker, mapbox_maps_flutter, background_locator_2]
+    pods: [GoogleMaps, Google-Maps-iOS-Utils, google_maps_flutter_ios, ExpoLocation, react-native-maps, react-native-geolocation, geolocator_apple, location]
+    plistKeys: [NSLocationWhenInUseUsageDescription, NSLocationAlwaysAndWhenInUseUsageDescription, NSLocationAlwaysUsageDescription]
+  contacts:
+    # common packages: the common contacts packages
+    npm: [expo-contacts, react-native-contacts, react-native-select-contact]
+    pub: [flutter_contacts, contacts_service, fast_contacts, flutter_native_contact_picker]
+    pods: [ExpoContacts, react-native-contacts, flutter_contacts, contacts_service]
+    plistKeys: [NSContactsUsageDescription]
+  calendar:
+    # seen in apps: expo-calendar; also: calendar event libraries
+    npm: [expo-calendar, react-native-calendar-events, react-native-add-calendar-event]
+    pub: [device_calendar, add_2_calendar, manage_calendar_events]
+    pods: [ExpoCalendar, RNCalendarEvents, device_calendar, add_2_calendar]
+    plistKeys: [NSCalendarsUsageDescription]
+  bluetooth:
+    # common packages: BLE libraries
+    npm: [react-native-ble-plx, react-native-ble-manager, react-native-bluetooth-state-manager, react-native-bluetooth-classic]
+    pub: [flutter_blue_plus, flutter_reactive_ble, flutter_blue, flutter_bluetooth_serial, bluetooth_low_energy]
+    pods: [react-native-ble-plx, MultiplatformBleAdapter, BleManager, flutter_blue_plus, reactive_ble_mobile]
+    plistKeys: [NSBluetoothAlwaysUsageDescription]
+  health:
+    # seen in apps: @kingstinct/react-native-healthkit, react-native-health-connect, apple-health; also: react-native-health, health
+    npm: ["@kingstinct/react-native-healthkit", react-native-health-connect, apple-health, react-native-health, "@ovalmoney/react-native-fitness", expo-health-connect]
+    pub: [health, health_kit_reporter, apple_health]
+    pods: [react-native-healthkit, RNAppleHealthKit, HealthKitReporter, health]
+    plistKeys: [NSHealthShareUsageDescription, NSHealthUpdateUsageDescription]
+  tracking:
+    # seen in apps: expo-tracking-transparency, react-native-tracking-transparency, idfa-aaid, app_tracking_transparency
+    npm: [expo-tracking-transparency, react-native-tracking-transparency, "@sparkfabrik/react-native-idfa-aaid", react-native-advertising-id]
+    pub: [app_tracking_transparency, advertising_id, flutter_advertising_id]
+    pods: [react-native-tracking-transparency, sparkfabrik-react-native-idfa-aaid, app_tracking_transparency, ExpoTrackingTransparency]
+    plistKeys: [NSUserTrackingUsageDescription]
+  ads:
+    # seen in apps: google-mobile-ads, applovin-max and their mediation pods; also: other ad networks
+    npm: [react-native-google-mobile-ads, react-native-applovin-max, react-native-tiktok-business-sdk, react-native-unity-ads, react-native-ironsource-mediation, react-native-appodeal, react-native-fbads, react-native-admob, expo-ads-admob, react-native-pangle-ads, react-native-mintegral-ads]
+    pub: [google_mobile_ads, applovin_max, unity_ads_plugin, ironsource_mediation, appodeal_flutter, facebook_audience_network, admob_flutter, pangle_flutter]
+    pods: [Google-Mobile-Ads-SDK, AppLovinSDK, MintegralAdSDK, RNGoogleMobileAds, VungleAds, AppLovinMediationBidMachineAdapter, AppLovinMediationByteDanceAdapter, AppLovinMediationFacebookAdapter, AppLovinMediationFyberAdapter, AppLovinMediationGoogleAdapter, AppLovinMediationIronSourceAdapter, AppLovinMediationMintegralAdapter, AppLovinMediationMolocoAdapter, AppLovinMediationUnityAdsAdapter, AppLovinMediationVungleAdapter, BidMachine, FBAudienceNetwork, Fyber_Marketplace_SDK, GoogleMobileAdsMediationAppLovin, GoogleMobileAdsMediationMintegral, GoogleMobileAdsMediationPangle, GoogleMobileAdsMediationVungle, IronSourceSDK, MolocoSDKiOS, OMSDK_Appodeal, UnityAds, react-native-applovin-max, google_mobile_ads, Appodeal]
+    plistKeys: []
+  attribution:
+    # seen in apps: appsflyer, fbsdk-next, play-install-referrer, facebook_app_events; also: Adjust, Branch, Singular, Kochava
+    npm: [react-native-appsflyer, react-native-fbsdk-next, react-native-play-install-referrer, react-native-adjust, react-native-branch, "@singular/react-native", react-native-kochava-tracker, react-native-tenjin]
+    pub: [appsflyer_sdk, facebook_app_events, play_install_referrer, adjust_sdk, flutter_branch_sdk, singular_flutter_sdk, kochava_tracker]
+    pods: [AppsFlyerFramework, AppsFlyerRPC, FBSDKCoreKit, FBSDKCoreKit_Basics, FBSDKGamingServicesKit, FBSDKLoginKit, FBSDKShareKit, react-native-appsflyer, react-native-fbsdk-next, appsflyer_sdk, facebook_app_events, GoogleAdsOnDeviceConversion, Adjust, Branch, Singular, KochavaTracker]
+    plistKeys: []
+  analytics:
+    # seen in apps: firebase analytics/crashlytics/perf, clarity, sentry, bugbubble, mixpanel; also: Amplitude, PostHog, Segment
+    npm: ["@react-native-firebase/analytics", "@react-native-firebase/crashlytics", "@react-native-firebase/perf", "@microsoft/react-native-clarity", react-native-clarity, "@sentry/react-native", "@lokal-dev/react-native-bugbubble", mixpanel-react-native, "@amplitude/analytics-react-native", posthog-react-native, "@segment/analytics-react-native", expo-firebase-analytics, react-native-bugsnag, "@bugsnag/react-native"]
+    pub: [clarity_flutter, firebase_analytics, firebase_crashlytics, firebase_performance, sentry_flutter, sentry_dart_plugin, sentry_dio, mixpanel_flutter, amplitude_flutter, posthog_flutter, segment_analytics, bugsnag_flutter]
+    pods: [FirebaseCrashlytics, RNFBCrashlytics, react-native-clarity, Clarity, firebase_analytics, firebase_crashlytics, firebase_performance, clarity_flutter, Sentry, sentry_flutter, FirebaseAnalytics, Mixpanel, Amplitude, PostHog, Segment]
+    plistKeys: []
+  purchases:
+    # seen in apps: Adapty everywhere; also: RevenueCat, Qonversion, Superwall, react-native-iap, in_app_purchase, Apphud
+    npm: [react-native-adapty, react-native-purchases, react-native-iap, expo-iap, "@qonversion/react-native-sdk", react-native-qonversion, expo-in-app-purchases, "@apphud/react-native-apphud-sdk", react-native-apphud, "@superwall/react-native-superwall", expo-superwall, cordova-plugin-purchase, "@revenuecat/purchases-capacitor"]
+    pub: [adapty_flutter, purchases_flutter, in_app_purchase, in_app_purchase_storekit, flutter_inapp_purchase, qonversion_flutter, apphud, superwallkit_flutter]
+    pods: [Adapty, AdaptyPlugin, AdaptyLogger, react-native-adapty-sdk, adapty_flutter, RevenueCat, RNPurchases, purchases_flutter, RNIap, react-native-iap, in_app_purchase_storekit, Qonversion, Apphud, SuperwallKit]
+    plistKeys: []
+  paywall-builder:
+    # seen in apps: AdaptyUI / AdaptyUIBuilder pods (they come with the Adapty SDK); also: RevenueCatUI, Superwall
+    npm: [react-native-adapty, "@superwall/react-native-superwall", expo-superwall, react-native-purchases-ui, "@revenuecat/purchases-ui"]
+    pub: [adapty_flutter, purchases_ui_flutter, superwallkit_flutter, adapty_ui_flutter]
+    pods: [AdaptyUI, AdaptyUIBuilder, RevenueCatUI, RNPurchasesUI, purchases_ui_flutter, SuperwallKit]
+    plistKeys: []
+  remote-config:
+    # seen in apps: firebase remote-config; also: other flag services
+    npm: ["@react-native-firebase/remote-config", expo-firebase-remote-config, "@growthbook/growthbook-react", launchdarkly-react-native-client-sdk, "@statsig/react-native-bindings", "@amplitude/experiment-react-native-client", react-native-config-reader, "@flagsmith/flagsmith", "@posthog/react-native-flags", "@splitsoftware/splitio-react-native", "@unleash/proxy-client-react", react-native-optimizely]
+    pub: [firebase_remote_config, growthbook_sdk_flutter, launchdarkly_flutter_client_sdk, statsig, flagsmith, split_flutter]
+    pods: [FirebaseRemoteConfig, FirebaseRemoteConfigInterop, RNFBRemoteConfig, firebase_remote_config, GrowthBook, LaunchDarkly, Statsig, Flagsmith]
+    plistKeys: []
+  ota:
+    # common packages: expo-updates, CodePush, Shorebird, hot-updater and similar
+    npm: [expo-updates, react-native-code-push, "@bravemobile/react-native-code-push", hot-updater, "@hot-updater/react-native", react-native-ota-hot-update, "@revopush/react-native-code-push", "@appcircle/react-native-code-push", "@expo/eas-update"]
+    pub: [shorebird_code_push, flutter_ota_update, ota_update, upgrader]
+    pods: [CodePush, ExpoUpdates, EXUpdates, react-native-code-push, shorebird_code_push, HotUpdater, hot-updater]
+    plistKeys: []
+  webview:
+    # seen in apps: react-native-webview, render-html, expo-web-browser, user-agent libs, webview_flutter, flutter_html, web auth
+    npm: [react-native-webview, react-native-render-html, expo-web-browser, react-native-user-agent, "@1tokenfe/react-native-webview-cleaner", react-native-inappbrowser-reborn, "@react-native-community/webview", react-native-autoheight-webview, expo-auth-session]
+    pub: [webview_flutter, webview_flutter_wkwebview, flutter_inappwebview, flutter_html, youtube_player_iframe, fk_user_agent, wv_user_agent, flutter_web_auth_2, flutter_custom_tabs, url_launcher_ios]
+    pods: [react-native-webview, react-native-render-html, react-native-user-agent, webview_flutter_wkwebview, fk_user_agent, wv_user_agent, flutter_web_auth_2, RNInAppBrowser, flutter_inappwebview_ios]
+    plistKeys: []
+  social-login:
+    # seen in apps: firebase auth, google-signin, apple-authentication, FBSDKLoginKit, sign_in_with_apple; also: other social SDKs
+    npm: ["@react-native-firebase/auth", "@react-native-google-signin/google-signin", react-native-fbsdk-next, expo-apple-authentication, "@invertase/react-native-apple-authentication", react-native-twitter-signin, "@react-native-seoul/kakao-login", react-native-linkedin, expo-auth-session, "@react-native-seoul/naver-login", react-native-app-auth]
+    pub: [firebase_auth, google_sign_in, sign_in_with_apple, flutter_web_auth_2, flutter_facebook_auth, twitter_login, kakao_flutter_sdk, flutter_appauth]
+    pods: [FBSDKLoginKit, GoogleSignIn, RNAppleAuthentication, RNGoogleSignin, firebase_auth, google_sign_in_ios, sign_in_with_apple, flutter_web_auth_2, flutter_facebook_auth, ExpoAppleAuthentication, AppAuth]
+    plistKeys: []
+  apple-login:
+    # seen in apps: expo-apple-authentication, react-native-apple-authentication, sign_in_with_apple
+    npm: [expo-apple-authentication, "@invertase/react-native-apple-authentication", "@react-native-apple-authentication/apple-authentication"]
+    pub: [sign_in_with_apple]
+    pods: [RNAppleAuthentication, sign_in_with_apple, ExpoAppleAuthentication]
+    plistKeys: []
+  store-review:
+    # seen in apps: expo-store-review, react-native-in-app-review, react-native-rate, react-native-store-review, in_app_review, open_store
+    npm: [expo-store-review, react-native-in-app-review, react-native-rate, react-native-store-review, react-native-app-review]
+    pub: [in_app_review, open_store, app_review, rate_my_app, store_redirect]
+    pods: [react-native-in-app-review, RNRate, RNStoreReview, in_app_review, ExpoStoreReview, EXStoreReview]
+    plistKeys: []
+  push:
+    # seen in apps: onesignal, expo-notifications, notifee, firebase messaging, local notifications; also: Pusher, Airship
+    npm: [react-native-onesignal, onesignal-expo-plugin, expo-notifications, "@notifee/react-native", "@react-native-firebase/messaging", react-native-push-notification, "@react-native-community/push-notification-ios", react-native-notifications, urbanairship-react-native, "@pusher/push-notifications-react-native", react-native-push-notification-ios]
+    pub: [onesignal_flutter, firebase_messaging, flutter_local_notifications, awesome_notifications, airship_flutter, pusher_beams, push]
+    pods: [OneSignalXCFramework, react-native-onesignal, GoogleUserMessagingPlatform, FirebaseMessaging, firebase_messaging, onesignal_flutter, flutter_local_notifications, ExpoNotifications, EXNotifications, RNNotifee, RNCPushNotificationIOS]
+    plistKeys: []
+  ai:
+    # seen in apps: on-device ML Kit only (AI providers are usually called over HTTP); also: provider SDKs
+    npm: ["@react-native-ml-kit/face-detection", "@react-native-ml-kit/identify-languages", "@react-native-ml-kit/text-recognition", "@react-native-ml-kit/translate-text", openai, "@anthropic-ai/sdk", "@google/generative-ai", "@google/genai", replicate, "@fal-ai/client", "@fal-ai/serverless-client", ai, "@ai-sdk/openai", react-native-executorch, llama.rn, "@mistralai/mistralai", cohere-ai, groq-sdk, "@huggingface/inference", react-native-fast-tflite, react-native-mlkit-ocr]
+    pub: [google_mlkit_text_recognition, google_mlkit_translation, google_mlkit_commons, google_mlkit_face_detection, google_mlkit_image_labeling, google_generative_ai, firebase_vertexai, firebase_ai, dart_openai, openai_dart, anthropic_sdk_dart, tflite_flutter, replicate, flutter_gemma]
+    pods: [GoogleMLKit, MLKitCommon, MLKitFaceDetection, MLKitImageLabeling, MLKitImageLabelingCommon, MLKitLanguageID, MLKitNaturalLanguage, MLKitObjectDetectionCommon, MLKitPoseDetection, MLKitPoseDetectionCommon, MLKitTextRecognition, MLKitTextRecognitionChinese, MLKitTextRecognitionCommon, MLKitTextRecognitionDevanagari, MLKitTextRecognitionJapanese, MLKitTextRecognitionKorean, MLKitTranslate, MLKitVision, MLKitVisionKit, MLKitXenoCommon, RNMLKitFaceDetection, RNMLKitIdentifyLanguages, google_mlkit_commons, google_mlkit_text_recognition, google_mlkit_translation, OpenAI, MacPaw-OpenAI, GoogleGenerativeAI]
+    plistKeys: []
+  payments:
+    # common packages: Stripe, PayPal, Braintree, Razorpay, Square, Adyen, Apple Pay helpers
+    npm: ["@stripe/stripe-react-native", react-native-paypal, react-native-braintree-dropin-ui, react-native-razorpay, "@paypal/react-native-paypal-native-checkout", react-native-square-in-app-payments, adyen-react-native, "@adyen/react-native", react-native-payments, "@mollie/react-native", "@paystack/react-native"]
+    pub: [flutter_stripe, flutter_paypal, flutter_braintree, razorpay_flutter, pay, square_in_app_payments, adyen_checkout, flutter_paystack]
+    pods: [Stripe, StripePaymentSheet, StripeApplePay, stripe-react-native, flutter_stripe, Braintree, BraintreeDropIn, Razorpay, razorpay_flutter, PayPalCheckout, SquareInAppPaymentsSDK, Adyen]
+    plistKeys: []
+  crypto:
+    # common packages: wallet and web3 SDKs (crypto-js, expo-crypto and crypto are hashing libraries, not cryptocurrency, so they are left out)
+    npm: [ethers, web3, "@walletconnect/react-native-compat", "@walletconnect/web3wallet", "@web3modal/ethers5-react-native", "@solana/web3.js", "@solana-mobile/mobile-wallet-adapter-protocol", "@coinbase/wallet-mobile-sdk", react-native-web3-wallet, "@rainbow-me/rainbowkit", viem, "@reown/appkit-react-native", bitcoinjs-lib]
+    pub: [web3dart, walletconnect_flutter_v2, solana, reown_appkit, bitcoin_flutter, flutter_web3_wallet, wallet_connect]
+    pods: [WalletConnectSwiftV2, web3.swift, CoinbaseWalletSDK, solana-mobile-wallet-adapter, WalletConnectSign, Web3]
+    plistKeys: []
+  vpn:
+    # common packages: VPN and tunnel packages
+    npm: [react-native-vpn, react-native-vpn-ipsec, react-native-wireguard-vpn, react-native-openvpn, react-native-network-extension, expo-vpn, react-native-vpn-service]
+    pub: [flutter_vpn, openvpn_flutter, wireguard_flutter, flutter_v2ray, flutter_openvpn, vpn_connection, wireguard_flutter_plus, flutter_vpn_service]
+    pods: [WireGuardKit, OpenVPNAdapter, TunnelKit, OpenVPNConnect, flutter_vpn, openvpn_flutter, wireguard_flutter]
+    plistKeys: []
+
+# Expo config plugins: which plugin option writes which Info.plist key. The permission text a plugin option holds
+# lands in the built app's Info.plist, so the code check reads it from app.json / app.config.* as if it were the plist.
+# Source: each plugin's documented options (expo-camera, expo-image-picker, expo-location, ... docs).
+expoPluginOptions:
+  expo-camera:
+    cameraPermission: NSCameraUsageDescription
+    microphonePermission: NSMicrophoneUsageDescription
+  expo-image-picker:
+    photosPermission: NSPhotoLibraryUsageDescription
+    cameraPermission: NSCameraUsageDescription
+    microphonePermission: NSMicrophoneUsageDescription
+  expo-media-library:
+    photosPermission: NSPhotoLibraryUsageDescription
+    savePhotosPermission: NSPhotoLibraryAddUsageDescription
+  expo-location:
+    locationWhenInUsePermission: NSLocationWhenInUseUsageDescription
+    locationAlwaysAndWhenInUsePermission: NSLocationAlwaysAndWhenInUseUsageDescription
+    locationAlwaysPermission: NSLocationAlwaysAndWhenInUseUsageDescription
+  expo-tracking-transparency:
+    userTrackingPermission: NSUserTrackingUsageDescription
+  expo-contacts:
+    contactsPermission: NSContactsUsageDescription
+  expo-calendar:
+    calendarPermission: NSCalendarsUsageDescription
+  expo-local-authentication:
+    faceIDPermission: NSFaceIDUsageDescription
+  expo-av:
+    microphonePermission: NSMicrophoneUsageDescription
+  expo-audio:
+    microphonePermission: NSMicrophoneUsageDescription
+  react-native-vision-camera:
+    cameraPermissionText: NSCameraUsageDescription
+    microphonePermissionText: NSMicrophoneUsageDescription
+  expo-document-picker: {}
+  expo-barcode-scanner:
+    cameraPermission: NSCameraUsageDescription
+  expo-health-connect: {}
+
+# Which packages and pods run in each UIBackgroundModes value, and which signals show the app's own code doing so.
+# A React Native, Expo or Flutter app with an iOS folder gets a background-modes warning only for a declared mode
+# none of these (nor native Swift or Objective-C calling the mode's API) accounts for. Modes not listed here are
+# judged by the native API search alone. Add a name here when a new SDK shows up; nothing else changes.
+backgroundModes:
+  remote-notification:
+    # push SDKs that deliver silent and content-available notifications
+    npm: [react-native-onesignal, onesignal-expo-plugin, "@react-native-firebase/messaging", expo-notifications, "@notifee/react-native", react-native-notifications, "@react-native-community/push-notification-ios", react-native-push-notification, "@braze/react-native-sdk", "@braze/expo-plugin", "@intercom/intercom-react-native", clevertap-react-native, "@ua/react-native-airship", "@customerio/react-native", react-native-moengage, "@iterable/react-native-sdk", pushwoosh-react-native-plugin, "@infobip-mobile-messaging/react-native-plugin"]
+    pub: [firebase_messaging, onesignal_flutter, awesome_notifications_fcm, airship_flutter, braze_plugin, clevertap_plugin, moengage_flutter, pushwoosh_flutter, intercom_flutter, customer_io]
+    pods: [OneSignalXCFramework, OneSignal, OneSignalNotifications, FirebaseMessaging, RNFBMessaging, EXNotifications, RNNotifee, RNCPushNotificationIOS, BrazeKit, Appboy-iOS-SDK, Intercom, CleverTap-iOS-SDK, Airship, MoEngage-iOS-SDK, Pushwoosh, firebase_messaging, onesignal_flutter]
+    signals: [call-push-request]
+  audio:
+    # players and recorders that keep playing or recording with the app in the background
+    npm: [react-native-track-player, react-native-audio-pro, react-native-music-control, expo-av, expo-audio, expo-video, react-native-video, react-native-sound, react-native-audio-api, react-native-audio-recorder-player, "@react-native-voice/voice", react-native-webrtc, "@livekit/react-native", "@stream-io/video-react-native-sdk", react-native-agora]
+    pub: [just_audio, just_audio_background, audio_service, audioplayers, assets_audio_player, flutter_sound, video_player, record, flutter_webrtc, agora_rtc_engine, livekit_client]
+    pods: [SwiftAudioEx, react-native-track-player, EXAV, ExpoAudio, ExpoVideo, react-native-video, RNSound, WebRTC-SDK, AgoraRtcEngine_iOS, just_audio, audio_service, audioplayers_darwin]
+  location:
+    # location packages that can track with the app in the background
+    npm: [expo-location, react-native-background-geolocation, "@react-native-community/geolocation", react-native-geolocation-service, "@mauron85/react-native-background-geolocation", react-native-location]
+    pub: [geolocator, location, background_locator_2, flutter_background_geolocation, background_location]
+    pods: [ExpoLocation, RNBackgroundGeolocation, TSLocationManager, react-native-geolocation, geolocator_apple, location]
+    signals: [call-location-use]
+  voip:
+    # VoIP push and CallKit packages
+    npm: [react-native-callkeep, react-native-voip-push-notification, "@stream-io/video-react-native-sdk", "@twilio/voice-react-native-sdk", react-native-agora, "@sendbird/calls-react-native"]
+    pub: [flutter_callkit_incoming, callkeep, flutter_voip_push_notification, twilio_voice, agora_rtc_engine]
+    pods: [RNCallKeep, RNVoipPushNotification, TwilioVoice, flutter_callkit_incoming]
+  fetch:
+    # background fetch and app refresh schedulers
+    npm: [expo-background-fetch, expo-background-task, react-native-background-fetch, react-native-background-actions, "@transistorsoft/react-native-background-fetch"]
+    pub: [background_fetch, workmanager, flutter_background_service]
+    pods: [EXBackgroundFetch, ExpoBackgroundTask, RNBackgroundFetch, TSBackgroundFetch, workmanager, background_fetch]
+  processing:
+    # BGProcessingTask schedulers
+    npm: [expo-background-task, react-native-background-fetch, "@transistorsoft/react-native-background-fetch"]
+    pub: [workmanager, background_fetch, flutter_background_service]
+    pods: [ExpoBackgroundTask, RNBackgroundFetch, TSBackgroundFetch, workmanager, background_fetch]
+  bluetooth-central:
+    # BLE scanning and connection libraries
+    npm: [react-native-ble-plx, react-native-ble-manager, react-native-bluetooth-classic]
+    pub: [flutter_blue_plus, flutter_reactive_ble, flutter_blue, bluetooth_low_energy]
+    pods: [react-native-ble-plx, MultiplatformBleAdapter, BleManager, flutter_blue_plus, reactive_ble_mobile]
+    signals: [call-bluetooth-use]
+  bluetooth-peripheral:
+    # BLE advertising libraries
+    npm: [react-native-ble-advertiser, react-native-ble-peripheral, munim-bluetooth-peripheral]
+    pub: [flutter_ble_peripheral, bluetooth_low_energy]
+    pods: [react-native-ble-advertiser, flutter_ble_peripheral]

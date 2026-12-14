@@ -1,0 +1,10 @@
+{
+  "isRedeemCodeActive": true,
+  "allowedDebugUserIds": ["qa-7"],
+  "paywall": {
+    "closeSecs": 5,
+    "isPaywallExitOfferActive": true
+  },
+  "giftOfferEnabled": false,
+  "darkModeEnabled": false
+}

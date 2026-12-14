@@ -1,0 +1,12 @@
+id: paywall-price-prominence
+guideline: "3.1.2(c)"
+title: Free trial or calculated price more prominent than the billed amount
+severity: warn
+history:
+  - { app: App 14, account: Account A, date: 2026-09-07, build: "5.8.5 (171)" }   # trial more prominent than the price
+  - { app: App 15, account: Account A, date: 2026-09-05, build: "4.6.3 (266)" }
+checks:
+  - { by: claude, ask: "Is the billed amount the most prominent price on every purchase screen?" }
+  - { by: sim, flow_step: paywall }
+  - { by: code, severity: warn }
+fix: Make the billed amount the largest, most prominent price; show trial and per-period prices smaller and below it.

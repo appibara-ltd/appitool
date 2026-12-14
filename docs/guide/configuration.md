@@ -34,7 +34,7 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
 
 | Identifier | CLI Option | `.env` Variable | Project Detection |
 |:---|:---|:---|:---|
-| iOS bundle ID | `-b, --bundle-id` | `APPLE_BUNDLE_ID` | Main target bundle ID from the local Xcode project |
+| iOS bundle ID | `-b, --bundle-id` | `APPLE_BUNDLE_ID` | Main target bundle ID from the local Xcode project (root or `ios/`); with no Xcode project, `ios.bundleIdentifier` from the Expo config: `app.config.ts`/`.js`/`.mjs`/`.cjs` when it sets one as a plain string, else `app.json`. A config that sets it by an expression (an environment switch, a variable) is not guessed: a notice lists the bundle IDs written there, and you pass one with `-b` |
 | Android package name | `--package-name` | `GOOGLE_PACKAGE_NAME` | `applicationId` / `namespace` from the local Android project |
 | Firebase App ID | `--firebase-app-id` | `FIREBASE_IOS_APP_ID` / `FIREBASE_ANDROID_APP_ID` (by platform) | — |
 
@@ -73,7 +73,26 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
 | Variable | Description | Default / Behavior |
 |:---|:---|:---|
 | `STORE_ASSETS_PATH` | Folder that `assets` and `metadata` `download` write to and `upload` read from by default. Absolute, `~`-prefixed, or relative to the current directory. Store folders go directly inside it: `<path>/apple/<locale>/<type\|metadata>/` and `<path>/google/<locale>/<type\|metadata>/` (no project folder, since the path is project-specific). `-o, --output` (download) and `-f, --file` (upload) still take precedence. | Unset or empty: `~/.appitool/assets/<project>/<store>/` |
-| `APPLE_REVIEW_DEMO_PASSWORD` | App Review demo account password sent by `apple metadata upload` when it differs from the current value. Never written to or read from metadata files; masked in output. | Unset: password is not changed |
+| `APPLE_REVIEW_DEMO_PASSWORD` | App Review demo account password sent by `apple metadata upload` when it differs from the current value, and typed into the app by `compliance check --demo-login`. Never written to or read from metadata files; masked in output. | Unset: password is not changed |
+
+### Compliance check (`compliance check`)
+
+| Variable | Description | Default / Behavior |
+|:---|:---|:---|
+| `APPITOOL_COMPLIANCE_RULEBOOK` | Rulebook folder, used when `--rulebook` is not given. | Unset: `rulebook` in `.compliance.json`, else no rulebook |
+| `APPITOOL_COMPLIANCE_CODE_RULES` | Code rules folder (`signals.yaml`, `capabilities.yaml`, optionally `privacy-manifest.yaml`) for the React Native, Expo and Flutter code checks, used when `--code-rules` is not given. | Unset: `codeRules` in `.compliance.json`, else the code checks do not run |
+| `APPITOOL_COMPLIANCE_FAIL_ON` | `red`, `yellow` or `never`: the verdict that makes the run exit with code 1, used when `--fail-on` is not given. Any other value stops the run. | Unset: `never` |
+| `APPITOOL_WAIVER_APPROVERS` | Comma-separated emails allowed to approve a waiver in `.app-review/waivers.yml` (compared without case). | Unset: any email approves |
+
+### Semantic review (`compliance review --send`)
+
+Read only with `--send`, for the provider it names. Never passed as a flag or written to a file.
+
+| Variable | Description | Default / Behavior |
+|:---|:---|:---|
+| `ANTHROPIC_API_KEY` | Claude API key for `--provider anthropic` (the default). | Unset: `--send` stops with an error |
+| `OPENAI_API_KEY` | Key for `--provider openai`, sent as a Bearer token to `--endpoint`. | Unset: allowed only for an endpoint on this computer |
+| `TYPESAFE_API_KEY` | TypeSafe key for `--provider typesafe`. | Unset: `--send` stops with an error |
 
 ### Android Gradle & Keystore Signing
 

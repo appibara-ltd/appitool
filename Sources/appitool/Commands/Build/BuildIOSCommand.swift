@@ -2,6 +2,8 @@ import ArgumentParser
 import Foundation
 import Rainbow
 
+extension XcodeBuildTask.SimulatorSigning: ExpressibleByArgument {}
+
 struct BuildIOSCommand: BaseCommand {
     static let configuration = CommandConfiguration(
         commandName: "ios",
@@ -29,6 +31,12 @@ struct BuildIOSCommand: BaseCommand {
     @Option(name: .long, help: "Code signing identity override (e.g. 'Apple Distribution', 'Apple Development').")
     var codesigningIdentity: String?
 
+    @Flag(name: .long, help: "Build a .app for the iOS Simulator instead of an archive and IPA. By default it is signed to run locally (ad hoc, with its entitlements), so no certificate, provisioning profile or export is needed.")
+    var simulator: Bool = false
+
+    @Option(name: .long, help: "How --simulator signs the app: local (ad hoc, no certificate) or development (the Apple Development certificate in the keychain, e.g. from 'appitool match ios -t development', with --team-id). Defaults to local.")
+    var simulatorSigning: XcodeBuildTask.SimulatorSigning?
+
     @Flag(name: .long, help: "Clean build folder before building.")
     var clean: Bool = false
 
@@ -54,6 +62,13 @@ struct BuildIOSCommand: BaseCommand {
     var appleCredentials: AppleCredentialsOptions
 
     func execute() async throws {
+        if simulator, skipBuildArchive || skipPackageIpa {
+            throw CommandError("--simulator cannot be used with --skip-build-archive or --skip-package-ipa.", hint: "A simulator build makes an .app; it has no archive or IPA.")
+        }
+        if simulatorSigning != nil, !simulator {
+            throw CommandError("--simulator-signing only applies to --simulator builds.", hint: "Archive builds sign with the project's settings, --team-id and --codesigning-identity.")
+        }
+        let resolvedSimulatorSigning = simulatorSigning ?? .local
         // 1. Resolve Workspace / Project
         let detected = XCodeTasks.autoDetect()
         let resolvedWorkspace = workspacePath ?? EnvLoader.value(for: "XCODE_WORKSPACE") ?? detected.workspace
@@ -181,7 +196,8 @@ struct BuildIOSCommand: BaseCommand {
             }
         }
 
-        Log("\n" + "─── Starting iOS Build (\(distribution.rawValue.capitalized)) ───".cyan.bold)
+        let kind = simulator ? "Simulator" : distribution.rawValue.capitalized
+        Log("\n" + "─── Starting iOS Build (\(kind)) ───".cyan.bold)
         if let ws = resolvedWorkspace {
             Log("   Workspace:   ".dim + "\(ws)".bold)
         } else if let proj = resolvedProject {
@@ -190,7 +206,12 @@ struct BuildIOSCommand: BaseCommand {
         Log("   Target:      ".dim + "\(mainTarget)".bold)
         Log("   Scheme:      ".dim + "\(resolvedScheme)".bold)
         Log("   Config:      ".dim + "\(resolvedConfiguration)".bold)
-        Log("   Output:      ".dim + "\(resolvedOutputDir)".bold)
+        if simulator {
+            Log("   Signing:     ".dim + "\(resolvedSimulatorSigning.rawValue)".bold)
+            Log("   Output:      ".dim + "\(resolvedDerivedData)/Build/Products/\(resolvedConfiguration)-iphonesimulator".bold)
+        } else {
+            Log("   Output:      ".dim + "\(resolvedOutputDir)".bold)
+        }
         Log("   Artifact:    ".dim + "\(resolvedOutputName)".bold)
         Log("   DerivedData: ".dim + "\(resolvedDerivedData)".dim)
 
@@ -206,6 +227,8 @@ struct BuildIOSCommand: BaseCommand {
             archivePath: resolvedArchivePath,
             derivedDataPath: resolvedDerivedData,
             sourcePackagesPath: resolvedSourcePackages,
+            simulator: simulator,
+            simulatorSigning: resolvedSimulatorSigning,
             skipBuildArchive: skipBuildArchive,
             skipPackageIpa: skipPackageIpa,
             clean: clean,
@@ -229,6 +252,10 @@ struct BuildIOSCommand: BaseCommand {
         }
         if let dsym = output.dsymPath {
             Log("   dSYM:    ".dim + "\(dsym)".dim)
+        }
+        if let app = output.appPath {
+            Log("   App:     ".dim + "\(app)".green.bold)
+            Log("   Check it with: ".dim + "appitool compliance check --simulator-app \"\(app)\"".bold)
         }
     }
 

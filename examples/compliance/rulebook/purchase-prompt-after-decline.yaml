@@ -1,0 +1,10 @@
+id: purchase-prompt-after-decline
+guideline: "5.6"
+title: Purchase prompt shown again right after the user declines
+severity: warn
+history:
+  - { app: App 5, account: Account B, date: 2025-10-06 }   # live-app notice, never answered with an update
+checks:
+  - { by: sim, flow_step: paywall-close }
+  - { by: code, severity: warn }
+fix: After a user closes the paywall, don't show another purchase prompt in the same flow.

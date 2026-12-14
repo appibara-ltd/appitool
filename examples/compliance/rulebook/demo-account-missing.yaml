@@ -1,0 +1,14 @@
+id: demo-account-missing
+guideline: "2.1(a)"
+title: Login detected but no demo account for App Review
+severity: block
+history:
+  - { app: App 6, account: Account A, date: 2026-08-19, build: "2.9.10 (180)" }
+  - { app: App 7, account: Account A, date: 2026-04-13, build: "6.6.27" }
+checks:
+  - { by: asc }
+  - { by: asc, ref: meta-demo-account }
+  # Blocks only when the config declares login: required; a login the build merely suggests is a
+  # warning. precheck's heuristic only ever warns.
+  - { by: precheck, ref: demo-account, severity: warn }
+fix: "Add a working demo user name and password in App Review Information, or explain in the review notes that no login is needed. Declare `login: required`, `optional` or `none` in .compliance.json."

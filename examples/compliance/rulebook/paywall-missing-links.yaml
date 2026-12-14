@@ -1,0 +1,14 @@
+id: paywall-missing-links
+guideline: "3.1.2(c)"
+title: Paywall without Restore, Terms of Use and Privacy Policy links
+# High risk, not a block: precheck finds paywalls by file names, so it can miss Restore/Terms/Privacy
+# buttons that live in a shared component. Apple rejects apps for this (see history).
+severity: warn
+risk: high
+history:
+  - { app: App 8, account: Account A, date: 2026-08-29, build: "3.8.18 (340)" }
+  - { app: App 7, account: Account A, date: 2026-03-26, build: "2.1.10" }
+checks:
+  - { by: precheck, ref: subscription-links-restore }
+  - { by: code, severity: warn }
+fix: Put Restore Purchases, a Terms of Use link and a Privacy Policy link on every paywall, each opening its own page.

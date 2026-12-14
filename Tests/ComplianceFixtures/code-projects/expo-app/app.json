@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "Expense Scanner",
+    "version": "1.4.0",
+    "ios": {
+      "buildNumber": "7",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Record voice notes to attach to your expenses"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      ["expo-camera", { "cameraPermission": "Scan receipts to add them to your expense list", "microphonePermission": false }]
+    ]
+  }
+}

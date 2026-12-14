@@ -1,3 +1,6 @@
 # Vendored C libraries (MarketingRenderer): left out of GitHub's language statistics.
 Sources/CHarfBuzz/** linguist-vendored
 Sources/CStb/** linguist-vendored
+
+# compliance test projects and goldens: left out of language statistics.
+Tests/ComplianceFixtures/** linguist-vendored

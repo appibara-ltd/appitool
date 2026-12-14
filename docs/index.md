@@ -23,24 +23,35 @@ features:
   - icon: 📦
     title: One Binary, Zero Dependencies
     details: No Ruby, no Bundler, no gems, no Node.js or Python. One native binary to download; it only calls the tools your platform already has (Xcode, your project's Gradle wrapper, git).
+    link: /guide/getting-started
   - icon: 🌊
     title: 7-Stage Flow Pipeline
     details: Deterministic release lifecycle (setup → prebuild → build → postbuild → prerelease → release → postrelease) across iOS and Android with global error boundaries.
+    link: /guide/flow-architecture
   - icon: 🔐
     title: Fastlane-Compatible Match
     details: 100% compatible AES-256-GCM (V2) & AES-256-CBC (V1) Git-backed code signing for Apple certificates/profiles and Android keystores.
+    link: /guide/code-signing-match
   - icon: 🍎
     title: Apple Developer & TestFlight
     details: OpenAPI-powered App Store Connect client to manage apps, bundle IDs, 28 capabilities, certificates, profiles, devices, and TestFlight uploads.
+    link: /commands/apple
   - icon: 🤖
     title: Google Play & Gradle Builds
     details: Build AAB/APK artifacts with product flavors and signing injection, inspect latest remote version codes, and upload to Google Play Console tracks.
+    link: /commands/google
   - icon: 🔥
     title: Firebase Distribution & Auth
     details: Manage Firebase App Distribution releases and tester groups, plus list, search, export to CSV, and clean up Firebase Auth users.
+    link: /commands/firebase
+  - icon: ✅
+    title: App Store Compliance Check
+    details: Catch App Review rejection risks before you submit. Checks the project, a built IPA or a run on the iOS Simulator against the App Store Review Guidelines for a GREEN, YELLOW or RED verdict, with an optional semantic review by an agent or model.
+    link: /commands/compliance
   - icon: 📣
     title: Smart Alerts & AI-Ready Docs
     details: Automated Slack and E2E-encrypted KokoNo (X25519 + AES-256-GCM) webhook alerts, plus machine-readable /llms.txt and /llms-full.txt context files.
+    link: /commands/slack
 ---
 
 ## Quick Install

@@ -1,0 +1,10 @@
+id: remote-feature-switch
+guideline: "2.3.1"
+title: Remote-config SDK that can switch features after review
+severity: warn
+sources: ["App Store Review Guidelines 2.5.2: https://developer.apple.com/app-store/review/guidelines/#software-requirements", "apps removed for features switched on remotely after review"]
+checks:
+  - { by: ipa }
+  - { by: claude, ask: "Does remote configuration turn on features, content or flows that are not visible during review?" }
+  - { by: code, severity: warn }
+fix: Remote configuration may tune, not change what the app is. Anything a reviewer can't see during review must not be switchable on later.

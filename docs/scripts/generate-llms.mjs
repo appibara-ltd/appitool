@@ -54,6 +54,7 @@ const sections = [
       'flow.md',
       'build.md',
       'check.md',
+      'compliance.md',
       'match.md',
       'apple.md',
       'google.md',
@@ -116,11 +117,11 @@ function extractSummary(content) {
   return '';
 }
 
-function listOrderedFiles(dirPath, preferredOrder) {
+function listOrderedFiles(dirPath, preferredOrder, exclude = []) {
   if (!fs.existsSync(dirPath)) return [];
   const allMd = fs
     .readdirSync(dirPath)
-    .filter((f) => f.endsWith('.md'))
+    .filter((f) => f.endsWith('.md') && !exclude.includes(f))
     .sort();
   const ordered = preferredOrder.filter((f) => allMd.includes(f));
   const remaining = allMd.filter((f) => !ordered.includes(f));
@@ -154,7 +155,7 @@ function generate() {
 
   for (const section of sections) {
     const dirPath = path.join(docsRoot, section.dir);
-    const files = listOrderedFiles(dirPath, section.order);
+    const files = listOrderedFiles(dirPath, section.order, section.exclude);
     if (files.length === 0) continue;
 
     llmsLines.push(`## ${section.title}`, '');

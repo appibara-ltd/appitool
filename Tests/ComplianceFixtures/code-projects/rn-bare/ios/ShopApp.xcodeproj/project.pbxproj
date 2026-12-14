@@ -1,0 +1,37 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	objects = {
+		0000000000000000000000A1 /* ShopApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0000000000000000000000A2 /* Build configuration list for PBXNativeTarget "ShopApp" */;
+			name = ShopApp;
+			productType = "com.apple.product-type.application";
+		};
+		0000000000000000000000A2 /* Build configuration list */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0000000000000000000000A3 /* conf */,
+				0000000000000000000000A4 /* conf */,
+			);
+		};
+		0000000000000000000000A3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = ShopApp/Environment/Dev/Info.plist;
+				CURRENT_PROJECT_VERSION = 1;
+			};
+			name = Debug;
+		};
+		0000000000000000000000A4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 42;
+				INFOPLIST_FILE = "$(SRCROOT)/ShopApp/Environment/Prod/Info.plist";
+				MARKETING_VERSION = 2.3.0;
+			};
+			name = Release;
+		};
+	};
+	rootObject = 0000000000000000000000F0 /* Project object */;
+}

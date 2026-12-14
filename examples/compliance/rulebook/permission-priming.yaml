@@ -1,0 +1,12 @@
+id: permission-priming
+guideline: "5.1.1(iv)"
+title: Pre-permission screen steering users to grant access
+severity: warn
+history:
+  - { app: App 14, account: Account A, date: 2026-09-13, build: "4.7.4 (340)" }
+apple_says: "A custom message appears before the permission request, and to proceed users press the \"Allow Access\" button"
+checks:
+  - { by: precheck, ref: permission-priming-cta }
+  - { by: claude, ask: "Does any screen shown before a system permission prompt use a button like \"Allow\" instead of \"Continue\"?" }
+  - { by: sim, flow_step: permissions }
+fix: Label the button on any screen shown before a permission prompt "Continue" or "Next", never "Allow".

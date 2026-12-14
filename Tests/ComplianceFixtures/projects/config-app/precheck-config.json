@@ -1,0 +1,14 @@
+{
+  "_doc": "Sample config for a deliberately non-standard layout, where auto-detection would pick the wrong folders. Named precheck-config.json, not .compliance.json, so a scan only uses it when passed with --config.",
+  "iosSourceDir": "custom/src",
+  "metadataDir": "custom/meta",
+  "locales": ["en-US", "de-DE"],
+  "disclosureKeys": {
+    "subscription": "my_sub_key",
+    "trial": "my_trial_key"
+  },
+  "optionalChecks": {
+    "familyControls": true
+  },
+  "reviewPrepNotes": "REVIEW_NOTES.md"
+}

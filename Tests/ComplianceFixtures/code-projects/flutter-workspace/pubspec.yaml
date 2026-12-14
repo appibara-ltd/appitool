@@ -1,0 +1,6 @@
+name: notes_workspace
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+workspace:
+  - app
+  - packages/core

@@ -1,0 +1,48 @@
+# appitool's test capability catalog: a few package names per capability, for the code-project fixtures.
+capabilities:
+  camera:
+    npm: [react-native-vision-camera, expo-camera]
+    pub: [camera]
+    pods: []
+    plistKeys: [NSCameraUsageDescription]
+  microphone:
+    npm: [react-native-audio-recorder-player]
+    pub: [record]
+    pods: []
+    plistKeys: [NSMicrophoneUsageDescription]
+  tracking:
+    npm: [react-native-tracking-transparency, expo-tracking-transparency]
+    pub: [app_tracking_transparency]
+    pods: []
+    plistKeys: [NSUserTrackingUsageDescription]
+  ads:
+    npm: [react-native-google-mobile-ads]
+    pub: [google_mobile_ads]
+    pods: [Google-Mobile-Ads-SDK]
+    plistKeys: []
+  purchases:
+    npm: [react-native-purchases]
+    pub: [purchases_flutter]
+    pods: [RevenueCat]
+    plistKeys: []
+  ota:
+    npm: [expo-updates, react-native-code-push]
+    pub: []
+    pods: []
+    plistKeys: []
+  payments:
+    npm: ["@stripe/stripe-react-native"]
+    pub: [flutter_stripe]
+    pods: []
+    plistKeys: []
+  webview:
+    npm: [react-native-webview]
+    pub: [webview_flutter]
+    pods: []
+    plistKeys: []
+expoPluginOptions:
+  expo-camera:
+    cameraPermission: NSCameraUsageDescription
+    microphonePermission: NSMicrophoneUsageDescription
+  expo-tracking-transparency:
+    userTrackingPermission: NSUserTrackingUsageDescription

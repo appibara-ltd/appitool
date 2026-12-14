@@ -1,0 +1,148 @@
+# Required Reason APIs (Apple privacy manifest, NSPrivacyAccessedAPITypes): which categories an app's privacy manifest
+# ends up needing because of its dependencies, and which reason codes Apple accepts. Read by the code checker's
+# `precheck:privacy-manifest-parity` check on React Native and Expo apps with no committed ios/ folder (precheck reads
+# the folder when there is one). Every entry names its source; read 2026-10-24.
+#
+# Sources:
+# - Apple, "Describing use of required reason API" and the NSPrivacyAccessedAPIType / NSPrivacyAccessedAPITypeReasons
+#   keys: https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api
+#   https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype
+#   ("Starting May 1, 2024, apps that don't describe their use of required reason API in their privacy manifest file
+#   aren't accepted by App Store Connect.")
+# - React Native's pod-install step that writes the app's manifest, scripts/cocoapods/privacy_manifest_utils.rb
+#   (get_core_accessed_apis, add_aggregated_privacy_manifest, add_privacy_manifest_if_needed), and its use in
+#   scripts/react_native_pods.rb (privacy_file_aggregation_enabled, default true):
+#   https://github.com/facebook/react-native/blob/main/packages/react-native/scripts/cocoapods/privacy_manifest_utils.rb
+#   Checked per tag: aggregation is in v0.73.9+ and v0.74.1+ (and every later minor); v0.73.7, v0.73.8 and v0.74.0 only
+#   write a core-only template when the app has no manifest, and that template is not added to the Xcode target
+#   ("you will need to manually add this file to your project in Xcode"); v0.73.6 and older do neither.
+# - React Native's app template PrivacyInfo.xcprivacy (same three core entries):
+#   https://github.com/react-native-community/template/blob/main/template/ios/HelloWorld/PrivacyInfo.xcprivacy
+# - Expo, "Privacy manifests" guide (ios.privacyManifests in app config; Expo SDK packages ship their own PrivacyInfo;
+#   Apple does not parse static CocoaPods' files correctly): https://docs.expo.dev/guides/apple-privacy/
+# - Expo config plugin that writes ios.privacyManifests into ios/<App>/PrivacyInfo.xcprivacy at prebuild:
+#   https://github.com/expo/expo/blob/main/packages/@expo/config-plugins/src/ios/PrivacyInfo.ts
+# - expo-build-properties `ios.privacyManifestAggregationEnabled` (added 0.12.1, default on since 0.12.3, SDK 51;
+#   "If not enabled, developers will need to manually aggregate them"):
+#   https://github.com/expo/expo/blob/main/packages/expo-build-properties/CHANGELOG.md
+#   https://github.com/expo/expo/blob/main/packages/expo-build-properties/src/pluginConfig.ts
+# - Each package's own PrivacyInfo.xcprivacy and podspec `resource_bundles` (named per entry below).
+
+# Apple's categories and the reason codes an app's own manifest may declare. `sdkOnly` codes may be declared only by a
+# third-party SDK in its own manifest (0A2A.1, C56D.1: "This reason may only be declared by third-party SDKs").
+categories:
+  NSPrivacyAccessedAPICategoryFileTimestamp: { app: [DDA9.1, C617.1, 3B52.1], sdkOnly: [0A2A.1] }
+  NSPrivacyAccessedAPICategorySystemBootTime: { app: [35F9.1, 8FFB.1, 3D61.1], sdkOnly: [] }
+  NSPrivacyAccessedAPICategoryDiskSpace: { app: [85F4.1, E174.1, 7D9E.1, B728.1], sdkOnly: [] }
+  NSPrivacyAccessedAPICategoryActiveKeyboards: { app: [3EC4.1, 54BD.1], sdkOnly: [] }
+  NSPrivacyAccessedAPICategoryUserDefaults: { app: [CA92.1, 1C8F.1, AC6B.1], sdkOnly: [C56D.1] }
+
+# Packages whose iOS code uses Required Reason APIs. `tier: core` is React Native itself and the Expo SDK (a missing
+# entry is high confidence); `tier: library` is everything else (medium). `bundled: true` means the package's pod ships
+# the entries in its own PrivacyInfo.xcprivacy resource bundle, which React Native's pod-install aggregation merges into
+# the app's manifest; `bundled: false` means the app's manifest must carry them. `reasons` are the codes the source
+# declares; for a core entry the app's manifest must hold one of them.
+packages:
+  react-native:
+    tier: core
+    bundled: true # get_core_accessed_apis: added to the app's manifest by the aggregation step itself
+    source: https://github.com/facebook/react-native/blob/main/packages/react-native/scripts/cocoapods/privacy_manifest_utils.rb
+    apis:
+      NSPrivacyAccessedAPICategoryFileTimestamp: [C617.1]
+      NSPrivacyAccessedAPICategoryUserDefaults: [CA92.1]
+      NSPrivacyAccessedAPICategorySystemBootTime: [35F9.1]
+  # Expo SDK packages: packages/<name>/ios/PrivacyInfo.xcprivacy, bundled as <Module>_privacy (expo/expo main).
+  expo-application:
+    tier: core
+    bundled: true
+    source: https://github.com/expo/expo/blob/main/packages/expo-application/ios/PrivacyInfo.xcprivacy
+    apis: { NSPrivacyAccessedAPICategoryFileTimestamp: [C617.1] }
+  expo-constants:
+    tier: core
+    bundled: true
+    source: https://github.com/expo/expo/blob/main/packages/expo-constants/ios/PrivacyInfo.xcprivacy
+    apis: { NSPrivacyAccessedAPICategoryUserDefaults: [CA92.1] }
+  expo-device:
+    tier: core
+    bundled: true
+    source: https://github.com/expo/expo/blob/main/packages/expo-device/ios/PrivacyInfo.xcprivacy
+    apis: { NSPrivacyAccessedAPICategorySystemBootTime: [35F9.1] }
+  expo-file-system:
+    tier: core
+    bundled: true
+    source: https://github.com/expo/expo/blob/main/packages/expo-file-system/ios/PrivacyInfo.xcprivacy
+    apis:
+      NSPrivacyAccessedAPICategoryFileTimestamp: [0A2A.1, 3B52.1]
+      NSPrivacyAccessedAPICategoryDiskSpace: [E174.1, 85F4.1]
+  expo-localization:
+    tier: core
+    bundled: true
+    source: https://github.com/expo/expo/blob/main/packages/expo-localization/ios/PrivacyInfo.xcprivacy
+    apis: { NSPrivacyAccessedAPICategoryUserDefaults: [CA92.1] }
+  expo-media-library:
+    tier: core
+    bundled: true
+    source: https://github.com/expo/expo/blob/main/packages/expo-media-library/ios/PrivacyInfo.xcprivacy
+    apis: { NSPrivacyAccessedAPICategoryFileTimestamp: [0A2A.1] }
+  expo-notifications:
+    tier: core
+    bundled: true
+    source: https://github.com/expo/expo/blob/main/packages/expo-notifications/ios/PrivacyInfo.xcprivacy
+    apis: { NSPrivacyAccessedAPICategoryUserDefaults: [CA92.1] }
+  expo-system-ui:
+    tier: core
+    bundled: true
+    source: https://github.com/expo/expo/blob/main/packages/expo-system-ui/ios/PrivacyInfo.xcprivacy
+    apis: { NSPrivacyAccessedAPICategoryUserDefaults: [CA92.1] }
+  expo-task-manager:
+    tier: core
+    bundled: true
+    source: https://github.com/expo/expo/blob/main/packages/expo-task-manager/ios/PrivacyInfo.xcprivacy
+    apis: { NSPrivacyAccessedAPICategoryUserDefaults: [CA92.1] }
+  # Libraries: the package's own manifest and podspec resource bundle.
+  "@react-native-async-storage/async-storage":
+    tier: library
+    bundled: true # RNCAsyncStorage_resources (v1.23.x), AsyncStorage_resources (main)
+    source: https://github.com/react-native-async-storage/async-storage/blob/v1.23.1/packages/default-storage/ios/PrivacyInfo.xcprivacy
+    apis: { NSPrivacyAccessedAPICategoryFileTimestamp: [C617.1] }
+  react-native-device-info:
+    tier: library
+    bundled: true # RNDeviceInfoPrivacyInfo
+    source: https://github.com/react-native-device-info/react-native-device-info/blob/master/ios/PrivacyInfo.xcprivacy
+    apis:
+      NSPrivacyAccessedAPICategorySystemBootTime: [35F9.1]
+      NSPrivacyAccessedAPICategoryUserDefaults: [CA92.1]
+      NSPrivacyAccessedAPICategoryFileTimestamp: [C617.1]
+      NSPrivacyAccessedAPICategoryDiskSpace: [85F4.1]
+  react-native-blob-util:
+    tier: library
+    bundled: true # ReactNativeBlobUtilPrivacyInfo
+    source: https://github.com/RonRadtke/react-native-blob-util/blob/master/ios/PrivacyInfo.xcprivacy
+    apis:
+      NSPrivacyAccessedAPICategoryDiskSpace: [85F4.1, E174.1]
+      NSPrivacyAccessedAPICategoryFileTimestamp: [0A2A.1]
+  react-native-permissions:
+    tier: library
+    bundled: true # RNPermissionsPrivacyInfo
+    source: https://github.com/zoontek/react-native-permissions/blob/master/ios/PrivacyInfo.xcprivacy
+    apis: { NSPrivacyAccessedAPICategoryUserDefaults: [CA92.1] }
+  react-native-image-picker:
+    tier: library
+    bundled: true # RNImagePickerPrivacyInfo
+    source: https://github.com/react-native-image-picker/react-native-image-picker/blob/main/ios/PrivacyInfo.xcprivacy
+    apis: { NSPrivacyAccessedAPICategoryFileTimestamp: [3B52.1] }
+  "@react-native-firebase/app":
+    tier: library
+    bundled: true # the Firebase iOS SDK's FirebaseCore pod, FirebaseCore_Privacy
+    source: https://github.com/firebase/firebase-ios-sdk/blob/main/FirebaseCore/Sources/Resources/PrivacyInfo.xcprivacy
+    apis: { NSPrivacyAccessedAPICategoryUserDefaults: [CA92.1] }
+  "@sentry/react-native":
+    tier: library
+    # Sentry's guide: with static linking, the React Native default, "you need to provide the privacy manifest
+    # yourself"; Sentry.podspec (sentry-cocoa main) declares no resource bundle for its PrivacyInfo.xcprivacy.
+    bundled: false
+    source: https://docs.sentry.io/platforms/react-native/data-management/apple-privacy-manifest/
+    apis:
+      NSPrivacyAccessedAPICategoryUserDefaults: [CA92.1]
+      NSPrivacyAccessedAPICategorySystemBootTime: [35F9.1]
+      NSPrivacyAccessedAPICategoryFileTimestamp: [C617.1]

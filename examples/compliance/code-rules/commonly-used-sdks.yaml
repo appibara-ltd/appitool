@@ -1,0 +1,105 @@
+# Apple's list of commonly used third-party SDKs. An app that includes one must ship that SDK's
+# privacy manifest and, when the SDK is a binary dependency, its signature; App Store Connect rejects
+# the upload otherwise (ITMS-91061). Apple publishes no API for the list: when the page below
+# changes, edit this file.
+# Names are framework, pod or package names, compared without regard to case, with - and _ equal.
+# The first block is Apple's list as written; the second adds the pod names some of them ship under.
+source: https://developer.apple.com/support/third-party-SDK-requirements/
+sdks:
+  - Abseil
+  - AFNetworking
+  - Alamofire
+  - AppAuth
+  - BoringSSL            # Apple: "BoringSSL / openssl_grpc"
+  - openssl_grpc
+  - Capacitor
+  - Charts
+  - connectivity_plus
+  - Cordova
+  - device_info_plus
+  - DKImagePickerController
+  - DKPhotoGallery
+  - FBAEMKit
+  - FBLPromises
+  - FBSDKCoreKit
+  - FBSDKCoreKit_Basics
+  - FBSDKLoginKit
+  - FBSDKShareKit
+  - file_picker
+  - FirebaseABTesting
+  - FirebaseAuth
+  - FirebaseCore
+  - FirebaseCoreDiagnostics
+  - FirebaseCoreExtension
+  - FirebaseCoreInternal
+  - FirebaseCrashlytics
+  - FirebaseDynamicLinks
+  - FirebaseFirestore
+  - FirebaseInstallations
+  - FirebaseMessaging
+  - FirebaseRemoteConfig
+  - Flutter
+  - flutter_inappwebview
+  - flutter_local_notifications
+  - fluttertoast
+  - FMDB
+  - geolocator_apple
+  - GoogleDataTransport
+  - GoogleSignIn
+  - GoogleToolboxForMac
+  - GoogleUtilities
+  - grpcpp
+  - GTMAppAuth
+  - GTMSessionFetcher
+  - hermes
+  - image_picker_ios
+  - IQKeyboardManager
+  - IQKeyboardManagerSwift
+  - Kingfisher
+  - leveldb
+  - Lottie
+  - MBProgressHUD
+  - nanopb
+  - OneSignal
+  - OneSignalCore
+  - OneSignalExtension
+  - OneSignalOutcomes
+  - OpenSSL
+  - OrderedSet
+  - package_info
+  - package_info_plus
+  - path_provider
+  - path_provider_ios
+  - Promises
+  - Protobuf
+  - Reachability
+  - RealmSwift
+  - RxCocoa
+  - RxRelay
+  - RxSwift
+  - SDWebImage
+  - share_plus
+  - shared_preferences_ios
+  - SnapKit
+  - sqflite
+  - Starscream
+  - SVProgressHUD
+  - SwiftyGif
+  - SwiftyJSON
+  - Toast
+  - UnityFramework
+  - url_launcher
+  - url_launcher_ios
+  - video_player_avfoundation
+  - wakelock
+  - webview_flutter_wkwebview
+  # Pod names that differ from the names above
+  - BoringSSL-GRPC       # BoringSSL
+  - gRPC-C++             # grpcpp
+  - hermes-engine        # hermes (React Native)
+  - leveldb-library      # leveldb
+  - PromisesObjC         # FBLPromises
+  - PromisesSwift        # Promises
+  - lottie-ios           # Lottie
+  - Realm                # RealmSwift's core
+  - OneSignalXCFramework # OneSignal's frameworks repackaged

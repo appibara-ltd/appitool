@@ -1,0 +1,9 @@
+id: debug-menu-in-prod
+guideline: "2.3.1"
+title: Debug or internal menu left in a release build
+severity: warn
+sources: ["App Store Review Guidelines 2.5.2: https://developer.apple.com/app-store/review/guidelines/#software-requirements", "apps removed for debug or internal features left in release builds"]
+checks:
+  - { by: ipa }
+  - { by: code, severity: warn }
+fix: Strip debug menus and inspection tools from release builds.

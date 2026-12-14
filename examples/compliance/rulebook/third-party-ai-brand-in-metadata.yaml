@@ -1,0 +1,15 @@
+id: third-party-ai-brand-in-metadata
+guideline: "4.1(a)"
+title: Third-party AI brand in the App Store listing
+# A warning, not a block: brand owners sometimes permit the use of their names. High risk, because Apple rejects copycat naming (4.1(a)).
+severity: warn
+risk: high
+history:
+  - { app: App 17, account: Account C, date: 2026-09-11, build: "2.2.11 (324)" }   # in-app event named after a GPT model, rejected as a copycat
+# Video model names added 2026-09-27; in live listings they show up as brand names, not as everyday words.
+# "Veo 2"/"Veo 3" rather than "Veo", which is an everyday Spanish word; "veo3" and "Veo-3" still match.
+terms: ["OpenAI", "Open AI", "ChatGPT", "GPT", "Claude", "Anthropic", "Gemini", "Grok", "DeepSeek", "Midjourney",
+        "Sora", "Veo 2", "Veo 3", "Runway", "Kling", "Pika", "Luma", "Hailuo", "PixVerse", "Higgsfield", "InVideo", "Kaiber"]
+checks:
+  - { by: asc }
+fix: Remove third-party AI brand and model names from the name, subtitle, keywords, description, promotional text and what's new. If the brand owner has given written permission, keep the name and say so in App Review Information (Notes), so the reviewer knows.

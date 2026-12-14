@@ -1,0 +1,9 @@
+id: review-mode
+guideline: "2.5.19"
+title: A switch in the code shows the reviewer a different app
+severity: block
+risk: high
+sources: ["App Store Review Guidelines: https://developer.apple.com/app-store/review/guidelines/", "patterns seen in apps' code that App Review rejected"]
+checks:
+  - { by: code, severity: warn }
+fix: Remove the review-mode switch. The app a reviewer sees must be the app every user gets, with the same features, content and purchase screens.

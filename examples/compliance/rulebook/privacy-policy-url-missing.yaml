@@ -1,0 +1,11 @@
+id: privacy-policy-url-missing
+guideline: "5.1.1(i)"
+title: No privacy policy URL in App Store Connect
+severity: block
+history:
+  - { app: App 16, account: Account C, date: 2026-09-01, build: "3.9.21 (55)" }   # HealthKit without a privacy policy
+checks:
+  - { by: asc }
+  # precheck's heuristic warns; the ipa and asc checks, with fuller context, block.
+  - { by: precheck, ref: support-privacy-url, severity: warn }
+fix: Add the privacy policy URL under App Information → Privacy Policy URL in App Store Connect.

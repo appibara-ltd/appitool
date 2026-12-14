@@ -1,0 +1,9 @@
+id: ota-updates-enabled
+guideline: "2.5.2"
+title: Over-the-air code updates enabled in a release build
+severity: warn
+sources: ["App Store Review Guidelines 2.5.2: https://developer.apple.com/app-store/review/guidelines/#software-requirements", "apps removed for over-the-air code updates"]
+checks:
+  - { by: ipa }
+  - { by: code, severity: warn }
+fix: Use over-the-air updates for bug fixes only; never to add features or change the app's purpose.

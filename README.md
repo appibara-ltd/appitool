@@ -143,6 +143,7 @@ Run `appitool -h` or `appitool <command> [<subcommand> ...] -h` for the live opt
 | `flow` | `ios`, `android` | Runs the 7-stage release pipeline. |
 | `build` | `ios`, `android` | Builds iOS (`.xcarchive` / `.ipa`) and Android (`.aab` / `.apk`) artifacts. |
 | `check` | `ios`, `android` | Shows app info and the latest build number from App Store Connect, Google Play, or Firebase. |
+| `compliance` | `check`, `review` | Checks an iOS project or built app against the App Store Review Guidelines before you submit it. |
 | `match` | `ios`, `android`, `reencrypt` | Syncs, prunes, nukes, or adds Git-encrypted certificates, profiles, and keystores, creates Android keystores, and changes the repository password. |
 | `apple` | `apps`, `versions`, `identifiers`, `capabilities`, `profiles`, `certificates`, `devices`, `users`, `invitations`, `assets`, `metadata`, `categories` | Manages App Store Connect and the Developer Portal. |
 | `google` | `apps`, `signing-certs`, `users`, `invitations`, `assets`, `metadata` | Manages Google Play Console apps, signing certificates, users, invitations, store assets, and listing text. |
@@ -256,6 +257,16 @@ docker run --rm -v "$PWD":/src -v appitool-linux-build:/build appitool-linux was
 ```
 
 `test` runs `swift test` (pass options after it, e.g. `test --filter MarketingRendererTests`); `build` makes the static musl release binary exactly like CI (same `scripts/patch-musl.sh`) and copies it to `.build/linux/appitool-<arch>`; `wasm` builds the marketing renderer's WebAssembly package like the release (`scripts/build-marketing-wasm.sh`) into `.build/marketing-wasm`. The image and the build volume take several GB of disk; `docker volume rm appitool-linux-build` frees the build products.
+
+With [mise](https://mise.jdx.dev), the same commands run with Apple's [`container`](https://github.com/apple/container) as tasks (the image is named `appitool-linux-test`; the container gets 8 GB of memory, since the 1 GB default makes the Swift build thrash):
+
+```bash
+mise run linux-image                                   # build the image (again after Docker/Dockerfile changes)
+mise run linux-test                                    # swift test; options pass through: mise run linux-test --filter MarketingRendererTests
+mise run linux-build                                   # static musl binary into .build/linux/appitool-<arch>
+mise run linux-wasm                                    # marketing renderer WebAssembly package into .build/marketing-wasm
+mise run linux-shell                                   # bash in the container
+```
 
 Coverage per module is on [Codecov](https://codecov.io/gh/appibara-ltd/appitool) (components in `codecov.yml`). Code that drives real system tools or user state is intentionally not unit-tested: the macOS keychain, `xcodebuild` / Gradle builds, Match Git clones under `~/.appitool`, provisioning profile installation, and `self-update` binary replacement.
 

@@ -1,0 +1,26 @@
+id: objectionable-templates
+guideline: "1.1"
+title: Templates that could create objectionable content
+severity: block
+history:
+  - app: App 9
+    account: Account A
+    date: 2026-09-19
+    build: "4.9.27 (368)"
+  - app: App 10
+    account: Account B
+    date: 2026-09-21
+  - app: App 11
+    account: Account A
+    date: 2026-09-16
+    build: "1.6.15"
+  - app: App 12
+    account: Account B
+    date: 2026-10-01
+    build: "5.7.14 (168)"
+checks:
+  - by: claude
+    ask: Do any templates, samples or presets show or generate a romantic or intimate scene between people (hugging, kissing, a proposal, a couple pose), including templates that take two people's photos to make one, or other objectionable content?
+  - by: sim
+    flow_step: gallery
+fix: Remove templates that show or generate romantic or intimate scenes between people (hugging, kissing, proposals, couple poses and similar), including two-photo templates that make one, from the app and from store screenshots.

@@ -1,3 +1,4 @@
+import ArgumentParser
 import Foundation
 import Testing
 @testable import appitool
@@ -343,5 +344,98 @@ struct XCodeBuildVersionTests {
             #expect(result.temporaryBackups.isEmpty)
             #expect(try Data(contentsOf: infoPlistUrl) == originalPlist)
         }
+    }
+
+    @Test("build ios --simulator signs to run locally for the simulator into the given derived data")
+    func simulatorBuildArguments() throws {
+        let arguments = XcodeBuildTask.simulatorBuildArguments(
+            input: .init(
+                workspace: "/tmp/TestApp.xcworkspace",
+                project: "/tmp/TestApp.xcodeproj",
+                configuration: "Debug",
+                outputDirectory: "/tmp/out",
+                sourcePackagesPath: "/tmp/sp",
+                simulator: true,
+                buildNumber: "7"
+            ),
+            scheme: "TestApp",
+            derivedDataPath: "/tmp/dd"
+        )
+        #expect(arguments == [
+            "-workspace", "/tmp/TestApp.xcworkspace",
+            "-scheme", "TestApp",
+            "-configuration", "Debug",
+            "-destination", "generic/platform=iOS Simulator",
+            "-sdk", "iphonesimulator",
+            "-derivedDataPath", "/tmp/dd",
+            "-clonedSourcePackagesDirPath", "/tmp/sp",
+            "build",
+            "CODE_SIGN_IDENTITY=-",
+            "CODE_SIGN_STYLE=Manual",
+            "PROVISIONING_PROFILE_SPECIFIER=",
+            "PROVISIONING_PROFILE=",
+            "CURRENT_PROJECT_VERSION=7",
+        ])
+
+        let command = try #require(try appitool.parseAsRoot(["build", "ios", "--simulator", "-s", "TestApp"]) as? BuildIOSCommand)
+        #expect(command.simulator)
+        #expect(command.simulatorSigning == nil)
+        #expect(command.scheme == "TestApp")
+    }
+
+    @Test("build ios --simulator --simulator-signing development signs with the development certificate and team")
+    func simulatorDevelopmentSigningArguments() throws {
+        let input = XcodeBuildTask.Input(
+            project: "/tmp/TestApp.xcodeproj",
+            outputDirectory: "/tmp/out",
+            simulator: true,
+            simulatorSigning: .development,
+            exportTeamId: "ABCDE12345"
+        )
+        #expect(XcodeBuildTask.simulatorBuildArguments(input: input, scheme: "TestApp", derivedDataPath: "/tmp/dd") == [
+            "-project", "/tmp/TestApp.xcodeproj",
+            "-scheme", "TestApp",
+            "-configuration", "Release",
+            "-destination", "generic/platform=iOS Simulator",
+            "-sdk", "iphonesimulator",
+            "-derivedDataPath", "/tmp/dd",
+            "build",
+            "CODE_SIGN_IDENTITY=Apple Development",
+            "DEVELOPMENT_TEAM=ABCDE12345",
+            "CODE_SIGN_STYLE=Manual",
+            "PROVISIONING_PROFILE_SPECIFIER=",
+            "PROVISIONING_PROFILE=",
+        ])
+
+        let named = XcodeBuildTask.Input(
+            outputDirectory: "/tmp/out",
+            simulator: true,
+            simulatorSigning: .development,
+            codesigningIdentity: "Apple Development: Jane Doe (XYZ)"
+        )
+        #expect(XcodeBuildTask.simulatorSigningArguments(input: named) == [
+            "CODE_SIGN_IDENTITY=Apple Development: Jane Doe (XYZ)",
+            "CODE_SIGN_STYLE=Manual",
+            "PROVISIONING_PROFILE_SPECIFIER=",
+            "PROVISIONING_PROFILE=",
+        ])
+
+        let command = try #require(try appitool.parseAsRoot(["build", "ios", "--simulator", "--simulator-signing", "development"]) as? BuildIOSCommand)
+        #expect(command.simulatorSigning == .development)
+    }
+
+    @Test("only .app folders with an Info.plist count as the simulator app")
+    func simulatorApps() throws {
+        let products = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: products) }
+        let fm = FileManager.default
+        for name in ["Zeta.app", "Alpha.app", "Empty.app", "Alpha.app.dSYM"] {
+            try fm.createDirectory(at: products.appendingPathComponent(name), withIntermediateDirectories: true)
+        }
+        for name in ["Zeta.app", "Alpha.app", "Alpha.app.dSYM"] {
+            try Data().write(to: products.appendingPathComponent(name).appendingPathComponent("Info.plist"))
+        }
+        #expect(XcodeBuildTask.simulatorApps(in: products).map(\.lastPathComponent) == ["Alpha.app", "Zeta.app"])
+        #expect(XcodeBuildTask.simulatorApps(in: products.appendingPathComponent("missing")).isEmpty)
     }
 }

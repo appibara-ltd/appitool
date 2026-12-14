@@ -56,6 +56,10 @@ struct NotifyTask: Task {
         /// Sends title/message to Slack unescaped so mrkdwn control syntax (mentions, links, dates) is parsed.
         /// When `false`, `&`, `<`, `>` are escaped and shown literally.
         let slackRawText: Bool
+        /// Attachment color for Slack instead of the status color, e.g. `#ECB22E` for a warning.
+        let slackColor: String?
+        /// Asks Slack not to turn URLs and channel names in the text into links, and not to unfurl them.
+        let slackNoLinks: Bool
         let kokonoUrl: String?
         let kokonoPublicKey: String?
         let urlSession: URLSession
@@ -72,6 +76,8 @@ struct NotifyTask: Task {
             slackThreadTs: String? = nil,
             footer: String = "appitool flow",
             slackRawText: Bool = false,
+            slackColor: String? = nil,
+            slackNoLinks: Bool = false,
             kokonoUrl: String? = nil,
             kokonoPublicKey: String? = nil,
             urlSession: URLSession = HTTPDefaults.urlSession
@@ -87,6 +93,8 @@ struct NotifyTask: Task {
             self.slackThreadTs = slackThreadTs
             self.footer = footer
             self.slackRawText = slackRawText
+            self.slackColor = slackColor
+            self.slackNoLinks = slackNoLinks
             self.kokonoUrl = kokonoUrl
             self.kokonoPublicKey = kokonoPublicKey
             self.urlSession = urlSession
@@ -278,7 +286,7 @@ struct NotifyTask: Task {
 
         var attachment: [String: Any] = [
             "fallback": "\(title)\n\(message)",
-            "color": input.status.colorHex,
+            "color": input.slackColor ?? input.status.colorHex,
             "footer": input.footer,
             "ts": Int(Date().timeIntervalSince1970)
         ]
@@ -286,10 +294,16 @@ struct NotifyTask: Task {
             attachment["fields"] = fields
         }
 
-        return [
+        var payload: [String: Any] = [
             "text": text,
             "attachments": [attachment]
         ]
+        if input.slackNoLinks {
+            payload["parse"] = "none"
+            payload["unfurl_links"] = false
+            payload["unfurl_media"] = false
+        }
+        return payload
     }
 
     /// Escapes Slack's control characters so arbitrary text (e.g. build errors) is shown literally.

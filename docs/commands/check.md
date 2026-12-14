@@ -18,7 +18,7 @@ Checks iOS application metadata and latest build information from Firebase App D
 ### Behavior by Distribution
 
 - **`adhoc` (default)**: Requires `FIREBASE_IOS_APP_ID` (or `--firebase-app-id`) and `GOOGLE_KEY` (or `-g, --google-key`). Fetches Firebase iOS App info (`appId`, `bundleId`, `displayName`, `projectId`, `appStoreId`, `teamId`, `state`) and the latest Firebase release version/build number.
-- **`appstore`**: Requires App Store Connect credentials (`APPLE_KEY`, `APPLE_KEY_ID`, `APPLE_ISSUER_ID`) and a bundle identifier (flag or auto-detected from Xcode project). Retrieves the latest TestFlight/App Store build version and build number.
+- **`appstore`**: Requires App Store Connect credentials (`APPLE_KEY`, `APPLE_KEY_ID`, `APPLE_ISSUER_ID`) and a bundle identifier (flag, `APPLE_BUNDLE_ID`, or detected from the Xcode project or the Expo config). Retrieves the latest TestFlight/App Store build version and build number.
 - **`development`**: Prints a notice that development distribution has no remote store information.
 
 ### Options
@@ -26,7 +26,7 @@ Checks iOS application metadata and latest build information from Firebase App D
 | Option / Flag | Default / `.env` Fallback | Description |
 |:---|:---|:---|
 | `-d, --distribution <method>` | `adhoc` | Distribution method: `adhoc`, `development`, or `appstore`. |
-| `-b, --bundle-id <id>` | `APPLE_BUNDLE_ID` or auto-detected from Xcode project | Target iOS bundle identifier. |
+| `-b, --bundle-id <id>` | `APPLE_BUNDLE_ID`, else the Xcode project, else the Expo config | Target iOS bundle identifier. |
 | `--firebase-app-id <id>` | `FIREBASE_IOS_APP_ID` | Firebase App ID for iOS (used when `-d adhoc`). |
 
 Plus [`AppleCredentialsOptions`](/commands/overview#applecredentialsoptions) (`--apple-key-id`, `--apple-issuer-id`, `--apple-key`) and [`GoogleCredentialsOptions`](/commands/overview#googlecredentialsoptions) (`-g, --google-key`).

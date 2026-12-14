@@ -41,6 +41,8 @@ let package = Package(
         .package(url: "https://github.com/swiftlang/swift-subprocess.git", from: "1.0.2"),
         .package(url: "https://github.com/apple/swift-system.git", from: "1.9.0"),
         .package(url: "https://github.com/appibara-ltd/sigstore-swift.git", .upToNextMinor(from: "0.4.0")),
+        // Rulebook files and waivers (`compliance check --rulebook`). Already resolved through OpenAPIKit.
+        .package(url: "https://github.com/jpsim/Yams.git", from: "6.0.0"),
         // Only for MarketingRendererWeb on WebAssembly; the appitool binary doesn't link it.
         .package(url: "https://github.com/swiftwasm/JavaScriptKit.git", .upToNextMinor(from: "0.64.0")),
     ],
@@ -204,6 +206,18 @@ let package = Package(
             ],
             swiftSettings: defaultSwiftSettings
         ),
+        // App Store review compliance scanner
+        .target(
+            name: "Compliance",
+            dependencies: [
+                "CStb",
+                .product(name: "Crypto", package: "swift-crypto"),
+                .product(name: "SwiftASN1", package: "swift-asn1"),
+                .product(name: "X509", package: "swift-certificates"),
+                .product(name: "Yams", package: "Yams"),
+            ],
+            swiftSettings: defaultSwiftSettings
+        ),
         // PNG/JPEG decoding and JPEG/PNG encoding (vendored stb, C).
         .target(
             name: "CStb",
@@ -218,6 +232,7 @@ let package = Package(
                 "AppleServices",
                 "GoogleServices",
                 "MarketingRenderer",
+                "Compliance",
                 "AppStoreConnectAPI",
                 "GooglePlayStoreAPI",
                 "GooglePlayReportingAPI",
@@ -261,6 +276,7 @@ let package = Package(
                 "AppleServices",
                 "GoogleServices",
                 "MarketingRenderer",
+                "Compliance",
                 .product(name: "Sigstore", package: "sigstore-swift"),
             ],
             resources: [.copy("Fixtures")],
@@ -269,6 +285,14 @@ let package = Package(
         .testTarget(
             name: "MarketingRendererTests",
             dependencies: ["MarketingRenderer"]
+        ),
+        .testTarget(
+            name: "ComplianceTests",
+            dependencies: [
+                "Compliance",
+                .product(name: "Crypto", package: "swift-crypto"),
+                .product(name: "X509", package: "swift-certificates"),
+            ]
         ),
     ],
     cxxLanguageStandard: .cxx17

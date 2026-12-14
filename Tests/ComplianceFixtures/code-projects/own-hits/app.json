@@ -1,0 +1,7 @@
+{
+  "expo": {
+    "name": "Habit Coach",
+    "version": "2.1.0",
+    "ios": { "buildNumber": "30" }
+  }
+}

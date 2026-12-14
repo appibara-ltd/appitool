@@ -1,0 +1,14 @@
+id: custom-rating-prompt
+guideline: "5.6.1"
+title: Custom or sentiment-filtered rating prompt
+severity: block
+history:   # the 5.6 escalations: rating prompt at launch (App 3, App 4), purchase prompt after decline (App 5)
+  - { app: App 3, account: Account A, date: 2026-09-05 }
+  - { app: App 4, account: Account C, date: 2026-08-04 }
+  - { app: App 5, account: Account B, date: 2025-10-06 }
+# precheck only ever WARNs on rating prompts, so this rule cannot make it a FAIL.
+checks:
+  - { by: precheck, ref: custom-review-prompt, severity: warn }
+  - { by: precheck, ref: rating-sentiment-filter, severity: warn }
+  - { by: code, severity: warn }
+fix: Use only the system requestReview API, never a custom "Enjoying the app?" gate, and never at first launch.

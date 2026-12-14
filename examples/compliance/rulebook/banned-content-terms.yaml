@@ -1,0 +1,12 @@
+id: banned-content-terms
+guideline: "1.1, 2.3.7"
+title: Banned content words in the app or its listing
+severity: block
+history:
+  - { app: App 2, account: Account B, date: 2026-05-09 }   # "Deepfake" — removed from sale
+  - { app: App 2, account: Account B, date: 2026-09-04 }   # "Deep fake" — removed 2026-09-12 after the 7-day deadline
+terms: ["deep fake", "nudify", "undress"]
+checks:
+  - { by: ipa, severity: warn }   # a build can carry a safety blocklist (e.g. prompt filters); the listing (asc) blocks
+  - { by: asc }
+fix: Remove the word from the app and from every metadata field in every localization. "deep fake" also matches "deepfake" and "deep-fake".

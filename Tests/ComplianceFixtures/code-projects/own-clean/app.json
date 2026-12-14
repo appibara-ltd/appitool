@@ -1,0 +1,7 @@
+{
+  "expo": {
+    "name": "Focus Timer",
+    "version": "1.0.0",
+    "ios": { "buildNumber": "4" }
+  }
+}
