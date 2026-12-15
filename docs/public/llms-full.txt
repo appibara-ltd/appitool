@@ -1351,7 +1351,7 @@ The command exits with code 0 whatever the verdict, unless `--fail-on` (or `APPI
 | `--include <dir>` | — | Extra directory to scan alongside the project. Repeatable. The layout is still detected from `--source`. |
 | `--rulebook <dir\|url>` | `APPITOOL_COMPLIANCE_RULEBOOK`, else `rulebook` in the config | Rulebook folder: one rule per `.yaml`, `.yml` or `.json` file, plus `version.json`. A git URL is cloned first (see [Rulebook](#rulebook)). Adds each matching rule's severity, risk, fix and rejection history to the findings. See [Rulebook](#rulebook). |
 | `--rulebook-only` | — | Keep only the findings of checks a rulebook rule names; the rest are left out of the verdict and the reports, and listed once by rule id. Checks that could not run stay. Needs a rulebook; without one, a notice says the flag had no effect. |
-| `--code-rules <dir>` | `APPITOOL_COMPLIANCE_CODE_RULES`, else `codeRules` in the config | Code rules folder (`signals.yaml` and `capabilities.yaml`, optionally `privacy-manifest.yaml`) for the React Native, Expo and Flutter code checks, the code checker's own checks and its build configuration checks. See [React Native, Expo and Flutter code checks](#react-native-expo-and-flutter-code-checks). |
+| `--code-rules <dir\|url>` | `APPITOOL_COMPLIANCE_CODE_RULES`, else `codeRules` in the config | Code rules folder (`signals.yaml` and `capabilities.yaml`, optionally `privacy-manifest.yaml` and `commonly-used-sdks.yaml`), or a git URL to clone it from, the same way as `--rulebook` (see [Rulebook](#rulebook)), for the React Native, Expo and Flutter code checks, the code checker's own checks and its build configuration checks. See [React Native, Expo and Flutter code checks](#react-native-expo-and-flutter-code-checks). |
 | `--gitleaks-report <file>` | gitleaks run by appitool, when installed | A gitleaks JSON report of the repository's whole git history. Each leaked credential is reported by file, commit and gitleaks rule, never by value. See [Credentials in the git history](#credentials-in-the-git-history). |
 | `--gitleaks` / `--no-gitleaks` | `--gitleaks` | Without `--gitleaks-report`, run gitleaks over the scanned repository's history when it is on `PATH`. `--no-gitleaks` skips it. |
 | `--baseline <file>` | — | Treat the findings in a `--save-baseline` file as accepted: they are counted as suppressed and leave the verdict. |
@@ -1410,7 +1410,7 @@ The path keys (`iosSourceDir`, `storeAssetsDir`, `xcstringsPath`, `reviewPrepNot
 
 `rulebook` names a rulebook folder, relative to the project, or a git URL to clone it from (see [Rulebook](#rulebook)), used when `--rulebook` and `APPITOOL_COMPLIANCE_RULEBOOK` are not set. Like the path keys, the project's own config can't point a folder outside the project; a URL is always cloned into a temporary folder.
 
-`codeRules` names the code rules folder the same way, used when `--code-rules` and `APPITOOL_COMPLIANCE_CODE_RULES` are not set.
+`codeRules` names the code rules folder, or a git URL, the same way, used when `--code-rules` and `APPITOOL_COMPLIANCE_CODE_RULES` are not set.
 
 `historyIgnore` lists the git history leaks that are not secrets, by variable name, path or gitleaks rule; see [Credentials in the git history](#credentials-in-the-git-history).
 
@@ -1418,7 +1418,7 @@ The path keys (`iosSourceDir`, `storeAssetsDir`, `xcstringsPath`, `reviewPrepNot
 
 appitool ships no rulebook. Point `--rulebook` at a folder of rules in the format below, and the findings that answer to a rule carry its severity, risk, fix and the App Review rejections behind it. A rule matched by its own id also sets the finding's severity: `block` makes it a FAIL, `warn` a WARN, so the rulebook can move the verdict. A finding a rule names through `ref` (below) keeps appitool's own FAIL or WARN.
 
-`--rulebook`, `APPITOOL_COMPLIANCE_RULEBOOK` and `rulebook` in the config each take a git URL as well as a folder, in that order of precedence: a `--rulebook` folder wins over a URL in the config, and the config's URL is then not cloned. appitool clones the repository into a temporary folder, reads the rulebook from it exactly as from a local folder (same files, same limits) and deletes the clone when the check ends. The report names the rulebook by the URL. A GitHub link may point into the repository:
+`--rulebook`, `APPITOOL_COMPLIANCE_RULEBOOK` and `rulebook` in the config each take a git URL as well as a folder, in that order of precedence: a `--rulebook` folder wins over a URL in the config, and the config's URL is then not cloned. appitool clones the repository into a temporary folder, reads the rulebook from it exactly as from a local folder (same files, same limits) and deletes the clone when the check ends. The report names the rulebook by the URL. The code rules take URLs the same way (`--code-rules`, `APPITOOL_COMPLIANCE_CODE_RULES`, `codeRules`), and their notices name the URL. A GitHub link may point into the repository:
 
 - `https://github.com/org/rules`: the repository's default branch; its root is the rulebook.
 - `https://github.com/org/rules/tree/<branch, tag or commit>/<folder>`: that folder at that revision. A branch name with `/` in it works.
@@ -1461,7 +1461,7 @@ The console prints the same knowledge line before the verdict, for example `Know
 
 ### React Native, Expo and Flutter code checks
 
-The source checks read Swift and Objective-C. For a React Native, Expo or Flutter app, `--code-rules <folder>` also reads the app's TypeScript, JavaScript and Dart, its package manifests and its Expo config, and gives the verdicts the source checks give a native app. appitool ships no code rules: point the flag at a folder holding `signals.yaml` and `capabilities.yaml` (see [The code rules folder](#the-code-rules-folder)). A `privacy-manifest.yaml` in the same folder (Apple's Required Reason API categories with the reasons an app and an SDK may give, and the packages that use them) is read when present; without it, the [Expo and React Native privacy manifest](#expo-and-react-native-privacy-manifest) is not checked. Without it, a React Native, Expo or Flutter app gets a `code-checks-not-audited` record next to `framework-not-audited`.
+The source checks read Swift and Objective-C. For a React Native, Expo or Flutter app, `--code-rules <folder or URL>` also reads the app's TypeScript, JavaScript and Dart, its package manifests and its Expo config, and gives the verdicts the source checks give a native app. appitool ships no code rules: point the flag at a folder holding `signals.yaml` and `capabilities.yaml` (see [The code rules folder](#the-code-rules-folder)). A `privacy-manifest.yaml` in the same folder (Apple's Required Reason API categories with the reasons an app and an SDK may give, and the packages that use them) is read when present; without it, the [Expo and React Native privacy manifest](#expo-and-react-native-privacy-manifest) is not checked. Without it, a React Native, Expo or Flutter app gets a `code-checks-not-audited` record next to `framework-not-audited`.
 
 What it reads, all as text (no code is run, no network):
 
@@ -2016,6 +2016,11 @@ appitool compliance check --app-store-connect --app-version 1.2.0 -o report.md
 
 # Check only what the rulebook names, and fail CI on RED (waivers in .app-review/waivers.yml still apply)
 appitool compliance check --rulebook ../rules/rulebook --rulebook-only --fail-on red
+
+# Rulebook and code rules straight from a GitHub repository, pinned to a tag
+appitool compliance check \
+  --rulebook https://github.com/org/compliance-rules/tree/v1.4.0/rulebook \
+  --code-rules https://github.com/org/compliance-rules/tree/v1.4.0/code-rules
 
 # Scan a remote repository and fail CI on RED
 appitool compliance check --source https://github.com/example/app.git --fail-on red

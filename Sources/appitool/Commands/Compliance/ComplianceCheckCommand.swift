@@ -101,7 +101,7 @@ struct ComplianceCheckCommand: BaseCommand {
     @Option(name: .long, help: "Rulebook folder, or a git URL to clone it from (a GitHub repository, or a tree or blob link to a folder in it, such as https://github.com/org/repo/tree/main/rulebook): one rule per .yaml, .yml or .json file, plus version.json. Adds each matching rule's severity, risk, fix and rejection history to the findings. Defaults to APPITOOL_COMPLIANCE_RULEBOOK, then `rulebook` in the config.")
     var rulebook: String?
 
-    @Option(name: .customLong("code-rules"), help: "Code rules folder for the React Native, Expo and Flutter code checks: signals.yaml and capabilities.yaml, optionally privacy-manifest.yaml. Defaults to APPITOOL_COMPLIANCE_CODE_RULES, then `codeRules` in the config.")
+    @Option(name: .customLong("code-rules"), help: "Code rules folder for the React Native, Expo and Flutter code checks, or a git URL to clone it from (a GitHub repository, or a tree or blob link to a folder in it): signals.yaml and capabilities.yaml, optionally privacy-manifest.yaml and commonly-used-sdks.yaml. Defaults to APPITOOL_COMPLIANCE_CODE_RULES, then `codeRules` in the config.")
     var codeRules: String?
 
     @Option(name: .customLong("gitleaks-report"), help: "A gitleaks JSON report of the repository's git history (gitleaks git --redact=100 --report-format json). Reports each leaked credential's file, commit and rule, never its value. Without it, gitleaks is run when installed.")
@@ -197,9 +197,9 @@ struct ComplianceCheckCommand: BaseCommand {
             storeAssets: storeAssetsFolders,
             metadataReview: metadataReview,
             checkURLs: checkUrls,
-            rulebook: Self.resolveRulebook(flag: rulebook, environment: EnvLoader.value(for: Self.rulebookEnvironmentKey)),
+            rulebook: Self.flagOrEnvironment(rulebook, environment: EnvLoader.value(for: Self.rulebookEnvironmentKey)),
             rulebookOnly: rulebookOnly,
-            codeRules: codeRules ?? CLIValues.trimmedNonEmpty(EnvLoader.value(for: Self.codeRulesEnvironmentKey)),
+            codeRules: Self.flagOrEnvironment(codeRules, environment: EnvLoader.value(for: Self.codeRulesEnvironmentKey)),
             appVersion: appVersion,
             gitleaksReport: gitleaksReport,
             runGitleaks: gitleaks,
@@ -277,9 +277,9 @@ struct ComplianceCheckCommand: BaseCommand {
 
     /// The environment variable `--rulebook` falls back to.
     static let rulebookEnvironmentKey = "APPITOOL_COMPLIANCE_RULEBOOK"
-    /// `--rulebook`, else the environment variable; nil leaves it to the config's `rulebook`.
-    /// Each may be a folder or a git URL.
-    static func resolveRulebook(flag: String?, environment: String?) -> String? {
+    /// The flag, else the environment variable; nil leaves the setting to the config. Used for
+    /// `--rulebook` and `--code-rules`, each a folder or a git URL.
+    static func flagOrEnvironment(_ flag: String?, environment: String?) -> String? {
         flag ?? CLIValues.trimmedNonEmpty(environment)
     }
     /// The environment variable `--code-rules` falls back to.

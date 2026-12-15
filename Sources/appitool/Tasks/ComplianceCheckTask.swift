@@ -45,7 +45,7 @@ struct ComplianceCheckTask: Task {
         var rulebook: String? = nil
         /// `--rulebook-only`.
         var rulebookOnly: Bool = false
-        /// Code rules folder (`--code-rules` or its environment variable); nil reads the config's `codeRules`.
+        /// Code rules folder or git URL (`--code-rules` or its environment variable); nil reads the config's `codeRules`.
         var codeRules: String? = nil
         /// `--app-version`: the version the code checker compares the project's own with.
         var appVersion: String? = nil
@@ -135,27 +135,29 @@ struct ComplianceCheckTask: Task {
         }
         let customRules = try ComplianceCheckTask.customRules(input, root: root)
 
+        // The rulebook and the code rules are folders, or git URLs to clone them from. A URL from the
+        // flag or its environment variable, else from the config, is cloned here and the clone is
+        // deleted when the run ends. A folder in the config is left to the scan, which keeps it
+        // inside the project.
+        var clones: [URL] = []
+        defer {
+            for clone in clones { try? fm.removeItem(at: clone) }
+        }
         var rulebookDirectory = input.rulebook.map { ComplianceCheckTask.resolve($0, from: input.workingDirectory) }
         var rulebookLocation: String?
-        var rulebookClone: URL?
-        defer {
-            if let rulebookClone { try? fm.removeItem(at: rulebookClone) }
-        }
-        // A URL from --rulebook or its environment variable, else from the config's `rulebook`, is
-        // cloned here. A folder in the config is left to the scan, which keeps it inside the project.
-        let remoteRulebook: (url: String, setting: String)?
-        if let rulebook = input.rulebook {
-            remoteRulebook = ComplianceCheckTask.isRemote(rulebook) ? (rulebook, "--rulebook") : nil
-        } else if let configured = ComplianceCheckTask.configRulebook(input, root: root), ComplianceCheckTask.isRemote(configured.value) {
-            remoteRulebook = (configured.value, "\(configured.configName): rulebook")
-        } else {
-            remoteRulebook = nil
-        }
-        if let remoteRulebook {
+        if let remote = ComplianceCheckTask.remoteFolder(input.rulebook, flag: "--rulebook", configKey: "rulebook", input: input, root: root) {
             let destination = fm.temporaryDirectory.appendingPathComponent("appitool-rulebook-\(UUID().uuidString)")
-            rulebookClone = destination
-            rulebookDirectory = try await ComplianceCheckTask.fetchRulebook(remoteRulebook.url, setting: remoteRulebook.setting, into: destination)
-            rulebookLocation = remoteRulebook.url
+            clones.append(destination)
+            rulebookDirectory = try await ComplianceCheckTask.fetchFolder(remote.url, setting: remote.setting, into: destination)
+            rulebookLocation = remote.url
+        }
+        var codeRulesDirectory = input.codeRules.map { ComplianceCheckTask.resolve($0, from: input.workingDirectory) }
+        var codeRulesLocation: String?
+        if let remote = ComplianceCheckTask.remoteFolder(input.codeRules, flag: "--code-rules", configKey: "codeRules", input: input, root: root) {
+            let destination = fm.temporaryDirectory.appendingPathComponent("appitool-code-rules-\(UUID().uuidString)")
+            clones.append(destination)
+            codeRulesDirectory = try await ComplianceCheckTask.fetchFolder(remote.url, setting: remote.setting, what: "code rules", into: destination)
+            codeRulesLocation = remote.url
         }
 
         var historyNotices: [String] = []
@@ -238,7 +240,8 @@ struct ComplianceCheckTask: Task {
             rulebookLocation: rulebookLocation,
             rulebookOnly: input.rulebookOnly,
             waiverApprovers: input.waiverApprovers,
-            codeRulesDirectory: input.codeRules.map { ComplianceCheckTask.resolve($0, from: input.workingDirectory) },
+            codeRulesDirectory: codeRulesDirectory,
+            codeRulesLocation: codeRulesLocation,
             appVersion: input.appVersion,
             gitleaksReport: gitleaksReport
         )
@@ -391,9 +394,20 @@ struct ComplianceCheckTask: Task {
             .appendingPathComponent(now.appitoolTimestamp)
     }
 
-    /// The config's `rulebook` setting (`--config`, else `.compliance.json` in the scanned project)
-    /// and the config's name, or nil when there is no config or it has no `rulebook`.
-    static func configRulebook(_ input: Input, root: URL?) -> (value: String, configName: String)? {
+    /// A folder setting given as a git URL, with where it came from (for errors): the flag's value
+    /// (`--rulebook` or its environment variable) when set, else the config's `configKey`. Nil when
+    /// the setting is a folder or not set.
+    static func remoteFolder(_ flagValue: String?, flag: String, configKey: String, input: Input, root: URL?) -> (url: String, setting: String)? {
+        if let flagValue {
+            return isRemote(flagValue) ? (flagValue, flag) : nil
+        }
+        guard let configured = configSetting(configKey, input: input, root: root), isRemote(configured.value) else { return nil }
+        return (configured.value, "\(configured.configName): \(configKey)")
+    }
+
+    /// A string setting of the config (`--config`, else `.compliance.json` in the scanned project)
+    /// and the config's name, or nil when there is no config or it does not set the key.
+    static func configSetting(_ key: String, input: Input, root: URL?) -> (value: String, configName: String)? {
         let url: URL
         if let configFile = input.configFile {
             url = resolve(configFile, from: input.workingDirectory)
@@ -402,7 +416,7 @@ struct ComplianceCheckTask: Task {
         } else {
             return nil
         }
-        guard let value = PrecheckConfig.load(from: url).config.string("rulebook") else { return nil }
+        guard let value = PrecheckConfig.load(from: url).config.string(key) else { return nil }
         return (value, input.configFile ?? PrecheckConfig.defaultFileName)
     }
 
@@ -456,38 +470,38 @@ struct ComplianceCheckTask: Task {
         ["clone", "--quiet", "--", source, destination.path]
     }
 
-    /// Where a rulebook URL points: the repository to clone, and for a GitHub `tree` or `blob` link
+    /// Where a folder URL (`--rulebook`, `--code-rules`) points: the repository to clone, and for a GitHub `tree` or `blob` link
     /// the rest of its path, which holds the branch, tag or commit and then the folder (a branch name
     /// may itself contain "/", so the two are told apart only after cloning).
-    struct RulebookURL: Equatable {
+    struct FolderURL: Equatable {
         var repository: String
         var refAndPath: [String] = []
     }
 
     /// A GitHub page (`https://github.com/owner/repo`, `…/tree/<ref>/<folder>`, `…/blob/<ref>/<file>`)
-    /// becomes its repository and path; any other git URL is a repository whose root is the rulebook.
-    static func rulebookURL(_ value: String) -> RulebookURL {
+    /// becomes its repository and path; any other git URL is a repository whose root is the folder.
+    static func folderURL(_ value: String) -> FolderURL {
         guard let url = URL(string: value), let host = url.host?.lowercased(), host == "github.com" || host == "www.github.com",
               url.scheme?.lowercased() == "https" || url.scheme?.lowercased() == "http"
-        else { return RulebookURL(repository: value) }
+        else { return FolderURL(repository: value) }
         let parts = url.pathComponents.filter { $0 != "/" && !$0.isEmpty }
-        guard parts.count >= 2 else { return RulebookURL(repository: value) }
+        guard parts.count >= 2 else { return FolderURL(repository: value) }
         let repo = parts[1].hasSuffix(".git") ? String(parts[1].dropLast(4)) : parts[1]
         let repository = "https://github.com/\(parts[0])/\(repo).git"
-        guard parts.count >= 4, parts[2] == "tree" || parts[2] == "blob" else { return RulebookURL(repository: repository) }
-        return RulebookURL(repository: repository, refAndPath: Array(parts[3...]))
+        guard parts.count >= 4, parts[2] == "tree" || parts[2] == "blob" else { return FolderURL(repository: repository) }
+        return FolderURL(repository: repository, refAndPath: Array(parts[3...]))
     }
 
-    /// Clones the rulebook's repository into `destination` and returns its rulebook folder: the
-    /// repository root, or the folder a GitHub link names (a file's folder, for a `blob` link). The
-    /// folder is then loaded exactly like a local `--rulebook` folder.
-    /// `setting` names where the URL came from (`--rulebook`, or the config's `rulebook`) in errors.
-    static func fetchRulebook(_ value: String, setting: String = "--rulebook", into destination: URL) async throws -> URL {
+    /// Clones the repository of a rulebook or code rules URL into `destination` and returns the
+    /// folder: the repository root, or the folder a GitHub link names (a file's folder, for a `blob`
+    /// link). The folder is then loaded exactly like a local one. `setting` names where the URL came
+    /// from (`--rulebook`, or the config's `codeRules`) and `what` what it holds, in errors.
+    static func fetchFolder(_ value: String, setting: String = "--rulebook", what: String = "rulebook", into destination: URL) async throws -> URL {
         guard !value.hasPrefix("-") else { throw CommandError("\(setting) is not a valid git URL: \(value)") }
-        return try await fetchRulebook(rulebookURL(value), named: value, setting: setting, into: destination)
+        return try await fetchFolder(folderURL(value), named: value, setting: setting, what: what, into: destination)
     }
 
-    static func fetchRulebook(_ target: RulebookURL, named value: String, setting: String = "--rulebook", into destination: URL) async throws -> URL {
+    static func fetchFolder(_ target: FolderURL, named value: String, setting: String = "--rulebook", what: String = "rulebook", into destination: URL) async throws -> URL {
         guard !target.refAndPath.contains(where: { $0 == ".." || $0.hasPrefix("-") }) else {
             throw CommandError("\(setting) has a path this command does not follow: \(value)")
         }
@@ -498,7 +512,7 @@ struct ComplianceCheckTask: Task {
         let clone = try await ProcessRunner.git(["clone", "--quiet", "--no-checkout", "--filter=blob:none", "--", target.repository, destination.path])
         guard clone.isSuccess else {
             let reason = clone.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-            throw CommandError("Could not clone the rulebook from \(target.repository) (\(setting)).", hint: reason.isEmpty ? nil : reason)
+            throw CommandError("Could not clone the \(what) from \(target.repository) (\(setting)).", hint: reason.isEmpty ? nil : reason)
         }
         var commit = "HEAD"
         var folder: [String] = []
@@ -520,7 +534,7 @@ struct ComplianceCheckTask: Task {
         let checkout = try await ProcessRunner.git(["-C", destination.path, "-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", commit, "--"])
         guard checkout.isSuccess else {
             let reason = checkout.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-            throw CommandError("Could not check out the rulebook from \(value) (\(setting)).", hint: reason.isEmpty ? nil : reason)
+            throw CommandError("Could not check out the \(what) from \(value) (\(setting)).", hint: reason.isEmpty ? nil : reason)
         }
         let root = destination.standardizedFileURL.resolvingSymlinksInPath()
         var url = folder.reduce(root) { $0.appendingPathComponent($1) }.standardizedFileURL.resolvingSymlinksInPath()

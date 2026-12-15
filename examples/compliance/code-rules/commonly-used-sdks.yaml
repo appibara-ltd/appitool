@@ -51,7 +51,9 @@ sdks:
   - grpcpp
   - GTMAppAuth
   - GTMSessionFetcher
-  - hermes
+  # hermes: on Apple's list, but Meta has said Apple means another project named Hermes,
+  # not React Native's JavaScript engine, and React Native apps ship hermes.framework without its
+  # own manifest. Left out so React Native apps are not failed for it; add it back if Apple says otherwise.
   - image_picker_ios
   - IQKeyboardManager
   - IQKeyboardManagerSwift
@@ -96,7 +98,6 @@ sdks:
   # Pod names that differ from the names above
   - BoringSSL-GRPC       # BoringSSL
   - gRPC-C++             # grpcpp
-  - hermes-engine        # hermes (React Native)
   - leveldb-library      # leveldb
   - PromisesObjC         # FBLPromises
   - PromisesSwift        # Promises

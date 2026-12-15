@@ -54,6 +54,8 @@ public enum Precheck {
         /// The code checker's rules folder (`--code-rules`: signals.yaml, capabilities.yaml); nil reads
         /// `codeRules` from the config, if set.
         public var codeRulesDirectory: URL?
+        /// How notices name `codeRulesDirectory` (the URL it was fetched from); nil names its path.
+        public var codeRulesLocation: String?
         /// The version the run is about (`--app-version`): the code checker compares the project's own
         /// version with it.
         public var appVersion: String?
@@ -84,12 +86,14 @@ public enum Precheck {
             rulebookOnly: Bool = false,
             waiverApprovers: [String]? = nil,
             codeRulesDirectory: URL? = nil,
+            codeRulesLocation: String? = nil,
             appVersion: String? = nil,
             gitleaksReport: URL? = nil
         ) {
             self.gitleaksReport = gitleaksReport
             self.appVersion = appVersion
             self.codeRulesDirectory = codeRulesDirectory
+            self.codeRulesLocation = codeRulesLocation
             self.rulebookDirectory = rulebookDirectory
             self.rulebookLocation = rulebookLocation
             self.rulebookOnly = rulebookOnly
@@ -422,11 +426,12 @@ public enum Precheck {
         }
     }
 
-    /// The code checker's rules folder: `options.codeRulesDirectory`, else `codeRules` in the config.
+    /// The code checker's rules folder: `options.codeRulesDirectory` (named by `codeRulesLocation`
+    /// when it was cloned from a URL), else `codeRules` in the config.
     /// Returns the rules, or why a folder that was named could not be used.
     static func loadCodeRules(_ options: Options, scan: Scan, notices: inout [String]) -> (CodeRules?, String?) {
         var directory = options.codeRulesDirectory
-        var location = directory?.path
+        var location = options.codeRulesLocation ?? directory?.path
         if directory == nil, let found = configFolder("codeRules", flag: "--code-rules", scan: scan, notices: &notices) {
             directory = found.url
             location = found.setting
