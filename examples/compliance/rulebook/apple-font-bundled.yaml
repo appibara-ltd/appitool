@@ -1,0 +1,12 @@
+id: apple-font-bundled
+guideline: "2.1"
+title: A font Apple designs is bundled with the app (ITMS-91182)
+# Both checks are named through ref, so appitool's own severity stands: a warning until App Store
+# Connect starts refusing these uploads on 2027-10-01, a failure from that date.
+severity: block
+risk: high
+sources: ["TN3214: https://developer.apple.com/documentation/technotes/tn3214-validating-the-fonts-you-ship-in-your-app"]
+checks:
+  - { by: precheck, ref: apple-font-bundled }
+  - { by: ipa, ref: artifact-apple-font }
+fix: Remove the bundled copies of Apple's fonts (SF Pro, SF Compact, SF Mono, New York, Chalkboard and the like) from the project, asset catalogs and font lists (UIAppFonts, expo-font, pubspec.yaml), and use the system font instead (fontFamily "System" in React Native, UIFont.systemFont, Font.system). `appitool fonts` shows which files they are.
