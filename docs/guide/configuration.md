@@ -80,7 +80,7 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
 | Variable | Description | Default / Behavior |
 |:---|:---|:---|
 | `APPITOOL_COMPLIANCE_RULEBOOK` | Rulebook folder, used when `--rulebook` is not given. | Unset: `rulebook` in `.compliance.json`, else no rulebook |
-| `APPITOOL_COMPLIANCE_CODE_RULES` | Code rules folder (`signals.yaml`, `capabilities.yaml`, optionally `privacy-manifest.yaml`) for the React Native, Expo and Flutter code checks, used when `--code-rules` is not given. | Unset: `codeRules` in `.compliance.json`, else the code checks do not run |
+| `APPITOOL_COMPLIANCE_CODE_RULES` | Code rules folder (`signals.yaml`, `capabilities.yaml`, optionally `privacy-manifest.yaml`, `commonly-used-sdks.yaml` and `apple-fonts.yaml`) for the React Native, Expo and Flutter code checks, used when `--code-rules` is not given; `appitool fonts` reads `apple-fonts.yaml` from it too. | Unset: `codeRules` in `.compliance.json`, else the code checks do not run |
 | `APPITOOL_COMPLIANCE_FAIL_ON` | `red`, `yellow` or `never`: the verdict that makes the run exit with code 1, used when `--fail-on` is not given. Any other value stops the run. | Unset: `never` |
 | `APPITOOL_WAIVER_APPROVERS` | Comma-separated emails allowed to approve a waiver in `.app-review/waivers.yml` (compared without case). | Unset: any email approves |
 

@@ -5,7 +5,9 @@ import Rainbow
 
 /// Prints the names stored inside font files: the family and style an app refers to, the full
 /// name, the PostScript name iOS registers, and the `fontFamily` to use in React Native. Also says
-/// when a font is one Apple designs, which the App Store refuses to see bundled (ITMS-91182).
+/// when a font is one Apple designs, which the App Store refuses to see bundled (ITMS-91182), and,
+/// with Apple's system fonts list (`apple-fonts.yaml` in the code rules), whether iOS, macOS and
+/// tvOS offer each font. It only reads font files; it never downloads or changes one.
 struct FontsCommand: BaseCommand {
     static let configuration = CommandConfiguration(
         commandName: "fonts",
@@ -13,12 +15,18 @@ struct FontsCommand: BaseCommand {
         discussion: """
         Reads .ttf, .otf, .ttc and .otc files, or every one of them under a folder (skipping .git, \
         node_modules, Pods and build folders unless you name such a folder yourself). The names come \
-        from the file itself, so they are right even when the file name is not.
+        from the file itself, so they are right even when the file name is not. With --code-rules (or \
+        APPITOOL_COMPLIANCE_CODE_RULES) pointing at a folder that holds apple-fonts.yaml, each font also \
+        shows whether iOS, macOS and tvOS install it (system), download it on request (downloadable), \
+        keep it only for documents (document) or do not offer it.
         """
     )
 
     @Option(name: .shortAndLong, help: "Font file or folder to read (.ttf/.otf/.ttc/.otc; a folder is searched). Repeatable. Defaults to the current directory.")
     var file: [String] = []
+
+    @Option(name: .long, help: "Code rules folder or git URL with apple-fonts.yaml, Apple's system fonts list, to show each font's iOS, macOS and tvOS availability. Defaults to APPITOOL_COMPLIANCE_CODE_RULES.")
+    var codeRules: String?
 
     @Flag(name: .long, help: "Print the result as JSON.")
     var json: Bool = false
@@ -41,11 +49,18 @@ struct FontsCommand: BaseCommand {
         var copyright: String?
         var appleFont: String?
         var reactNativeFontFamily: String?
+        /// Platform → `system`, `downloadable` or `document`, from Apple's system fonts list; empty when
+        /// the list does not name the font, nil without the list.
+        var applePlatforms: [String: String]?
     }
 
     func execute() async throws {
         let base = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        let reports = try Self.reports(file.isEmpty ? ["."] : file, base: base)
+        let list = try await Self.appleFonts(
+            ComplianceCheckCommand.flagOrEnvironment(codeRules, environment: EnvLoader.value(for: ComplianceCheckCommand.codeRulesEnvironmentKey)),
+            named: codeRules != nil, base: base
+        )
+        let reports = try Self.reports(file.isEmpty ? ["."] : file, base: base, list: list)
         if json {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
@@ -57,6 +72,36 @@ struct FontsCommand: BaseCommand {
             return
         }
         for line in Self.lines(reports) { print(line) }
+        if list == nil, reports.contains(where: { $0.faces.contains { $0.appleFont != nil } }) {
+            print("")
+            print("Pass --code-rules with a folder holding apple-fonts.yaml to see where iOS, macOS and tvOS offer these fonts.".dim)
+        }
+    }
+
+    /// Apple's system fonts list from the code rules folder or git URL, or nil when none is set. A folder
+    /// without `apple-fonts.yaml` is an error when named with `--code-rules`, and no list when it comes
+    /// from the environment (where it is the compliance check's folder).
+    static func appleFonts(_ location: String?, named: Bool, base: URL) async throws -> AppleSystemFonts? {
+        guard let location else { return nil }
+        let fm = FileManager.default
+        var directory = ComplianceCheckTask.resolve(location, from: base)
+        var clone: URL?
+        defer { if let clone { try? fm.removeItem(at: clone) } }
+        let setting = named ? "--code-rules" : ComplianceCheckCommand.codeRulesEnvironmentKey
+        if ComplianceCheckTask.isRemote(location) {
+            let destination = fm.temporaryDirectory.appendingPathComponent("appitool-code-rules-\(UUID().uuidString)")
+            clone = destination
+            directory = try await ComplianceCheckTask.fetchFolder(location, setting: setting, what: "code rules", into: destination)
+        }
+        switch AppleSystemFonts.load(directory: directory) {
+        case .success(let list?):
+            return list
+        case .success(nil):
+            guard named else { return nil }
+            throw CommandError("\(location) has no \(AppleSystemFonts.fileName).", hint: "Generate it with node scripts/update-apple-fonts.mjs --out <folder>/\(AppleSystemFonts.fileName).")
+        case .failure(let error):
+            throw CommandError("\(setting): \(error.message)")
+        }
     }
 
     /// Folders a directory search does not enter, unless one is the folder named.
@@ -94,7 +139,7 @@ struct FontsCommand: BaseCommand {
         return out
     }
 
-    static func reports(_ paths: [String], base: URL) throws -> [FileReport] {
+    static func reports(_ paths: [String], base: URL, list: AppleSystemFonts? = nil) throws -> [FileReport] {
         try fontFiles(paths, base: base).map { file in
             let contents = FontFile.read(file.url)
             return FileReport(
@@ -111,7 +156,10 @@ struct FontsCommand: BaseCommand {
                         vendorID: face.vendorID,
                         copyright: face.copyright,
                         appleFont: face.appleMarker,
-                        reactNativeFontFamily: face.postScriptName ?? face.family
+                        reactNativeFontFamily: face.postScriptName ?? face.family,
+                        applePlatforms: list.map { list in
+                            (list.entry(for: face)?.availability ?? [:]).mapValues(\.rawValue)
+                        }
                     )
                 }
             )
@@ -141,11 +189,23 @@ struct FontsCommand: BaseCommand {
                     }
                     lines.append(hint)
                 }
+                if let platforms = face.applePlatforms {
+                    lines.append(indent + "Apple platforms: ".dim + platformSummary(platforms))
+                }
                 if let marker = face.appleFont {
-                    lines.append(indent + "⚠️  A font Apple designs (\(marker)). The App Store refuses uploads that bundle it from 2027-10-01 (ITMS-91182); use the system font instead.".yellow)
+                    lines.append(indent + "⚠️  A font Apple designs (\(marker)). App Store Connect flags bundled copies as ITMS-91182 and refuses such uploads from 2027-10-01 (TN3214).".yellow)
                 }
             }
         }
         return lines
+    }
+
+    /// `iOS system · macOS downloadable · tvOS not offered`, or that Apple's list does not name the font.
+    static func platformSummary(_ platforms: [String: String]) -> String {
+        guard !platforms.isEmpty else { return "not on Apple's system fonts list".dim }
+        return AppleSystemFonts.shownPlatforms.map { platform in
+            guard let status = platforms[platform] else { return "\(platform) " + "not offered".dim }
+            return "\(platform) " + (status == AppleSystemFonts.Availability.system.rawValue ? status.green : status)
+        }.joined(separator: " · ")
     }
 }

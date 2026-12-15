@@ -57,6 +57,33 @@ struct FontsCommandTests {
         #expect(throws: CommandError.self) { _ = try FontsCommand.reports(["missing"], base: root) }
     }
 
+    @Test("with Apple's system fonts list, each face shows its iOS, macOS and tvOS availability")
+    func applePlatforms() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("fonts-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root) }
+        try fm.createDirectory(at: root.appendingPathComponent("rules"), withIntermediateDirectories: true)
+        try "fonts:\n  - { name: \"Chalkboard\", iOS: downloadable, macOS: system }\n"
+            .write(to: root.appendingPathComponent("rules/apple-fonts.yaml"), atomically: true, encoding: .utf8)
+        try Self.font([1: "Chalkboard", 2: "Regular", 4: "Chalkboard", 6: "Chalkboard"], vendor: "APPL")
+            .write(to: root.appendingPathComponent("Chalkboard.ttf"))
+        try Self.font([1: "Example Sans", 2: "Bold", 4: "Example Sans Bold", 6: "ExampleSans-Bold"])
+            .write(to: root.appendingPathComponent("ExampleSans-Bold.ttf"))
+
+        let list = try await FontsCommand.appleFonts("rules", named: true, base: root)
+        let reports = try FontsCommand.reports(["."], base: root, list: list)
+        #expect(reports.map { $0.faces.first?.applePlatforms } == [["iOS": "downloadable", "macOS": "system"], [:]])
+        let text = FontsCommand.lines(reports).joined(separator: "\n")
+        #expect(text.contains("Apple platforms:"))
+        #expect(text.contains("not on Apple's system fonts list"))
+        #expect(try FontsCommand.reports(["."], base: root).allSatisfy { $0.faces.allSatisfy { $0.applePlatforms == nil } })
+
+        // A folder named with --code-rules must hold the list; one from the environment may not.
+        #expect(try await FontsCommand.appleFonts(".", named: false, base: root) == nil)
+        await #expect(throws: CommandError.self) { _ = try await FontsCommand.appleFonts(".", named: true, base: root) }
+        #expect(try await FontsCommand.appleFonts(nil, named: false, base: root) == nil)
+    }
+
     @Test("paths are given with -f, --file, repeatable; a bare path is refused")
     func options() throws {
         #expect(try FontsCommand.parse(["-f", "a.ttf", "--file", "fonts"]).file == ["a.ttf", "fonts"])

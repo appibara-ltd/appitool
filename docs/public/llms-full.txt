@@ -235,7 +235,7 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
 | Variable | Description | Default / Behavior |
 |:---|:---|:---|
 | `APPITOOL_COMPLIANCE_RULEBOOK` | Rulebook folder, used when `--rulebook` is not given. | Unset: `rulebook` in `.compliance.json`, else no rulebook |
-| `APPITOOL_COMPLIANCE_CODE_RULES` | Code rules folder (`signals.yaml`, `capabilities.yaml`, optionally `privacy-manifest.yaml`) for the React Native, Expo and Flutter code checks, used when `--code-rules` is not given. | Unset: `codeRules` in `.compliance.json`, else the code checks do not run |
+| `APPITOOL_COMPLIANCE_CODE_RULES` | Code rules folder (`signals.yaml`, `capabilities.yaml`, optionally `privacy-manifest.yaml`, `commonly-used-sdks.yaml` and `apple-fonts.yaml`) for the React Native, Expo and Flutter code checks, used when `--code-rules` is not given; `appitool fonts` reads `apple-fonts.yaml` from it too. | Unset: `codeRules` in `.compliance.json`, else the code checks do not run |
 | `APPITOOL_COMPLIANCE_FAIL_ON` | `red`, `yellow` or `never`: the verdict that makes the run exit with code 1, used when `--fail-on` is not given. Any other value stops the run. | Unset: `never` |
 | `APPITOOL_WAIVER_APPROVERS` | Comma-separated emails allowed to approve a waiver in `.app-review/waivers.yml` (compared without case). | Unset: any email approves |
 
@@ -1351,7 +1351,7 @@ The command exits with code 0 whatever the verdict, unless `--fail-on` (or `APPI
 | `--include <dir>` | — | Extra directory to scan alongside the project. Repeatable. The layout is still detected from `--source`. |
 | `--rulebook <dir\|url>` | `APPITOOL_COMPLIANCE_RULEBOOK`, else `rulebook` in the config | Rulebook folder: one rule per `.yaml`, `.yml` or `.json` file, plus `version.json`. A git URL is cloned first (see [Rulebook](#rulebook)). Adds each matching rule's severity, risk, fix and rejection history to the findings. See [Rulebook](#rulebook). |
 | `--rulebook-only` | — | Keep only the findings of checks a rulebook rule names; the rest are left out of the verdict and the reports, and listed once by rule id. Checks that could not run stay. Needs a rulebook; without one, a notice says the flag had no effect. |
-| `--code-rules <dir\|url>` | `APPITOOL_COMPLIANCE_CODE_RULES`, else `codeRules` in the config | Code rules folder (`signals.yaml` and `capabilities.yaml`, optionally `privacy-manifest.yaml` and `commonly-used-sdks.yaml`), or a git URL to clone it from, the same way as `--rulebook` (see [Rulebook](#rulebook)), for the React Native, Expo and Flutter code checks, the code checker's own checks and its build configuration checks. See [React Native, Expo and Flutter code checks](#react-native-expo-and-flutter-code-checks). |
+| `--code-rules <dir\|url>` | `APPITOOL_COMPLIANCE_CODE_RULES`, else `codeRules` in the config | Code rules folder (`signals.yaml` and `capabilities.yaml`, optionally `privacy-manifest.yaml`, `commonly-used-sdks.yaml` and `apple-fonts.yaml`), or a git URL to clone it from, the same way as `--rulebook` (see [Rulebook](#rulebook)), for the React Native, Expo and Flutter code checks, the code checker's own checks and its build configuration checks. See [React Native, Expo and Flutter code checks](#react-native-expo-and-flutter-code-checks). |
 | `--gitleaks-report <file>` | gitleaks run by appitool, when installed | A gitleaks JSON report of the repository's whole git history. Each leaked credential is reported by file, commit and gitleaks rule, never by value. See [Credentials in the git history](#credentials-in-the-git-history). |
 | `--gitleaks` / `--no-gitleaks` | `--gitleaks` | Without `--gitleaks-report`, run gitleaks over the scanned repository's history when it is on `PATH`. `--no-gitleaks` skips it. |
 | `--baseline <file>` | — | Treat the findings in a `--save-baseline` file as accepted: they are counted as suppressed and leave the verdict. |
@@ -1598,6 +1598,8 @@ source: https://developer.apple.com/support/third-party-SDK-requirements/
 sdks: [Abseil, AFNetworking, Alamofire, FirebaseCore, hermes, hermes-engine, UnityFramework]
 ```
 
+`apple-fonts.yaml` (optional) is a snapshot of [Apple's system fonts list](https://developer.apple.com/fonts/system-fonts/): for each font, whether iOS, macOS, tvOS and watchOS install it (`system`), download it on request (`downloadable`) or keep it only so documents open (`document`). `mise run apple-fonts` (or `node scripts/update-apple-fonts.mjs`) regenerates it (see [`appitool fonts`](https://appitool.appibara.com/commands/fonts#apple-s-system-fonts-list)). With it, `apple-font-bundled` and `artifact-apple-font` add each font's iOS, macOS and tvOS availability to their detail lines, and fonts without Apple's markers that the list names are listed too. It only informs: verdicts are the same with or without it.
+
 ### Credentials in the git history
 
 A key that was committed once stays in the git history after it is deleted, and anyone with a clone can read it. appitool searches the history with [gitleaks](https://github.com/gitleaks/gitleaks) (8.19 or later):
@@ -1703,7 +1705,7 @@ Each finding carries a rule id, which is what `.compliance-ignore` and `complian
 | `privacy-manifest-parity` | 5.1.1 | Required Reason APIs without a matching entry in the app's own `PrivacyInfo.xcprivacy`, and an app that has none (a manifest inside a `.framework`, `.xcframework` or `.bundle` is that SDK's and never counts as the app's); with `--code-rules`, the manifest an Expo or React Native app with no `ios/` folder ships (see [the code checks](#expo-and-react-native-privacy-manifest)), and for a React Native app with an `ios/` folder but no committed manifest, the code checker's answer replaces the source "no manifest" failure, because `pod install` writes the manifest |
 | `vendored-sdk-privacy` | 5.1.1 | Frameworks committed to the repository (a `.framework`, or the device slice of an `.xcframework`): each needs its own `PrivacyInfo.xcprivacy` that gives a reason for every Required Reason API its binary calls, read the same way `artifact-embedded-sdk` and `artifact-reason-api` read a built app; skipped when a binary is a static library or not Mach-O, and silent when no framework is committed. A static SDK's manifest in a committed resource bundle named for it (`Foo.bundle`, `Foo_Privacy.bundle`) counts. An SDK on Apple's commonly used list is left to `commonly-used-sdk-privacy` |
 | `commonly-used-sdk-privacy` | 5.1.1 | With `commonly-used-sdks.yaml` in the code rules: each SDK on Apple's list of commonly used SDKs found in the repository must ship its privacy manifest, and an `.xcframework` its signature (`_CodeSignature`), or the upload is rejected (ITMS-91061), so a missing one is a FAIL. Read from committed frameworks and `.xcframework`s, committed resource bundles (a static SDK's manifest), and the pods `Podfile.lock` names: a local pod (`:path`) where it is, any other in the installed `Pods/` folder, including listed binaries a pod repackages. A listed pod that is not installed is reported as not checked |
-| `apple-font-bundled` | 2.1 | Font files in the project (`.ttf`, `.otf`, `.ttc`, `.otc`, also inside asset catalogs) that hold a font Apple designs, such as SF Pro or New York. Found by markers inside the file, as App Store Connect finds them: Apple's `OS/2` vendor id (`APPL`), Apple Inc. as copyright holder, trademark owner or manufacturer, or a PostScript name starting with a dot; the file name does not matter. App Store Connect warns (ITMS-91182) and refuses such uploads from 2027-10-01, so it is a WARN before that date and a FAIL from it. A font file that can't be read as TrueType or OpenType is a WARN. Fonts under `android/` are left out; silent when the project has no font file. `appitool fonts` shows what is inside a font |
+| `apple-font-bundled` | 2.1 | Font files in the project (`.ttf`, `.otf`, `.ttc`, `.otc`, also inside asset catalogs) that hold a font Apple designs, such as SF Pro or New York. Found by markers inside the file, as App Store Connect finds them: Apple's `OS/2` vendor id (`APPL`), Apple Inc. as copyright holder, trademark owner or manufacturer, or a PostScript name starting with a dot; the file name does not matter. App Store Connect warns (ITMS-91182) and refuses such uploads from 2027-10-01, so it is a WARN before that date and a FAIL from it. With `apple-fonts.yaml` in the code rules, each font's detail line also says whether iOS, macOS and tvOS offer it, for information only; the verdict does not change, and nothing is downloaded or replaced. A font file that can't be read as TrueType or OpenType is a WARN. Fonts under `android/` are left out; silent when the project has no font file. `appitool fonts` shows what is inside a font |
 | `usage-description-crosscheck` | 5.1.1 | Calls that ask for a permission (location authorization, `CNContactStore`, camera capture or a camera image picker, microphone input, saving to Photos) without their `NS…UsageDescription` purpose string, and empty purpose strings. A framework import alone, `ContactsUI`, a photos-only picker and audio playback need none |
 | `att-usage` | 5.1.2 | App Tracking Transparency without its purpose string |
 | `competitor-mentions` | 2.3.10 | Other platforms or competitors named in the metadata |
@@ -1792,7 +1794,7 @@ Each finding carries a rule id, which is what `.compliance-ignore` and `complian
 | `artifact-embedded-sdk` | 5.1.1 | Built app: embedded frameworks without a privacy manifest or a valid signature. With `commonly-used-sdks.yaml` in the code rules, an SDK on Apple's list without its manifest (in its framework, or for a statically linked SDK in its resource bundle, such as `FirebaseCore_Privacy.bundle`) or with a signature that does not verify makes it a FAIL (ITMS-91061); other frameworks stay "needs a look" |
 | `artifact-executable-loading` | 2.5.2 | Built app: `dlopen` with a remote `.dylib` / `.framework` / `.bundle` URL, JavaScriptCore with a remote `.js` URL, loading a Mach-O image from memory, or a hot-patching framework (`JSPatch`, `Rollout`, `DynamicCocoa`, or the `JPEngine` / `wax_start` symbols) |
 | `artifact-debug` | 2.1 | Built app: `.DS_Store`, `debug.log`, stray profiles, test bundles or `get-task-allow` |
-| `artifact-apple-font` | 2.1 | Built app: font files anywhere in the bundle that hold a font Apple designs, read the same way as `apple-font-bundled`: WARN before 2027-10-01, FAIL from then (ITMS-91182). Fonts compiled into `Assets.car` can't be read here; `apple-font-bundled` reads them in the project |
+| `artifact-apple-font` | 2.1 | Built app: font files anywhere in the bundle that hold a font Apple designs, read the same way as `apple-font-bundled` (with `apple-fonts.yaml`, also where Apple's platforms offer each font): WARN before 2027-10-01, FAIL from then (ITMS-91182). Fonts compiled into `Assets.car` can't be read here; `apple-font-bundled` reads them in the project |
 | `meta-age-rating` | 2.3.6 | `--metadata`: age rating questions answered (`--app-store-connect` only) |
 | `meta-review-notes` | 2.1 | `--metadata`: App Review notes |
 | `meta-demo-account` | 2.1 | `--metadata`: demo account name and password, when a login is required or either is set |
@@ -5006,12 +5008,12 @@ appitool skills install --force
 
 # `appitool fonts`
 
-Shows the names stored inside font files: the family and style an app refers to, the full name, the PostScript name iOS registers the font under, and the `fontFamily` to use in React Native. It also says when a font is one Apple designs, such as SF Pro or New York, which the App Store refuses to see bundled in an app (ITMS-91182). The names are read from the file itself, without any system font API, so the output is the same on macOS and Linux and is right even when the file name is not.
+Shows the names stored inside font files: the family and style an app refers to, the full name, the PostScript name iOS registers the font under, and the `fontFamily` to use in React Native. It also says when a font is one Apple designs, such as SF Pro or New York, which the App Store refuses to see bundled in an app (ITMS-91182), and, with Apple's system fonts list, whether iOS, macOS and tvOS already offer each font. The names are read from the file itself, without any system font API, so the output is the same on macOS and Linux and is right even when the file name is not.
 
 ## Synopsis
 
 ```bash
-appitool fonts [-f <file|folder> ...] [--json]
+appitool fonts [-f <file|folder> ...] [--code-rules <dir|url>] [--json]
 ```
 
 Each `-f` names a font file or a folder, and can be repeated. A folder is searched for `.ttf`, `.otf`, `.ttc` and `.otc` files, skipping `.git`, `node_modules`, `Pods`, `build`, `.build`, `DerivedData` and `Carthage` unless you name such a folder yourself. Without `-f`, the current directory is searched.
@@ -5021,7 +5023,8 @@ Each `-f` names a font file or a folder, and can be repeated. A folder is search
 | Option / Flag | Default | Description |
 |:---|:---|:---|
 | `-f, --file <file\|folder>` | Current directory | Font file or folder to read; repeatable. |
-| `--json` | `false` | Print one object per file (`path`, `format`, `problem`, `faces[]`), each face with `family`, `style`, `legacyFamily`, `fullName`, `postScriptName`, `vendorID`, `copyright`, `appleFont` and `reactNativeFontFamily`. |
+| `--code-rules <dir\|url>` | `APPITOOL_COMPLIANCE_CODE_RULES` | Code rules folder holding `apple-fonts.yaml`, Apple's system fonts list, or a git URL to clone it from, as for [`compliance check`](https://appitool.appibara.com/commands/compliance#rulebook). Adds each font's iOS, macOS and tvOS availability. A folder named with the flag must hold the file; one from the environment variable without it is ignored. |
+| `--json` | `false` | Print one object per file (`path`, `format`, `problem`, `faces[]`), each face with `family`, `style`, `legacyFamily`, `fullName`, `postScriptName`, `vendorID`, `copyright`, `appleFont`, `reactNativeFontFamily` and, with the list, `applePlatforms` (platform to `system`, `downloadable` or `document`; empty when the list does not name the font). |
 
 ## What it prints
 
@@ -5031,7 +5034,35 @@ For each font in a file (a collection, `.ttc` or `.otc`, holds several):
 - **Legacy family**: the family older software groups the font under (name id 1), shown only when it differs, as for `Inter Display Medium` in the `Inter Display` family.
 - **Full name** (name id 4) and **PostScript name** (name id 6).
 - **React Native fontFamily**: the PostScript name. iOS finds a font by it, and picks that exact weight and style. Android looks a font up by its file name in `android/app/src/main/assets/fonts`, so when the file name differs from the PostScript name, appitool suggests renaming the file; the same `fontFamily` then works on both platforms.
-- A warning when the font is one Apple designs, found by the same markers [`compliance check`](https://appitool.appibara.com/commands/compliance) uses (`apple-font-bundled`): Apple's `OS/2` vendor id, Apple Inc. as copyright holder, trademark owner or manufacturer, or a PostScript name starting with a dot. Use the system font instead (`fontFamily: 'System'`, `UIFont.systemFont`, `Font.system`).
+- **Apple platforms**, with `apple-fonts.yaml`: for iOS, macOS and tvOS, whether the OS installs the font (`system`, so an app can use it by name without bundling it), downloads it when an app asks (`downloadable`), keeps it only so documents open (`document`), or does not offer it. A font the list does not name says so; SF Pro, SF Compact, SF Mono and New York are not on it, as they are the system UI fonts.
+- A warning when the font is one Apple designs, found by the same markers [`compliance check`](https://appitool.appibara.com/commands/compliance) uses (`apple-font-bundled`): Apple's `OS/2` vendor id, Apple Inc. as copyright holder, trademark owner or manufacturer, or a PostScript name starting with a dot ([TN3214](https://developer.apple.com/documentation/technotes/tn3214-validating-the-fonts-you-ship-in-your-app)).
+
+appitool only reads font files. It never downloads, replaces or removes a font: what to do with a flagged font is up to you.
+
+## Apple's system fonts list
+
+`apple-fonts.yaml` is a snapshot of [Apple's system fonts page](https://developer.apple.com/fonts/system-fonts/), which lists every font Apple's platforms offer and how. The page has no API, so a script in the repository (`scripts/update-apple-fonts.mjs`, Node.js built-ins only) reads it and writes the file:
+
+```bash
+# Writes examples/compliance/code-rules/apple-fonts.yaml
+mise run apple-fonts
+
+# Into your own code rules folder, or from a copy of the page you saved
+node scripts/update-apple-fonts.mjs --out path/to/code-rules/apple-fonts.yaml
+node scripts/update-apple-fonts.mjs --from system-fonts.html
+```
+
+Each entry is a font's full name and the platforms that offer it; a platform that does not offer the font is left out:
+
+```yaml
+source: https://developer.apple.com/fonts/system-fonts/
+fetched: "2026-12-15"
+fonts:
+  - { name: "Chalkboard", iOS: downloadable, macOS: system }
+  - { name: "Helvetica Neue", iOS: system, macOS: system, tvOS: system, watchOS: system }
+```
+
+A face matches an entry by its full name, else its family and style, else its family alone for a Regular style; case does not matter. The script stops without writing when it finds far fewer fonts than the page lists, which means the page's layout changed. In this repository, a weekly GitHub Actions workflow (`.github/workflows/apple-fonts.yml`, also runnable by hand) runs the script and opens or updates a pull request when the list changed; a new `fetched` date alone is not a change.
 
 A file that is not a TrueType or OpenType font says so: a WOFF or WOFF2 web font, which iOS cannot install, or a file that is not a font at all.
 
@@ -5043,6 +5074,9 @@ appitool fonts -f assets/fonts
 
 # One file, as JSON
 appitool fonts -f assets/fonts/Inter-SemiBold.ttf --json
+
+# With iOS, macOS and tvOS availability from Apple's system fonts list
+appitool fonts -f assets/fonts --code-rules examples/compliance/code-rules
 ```
 
 ```text
@@ -5052,6 +5086,16 @@ appitool fonts -f assets/fonts/Inter-SemiBold.ttf --json
   Full name: Inter SemiBold
   PostScript name: Inter-SemiBold
   React Native fontFamily: "Inter-SemiBold"
+```
+
+```text
+🔤 assets/fonts/Chalkboard.ttf (TrueType)
+  Family: Chalkboard   Style: Regular
+  Full name: Chalkboard
+  PostScript name: Chalkboard
+  React Native fontFamily: "Chalkboard"
+  Apple platforms: iOS downloadable · macOS system · tvOS not offered
+  ⚠️  A font Apple designs (OS/2 vendor id APPL). App Store Connect flags bundled copies as ITMS-91182 and refuses such uploads from 2027-10-01 (TN3214).
 ```
 
 ---

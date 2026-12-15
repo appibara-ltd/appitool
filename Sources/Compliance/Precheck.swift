@@ -138,7 +138,7 @@ public enum Precheck {
         let knowledge = Loaded(options, scan: scan)
         let outcome = options.artifact.map {
             ArtifactReview.outcome(path: $0.path, now: options.now, anchors: options.trustAnchors, terms: knowledge.terms(Rulebook.bannedTermsRule),
-                                   commonlyUsedSDKs: knowledge.commonlyUsedSDKs)
+                                   commonlyUsedSDKs: knowledge.commonlyUsedSDKs, appleFonts: knowledge.appleFonts)
         }
         return assemble(options, rules: rules, artifact: outcome, scan: scan, loaded: knowledge, reachable: nil)
     }
@@ -153,7 +153,8 @@ public enum Precheck {
         if let artifact = options.artifact {
             outcome = await ArtifactReview.review(
                 path: artifact.path, now: options.now, anchors: options.trustAnchors, revocation: options.revocation,
-                terms: knowledge.terms(Rulebook.bannedTermsRule), commonlyUsedSDKs: knowledge.commonlyUsedSDKs
+                terms: knowledge.terms(Rulebook.bannedTermsRule), commonlyUsedSDKs: knowledge.commonlyUsedSDKs,
+                appleFonts: knowledge.appleFonts
             )
         }
         var reachable: [String: Bool]?
@@ -198,6 +199,9 @@ public enum Precheck {
 
         /// Apple's commonly used SDKs, from the code rules.
         var commonlyUsedSDKs: CommonlyUsedSDKs { CommonlyUsedSDKs(codeRules?.commonlyUsedSDKs ?? []) }
+
+        /// Apple's system fonts list, from the code rules.
+        var appleFonts: AppleSystemFonts { codeRules?.appleFonts ?? AppleSystemFonts() }
 
         /// A rulebook rule's word list, or nil.
         func terms(_ rule: String) -> [String]? {
@@ -304,7 +308,8 @@ public enum Precheck {
             artifactTextRecords: artifact?.textRecords,
             metadataReview: metadataReview,
             metadataRecords: metadataRecords,
-            commonlyUsedSDKs: loaded.commonlyUsedSDKs
+            commonlyUsedSDKs: loaded.commonlyUsedSDKs,
+            appleFonts: loaded.appleFonts
         )
         var findings = RuleRegistry.evaluate(selectedRules, context: context)
         if options.sourceRoot != nil {

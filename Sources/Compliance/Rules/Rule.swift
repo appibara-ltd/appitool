@@ -36,6 +36,8 @@ public struct ScanContext: Sendable {
     public let metadataRecords: [MetadataReview.Record]?
     /// Apple's commonly used SDKs, from the code rules; empty when none were given.
     public let commonlyUsedSDKs: CommonlyUsedSDKs
+    /// Apple's system fonts list, from the code rules; empty when none was given.
+    public let appleFonts: AppleSystemFonts
 
     public init(
         files: FileIndex,
@@ -52,9 +54,11 @@ public struct ScanContext: Sendable {
         artifactTextRecords: [ArtifactReview.Record]? = nil,
         metadataReview: MetadataReview.Inputs? = nil,
         metadataRecords: [MetadataReview.Record]? = nil,
-        commonlyUsedSDKs: CommonlyUsedSDKs = CommonlyUsedSDKs()
+        commonlyUsedSDKs: CommonlyUsedSDKs = CommonlyUsedSDKs(),
+        appleFonts: AppleSystemFonts = AppleSystemFonts()
     ) {
         self.commonlyUsedSDKs = commonlyUsedSDKs
+        self.appleFonts = appleFonts
         self.files = files
         self.config = config
         self.layout = layout

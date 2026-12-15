@@ -92,7 +92,7 @@ public enum ArtifactReview {
     /// As `run`, also returning the app's bundle identifier, the built-app text checks (`terms` is the
     /// rulebook's banned-content word list) and the login signal.
     public static func outcome(path: URL?, now: Date = Date(), anchors: TrustAnchors = .apple, terms: [String]? = nil,
-                               commonlyUsedSDKs: CommonlyUsedSDKs = CommonlyUsedSDKs()) -> Outcome {
+                               commonlyUsedSDKs: CommonlyUsedSDKs = CommonlyUsedSDKs(), appleFonts: AppleSystemFonts = AppleSystemFonts()) -> Outcome {
         let fm = FileManager.default
         let scratch = makeScratch()
         defer { try? fm.removeItem(at: scratch) }
@@ -103,7 +103,7 @@ public enum ArtifactReview {
         }
         let verifications = verifyAll(app, anchors: anchors, now: now)
         let records = inspect(app, signatures: signingEvidence(app, verifications: verifications, now: now, anchors: anchors), verifications: verifications,
-                              commonlyUsedSDKs: commonlyUsedSDKs)
+                              commonlyUsedSDKs: commonlyUsedSDKs, appleFonts: appleFonts)
         let text = BundleTextReview.review(app, records: records, terms: terms)
         return Outcome(records: text.records, notices: [], bundleIdentifier: bundleIdentifier(app), textRecords: text.textRecords, login: text.login)
     }
@@ -124,7 +124,7 @@ public enum ArtifactReview {
     /// Runs every check, first asking `revocation` about each distinct signing certificate.
     /// A revoked certificate makes its bundles' signatures invalid; an undecided lookup becomes a notice.
     public static func review(path: URL?, now: Date = Date(), anchors: TrustAnchors = .apple, revocation: RevocationCheck?, terms: [String]? = nil,
-                              commonlyUsedSDKs: CommonlyUsedSDKs = CommonlyUsedSDKs()) async -> Outcome {
+                              commonlyUsedSDKs: CommonlyUsedSDKs = CommonlyUsedSDKs(), appleFonts: AppleSystemFonts = AppleSystemFonts()) async -> Outcome {
         let fm = FileManager.default
         let scratch = makeScratch()
         defer { try? fm.removeItem(at: scratch) }
@@ -163,7 +163,7 @@ public enum ArtifactReview {
             }
         }
         let records = inspect(app, signatures: signingEvidence(app, verifications: verifications, now: now, anchors: anchors), verifications: verifications,
-                              commonlyUsedSDKs: commonlyUsedSDKs)
+                              commonlyUsedSDKs: commonlyUsedSDKs, appleFonts: appleFonts)
         let text = BundleTextReview.review(app, records: records, terms: terms)
         return Outcome(records: text.records, notices: notices, bundleIdentifier: bundleIdentifier(app), textRecords: text.textRecords, login: text.login)
     }
@@ -188,7 +188,8 @@ public enum ArtifactReview {
 
     // MARK: inspect
 
-    static func inspect(_ app: URL, signatures: [Signing], verifications: Verifications, commonlyUsedSDKs: CommonlyUsedSDKs = CommonlyUsedSDKs()) -> [Record] {
+    static func inspect(_ app: URL, signatures: [Signing], verifications: Verifications, commonlyUsedSDKs: CommonlyUsedSDKs = CommonlyUsedSDKs(),
+                        appleFonts: AppleSystemFonts = AppleSystemFonts()) -> [Record] {
         guard let info = ArtifactBundle.info(app) else {
             return checks.map { Record($0, .skip, "App Info.plist is absent or unreadable") }
         }
@@ -238,7 +239,7 @@ public enum ArtifactReview {
                 : reviewFrameworks(app, info: info, verifications: verifications, listed: commonlyUsedSDKs),
             reviewLoading(binary),
             reviewDebug(app, entitlements: mainEntitlements),
-            reviewFonts(app),
+            reviewFonts(app, appleFonts: appleFonts),
         ]
     }
 
@@ -870,26 +871,29 @@ public enum ArtifactReview {
 
     /// The font files in the bundle (frameworks and resource bundles included), each read for the
     /// markers of a font Apple designs (ITMS-91182). Fonts compiled into an asset catalog
-    /// (`Assets.car`) can't be read here; the source check reads them in the project.
-    static func reviewFonts(_ app: URL) -> Record {
+    /// (`Assets.car`) can't be read here; the source check reads them in the project. With Apple's
+    /// system fonts list, each line also says where the list makes the font available.
+    static func reviewFonts(_ app: URL, appleFonts: AppleSystemFonts = AppleSystemFonts()) -> Record {
         let paths = ArtifactBundle.files(app).filter { FontFile.isFontFile(BundlePath.name($0)) }
         guard !paths.isEmpty else {
             return Record(.artifactAppleFont, .pass, "No font files in the bundle")
         }
         var apple: [String] = []
+        var listed: [String] = []
         var unreadable: [String] = []
         for relative in paths {
             let contents = FontFile.read(ArtifactBundle.url(app, relative))
-            apple += AppleFontBundled.appleLines(relative, contents)
+            apple += AppleFontBundled.appleLines(relative, contents, list: appleFonts)
+            listed += AppleFontBundled.listedLines(relative, contents, list: appleFonts)
             if let problem = contents.problem { unreadable.append("\(relative): \(problem)") }
         }
         if !apple.isEmpty {
-            return Record(.artifactAppleFont, .finding, "\(apple.count) bundled font(s) Apple designs (ITMS-91182)", apple + unreadable)
+            return Record(.artifactAppleFont, .finding, "\(apple.count) bundled font(s) Apple designs (ITMS-91182)", apple + listed + unreadable)
         }
         if !unreadable.isEmpty {
-            return Record(.artifactAppleFont, .needsReview, "\(unreadable.count) of \(paths.count) font file(s) could not be read as TrueType or OpenType", unreadable)
+            return Record(.artifactAppleFont, .needsReview, "\(unreadable.count) of \(paths.count) font file(s) could not be read as TrueType or OpenType", unreadable + listed)
         }
-        return Record(.artifactAppleFont, .pass, "None of the \(paths.count) font file(s) is a font Apple designs")
+        return Record(.artifactAppleFont, .pass, "None of the \(paths.count) font file(s) is a font Apple designs", listed)
     }
 
     // MARK: Signing evidence
@@ -1010,9 +1014,9 @@ struct ArtifactChecks: PrecheckRule {
                 // App Store Connect warns now and refuses the upload from the policy date.
                 let message = "\(guideline) \(check.rawValue) — \(reason) (read from \(basename), not executed)"
                 if AppleFontPolicy.isRefused(at: context.now) {
-                    out.fail(message + "; the upload is refused. Remove them and use the system font APIs", file: artifact.display)
+                    out.fail(message + "; the upload is refused (TN3214)", file: artifact.display)
                 } else {
-                    out.warn(message + "; uploads are refused from 2027-10-01. Remove them and use the system font APIs", file: artifact.display)
+                    out.warn(message + "; uploads are refused from 2027-10-01 (TN3214)", file: artifact.display)
                 }
                 out.detail(record.evidence.joined(separator: "\n"))
                 continue

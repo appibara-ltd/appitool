@@ -122,4 +122,77 @@ struct AppleFontTests {
         try FileManager.default.createDirectory(at: none, withIntermediateDirectories: true)
         #expect(ArtifactReview.reviewFonts(none).reason == "No font files in the bundle")
     }
+
+    // MARK: Apple's system fonts list
+
+    static let listYAML = """
+    # A few entries in the shape scripts/update-apple-fonts.mjs writes.
+    source: https://developer.apple.com/fonts/system-fonts/
+    fetched: "2026-12-15"
+    fonts:
+      - { name: "Chalkboard", iOS: downloadable, macOS: system }
+      - { name: "Example Sans Bold", iOS: system, macOS: system, tvOS: system, watchOS: document }
+      - { name: "Helvetica Neue", iOS: system, macOS: system, tvOS: system }
+    """
+
+    static func list() throws -> AppleSystemFonts {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("apple-fonts-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try listYAML.write(to: folder.appendingPathComponent(AppleSystemFonts.fileName), atomically: true, encoding: .utf8)
+        return try #require(try AppleSystemFonts.load(directory: folder).get())
+    }
+
+    @Test("Apple's list loads, matches a face by full name or by family and style, and refuses unknown values")
+    func systemFontsList() throws {
+        let list = try Self.list()
+        #expect(list.entries.count == 3)
+        #expect(list.entry(for: FontFile.Face(fullName: "chalkboard"))?.availability == ["iOS": .downloadable, "macOS": .system])
+        #expect(list.entry(for: FontFile.Face(family: "Example Sans", style: "Bold"))?.name == "Example Sans Bold")
+        #expect(list.entry(for: FontFile.Face(family: "Helvetica Neue", style: "Regular"))?.name == "Helvetica Neue")
+        #expect(list.entry(for: FontFile.Face(family: "SF Pro", style: "Italic", fullName: "SF Pro Italic")) == nil)
+        #expect(list.note(for: FontFile.Face(fullName: "Chalkboard")) == "Apple's list: iOS downloadable, macOS system, tvOS not offered")
+        #expect(list.note(for: FontFile.Face(fullName: "SF Pro Italic")) == "not on Apple's system fonts list")
+
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("apple-fonts-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        #expect(try AppleSystemFonts.load(directory: folder).get() == nil)
+        try "fonts:\n  - { name: \"X\", iOS: bundled, visionOS: system }\n".write(to: folder.appendingPathComponent(AppleSystemFonts.fileName), atomically: true, encoding: .utf8)
+        guard case .failure(let error) = AppleSystemFonts.load(directory: folder) else {
+            Issue.record("an unknown status and platform should be refused")
+            return
+        }
+        #expect(error.message.contains("iOS must be system, downloadable or document"))
+        #expect(error.message.contains("unknown key visionOS"))
+    }
+
+    @Test("with Apple's list, the checks say where each font is offered and the verdict is unchanged")
+    func listInChecks() throws {
+        let list = try Self.list()
+        let project = try TemporaryProject()
+        var chalkboard = FontFixture.plain
+        chalkboard[FontFixture.family] = "Chalkboard"
+        chalkboard[FontFixture.style] = "Regular"
+        chalkboard[FontFixture.fullName] = "Chalkboard"
+        chalkboard[FontFixture.postScript] = "Chalkboard"
+        try FontFixture.write(FontFixture.font(chalkboard, vendor: "APPL"), to: project.url.appendingPathComponent("assets/fonts/Chalkboard.ttf"))
+        try FontFixture.write(FontFixture.font(FontFixture.apple), to: project.url.appendingPathComponent("assets/fonts/SFPro-Italic.ttf"))
+        try FontFixture.write(FontFixture.font(FontFixture.plain), to: project.url.appendingPathComponent("assets/fonts/ExampleSans-Bold.ttf"))
+        let files = project.index()
+        let context = ScanContext(files: files, config: PrecheckConfig(), layout: Layout.detect(files: files, config: PrecheckConfig()),
+                                  framework: FrameworkDetection.detect(files: files), suppressor: Suppressor(ignore: IgnoreFile(), baseline: nil, files: files),
+                                  now: Self.beforeRejection, appleFonts: list)
+        let finding = try #require(AppleFontBundled().evaluate(context).first)
+        #expect(finding.severity == .warn)
+        #expect(finding.detail.contains("assets/fonts/Chalkboard.ttf: Chalkboard (OS/2 vendor id APPL); Apple's list: iOS downloadable, macOS system, tvOS not offered"))
+        #expect(finding.detail.contains { $0.hasPrefix("assets/fonts/SFPro-Italic.ttf: SFPro-Italic (copyright:") && $0.hasSuffix("; not on Apple's system fonts list") })
+        #expect(finding.detail.contains("assets/fonts/ExampleSans-Bold.ttf: ExampleSans-Bold; Apple's list: iOS system, macOS system, tvOS system"))
+
+        let app = project.url.appendingPathComponent("App.app")
+        try FontFixture.write(FontFixture.font(FontFixture.plain), to: app.appendingPathComponent("ExampleSans-Bold.ttf"))
+        let record = ArtifactReview.reviewFonts(app, appleFonts: list)
+        #expect(record.status == .pass)
+        #expect(record.evidence == ["ExampleSans-Bold.ttf: ExampleSans-Bold; Apple's list: iOS system, macOS system, tvOS system"])
+    }
 }

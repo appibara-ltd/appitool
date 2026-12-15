@@ -99,6 +99,8 @@ public struct CodeRules: @unchecked Sendable {
     public var backgroundModes: [String: BackgroundMode] = [:]
     /// The SDK names in `commonly-used-sdks.yaml` (framework, pod or package names); empty without it.
     public var commonlyUsedSDKs: [String] = []
+    /// Apple's system fonts list from `apple-fonts.yaml`; empty without it.
+    public var appleFonts: AppleSystemFonts = AppleSystemFonts()
     /// Signals left out because no part of their pattern runs here: the checks that read them see no hits.
     public var leftOut: [String] = []
     /// Signals that run without some of their top-level alternatives (each is named in a notice).
@@ -121,8 +123,10 @@ public struct CodeRules: @unchecked Sendable {
             let privacy = FileManager.default.fileExists(atPath: privacyURL.path) ? try loadPrivacy(privacyURL) : nil
             let sdksURL = directory.appendingPathComponent(commonlyUsedSDKsFile)
             let sdks = FileManager.default.fileExists(atPath: sdksURL.path) ? try loadCommonlyUsedSDKs(sdksURL) : []
+            let fontsURL = directory.appendingPathComponent(AppleSystemFonts.fileName)
+            let fonts = FileManager.default.fileExists(atPath: fontsURL.path) ? try AppleSystemFonts.load(fontsURL) : AppleSystemFonts()
             return .success(CodeRules(signals: signals, capabilities: capabilities, privacy: privacy, expoPluginOptions: options, backgroundModes: modes,
-                                      commonlyUsedSDKs: sdks, leftOut: leftOut, partial: partial))
+                                      commonlyUsedSDKs: sdks, appleFonts: fonts, leftOut: leftOut, partial: partial))
         } catch let error as LoadError {
             return .failure(error)
         } catch {
