@@ -168,6 +168,7 @@ public enum RuleRegistry {
         PrivacyManifestParity(),
         VendoredSDKPrivacy(),
         CommonlyUsedSDKPrivacy(),
+        AppleFontBundled(),
         UsageDescriptionCrosscheck(),
         ATTUsage(),
         CompetitorMentions(),

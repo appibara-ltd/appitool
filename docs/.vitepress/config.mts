@@ -124,6 +124,7 @@ export default defineConfigWithTheme<AppitoolThemeConfig>({
         text: 'Utility Commands',
         items: [
           { text: 'inspect', link: '/commands/inspect' },
+          { text: 'fonts', link: '/commands/fonts' },
           { text: 'marketing', link: '/commands/marketing' },
           { text: 'clean', link: '/commands/clean' },
           { text: 'notes', link: '/commands/notes' },

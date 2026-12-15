@@ -31,7 +31,7 @@ public enum ArtifactReview {
     public static let checks: [RuleID] = [
         .artifactEntitlements, .artifactReasonAPI, .artifactPrivateAPI,
         .artifactURLSchemes, .artifactATS, .artifactSDK,
-        .artifactEmbeddedSDK, .artifactExecutableLoading, .artifactDebug,
+        .artifactEmbeddedSDK, .artifactExecutableLoading, .artifactDebug, .artifactAppleFont,
     ]
 
     /// Signing evidence for one bundle (the app or an embedded framework).
@@ -238,6 +238,7 @@ public enum ArtifactReview {
                 : reviewFrameworks(app, info: info, verifications: verifications, listed: commonlyUsedSDKs),
             reviewLoading(binary),
             reviewDebug(app, entitlements: mainEntitlements),
+            reviewFonts(app),
         ]
     }
 
@@ -865,6 +866,32 @@ public enum ArtifactReview {
         return Record(.artifactDebug, .pass, "No mapped debug artifacts or get-task-allow entitlement observed")
     }
 
+    // MARK: Fonts
+
+    /// The font files in the bundle (frameworks and resource bundles included), each read for the
+    /// markers of a font Apple designs (ITMS-91182). Fonts compiled into an asset catalog
+    /// (`Assets.car`) can't be read here; the source check reads them in the project.
+    static func reviewFonts(_ app: URL) -> Record {
+        let paths = ArtifactBundle.files(app).filter { FontFile.isFontFile(BundlePath.name($0)) }
+        guard !paths.isEmpty else {
+            return Record(.artifactAppleFont, .pass, "No font files in the bundle")
+        }
+        var apple: [String] = []
+        var unreadable: [String] = []
+        for relative in paths {
+            let contents = FontFile.read(ArtifactBundle.url(app, relative))
+            apple += AppleFontBundled.appleLines(relative, contents)
+            if let problem = contents.problem { unreadable.append("\(relative): \(problem)") }
+        }
+        if !apple.isEmpty {
+            return Record(.artifactAppleFont, .finding, "\(apple.count) bundled font(s) Apple designs (ITMS-91182)", apple + unreadable)
+        }
+        if !unreadable.isEmpty {
+            return Record(.artifactAppleFont, .needsReview, "\(unreadable.count) of \(paths.count) font file(s) could not be read as TrueType or OpenType", unreadable)
+        }
+        return Record(.artifactAppleFont, .pass, "None of the \(paths.count) font file(s) is a font Apple designs")
+    }
+
     // MARK: Signing evidence
 
     static func signingEvidence(_ app: URL, verifications: Verifications, now: Date, anchors: TrustAnchors = .apple) -> [Signing] {
@@ -942,6 +969,7 @@ struct ArtifactChecks: PrecheckRule {
         .artifactEmbeddedSDK: "5.1.1",
         .artifactExecutableLoading: "2.5.2",
         .artifactDebug: "2.1",
+        .artifactAppleFont: "2.1",
     ]
 
     func evaluate(_ context: ScanContext) -> [Finding] {
@@ -975,6 +1003,17 @@ struct ArtifactChecks: PrecheckRule {
                 case .meets: out.pass("\(guideline) \(check.rawValue) — \(sentence)")
                 }
                 if case .meets = verdict, record.status != .finding { continue }
+                out.detail(record.evidence.joined(separator: "\n"))
+                continue
+            }
+            if check == .artifactAppleFont, record.status == .finding {
+                // App Store Connect warns now and refuses the upload from the policy date.
+                let message = "\(guideline) \(check.rawValue) — \(reason) (read from \(basename), not executed)"
+                if AppleFontPolicy.isRefused(at: context.now) {
+                    out.fail(message + "; the upload is refused. Remove them and use the system font APIs", file: artifact.display)
+                } else {
+                    out.warn(message + "; uploads are refused from 2027-10-01. Remove them and use the system font APIs", file: artifact.display)
+                }
                 out.detail(record.evidence.joined(separator: "\n"))
                 continue
             }

@@ -4,9 +4,9 @@ import Testing
 
 @Suite("Rule catalogue, findings and verdict")
 struct ModelTests {
-    @Test("the catalogue holds the 125 checks in order")
+    @Test("the catalogue holds the 127 checks in order")
     func catalogueOrder() {
-        #expect(RuleID.catalogue().count == 125)
+        #expect(RuleID.catalogue().count == 127)
         #expect(RuleID.atsArbitraryLoads.section == 23)
         #expect(RuleID.screenshotDimensions.section == 42)
         #expect(RuleID.paywallTrialEmphasis.section == 44)
@@ -25,6 +25,8 @@ struct ModelTests {
         #expect(RuleID.credentialsInHistory.section == 123)
         #expect(RuleID.vendoredSDKPrivacy.section == 124)
         #expect(RuleID.commonlyUsedSDKPrivacy.section == 125)
+        #expect(RuleID.appleFontBundled.section == 126)
+        #expect(RuleID.artifactAppleFont.section == 127)
         #expect(RuleID.storeListingNotAudited.section == nil)
     }
 

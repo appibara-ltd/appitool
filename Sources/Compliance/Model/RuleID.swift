@@ -1,6 +1,6 @@
 import Foundation
 
-/// Stable rule ids. The first 125 cases are the catalogued checks, in report order; the rest are
+/// Stable rule ids. The first 127 cases are the catalogued checks, in report order; the rest are
 /// gap records, which report a check that could not run.
 public enum RuleID: String, Sendable, CaseIterable {
     // Repository checks
@@ -140,6 +140,9 @@ public enum RuleID: String, Sendable, CaseIterable {
     case vendoredSDKPrivacy = "vendored-sdk-privacy"
     // SDKs on Apple's list of commonly used SDKs
     case commonlyUsedSDKPrivacy = "commonly-used-sdk-privacy"
+    // Fonts Apple designs, bundled with the app (ITMS-91182)
+    case appleFontBundled = "apple-font-bundled"
+    case artifactAppleFont = "artifact-apple-font"
     // Gap records
     case storeListingNotAudited = "store-listing-not-audited"
     case frameworkNotAudited = "framework-not-audited"
@@ -151,7 +154,7 @@ public enum RuleID: String, Sendable, CaseIterable {
     case codeBudgetNotAudited = "code-budget-not-audited"
 
     /// The number of catalogued checks.
-    public static let catalogueCount = 125
+    public static let catalogueCount = 127
 
     /// Catalogued rules in order, optionally up to a position (1-based).
     public static func catalogue(through lastSection: Int? = nil) -> [RuleID] {
@@ -159,7 +162,7 @@ public enum RuleID: String, Sendable, CaseIterable {
         return Array(allCases.prefix(max(0, limit)))
     }
 
-    /// Position in the catalogue (1–125), or nil for a gap record.
+    /// Position in the catalogue (1–127), or nil for a gap record.
     public var section: Int? {
         guard let index = Self.allCases.firstIndex(of: self), index < Self.catalogueCount else { return nil }
         return index + 1
@@ -193,12 +196,13 @@ public enum RuleID: String, Sendable, CaseIterable {
         case .requiredDeviceCapabilities, .screentimeJustification, .exportCompliance, .atsArbitraryLoads,
              .keyboardFullAccess, .backgroundModesUnused, .safariExtension, .genericPurposeString:
             return .manifest
-        case .metadataEmoji, .screenshotsPerLocale, .screenshotDimensions, .trialDisclosure, .autorenewDisclosure:
+        case .metadataEmoji, .screenshotsPerLocale, .screenshotDimensions, .trialDisclosure, .autorenewDisclosure,
+             .appleFontBundled:
             return .resource
         case .xcodeSDKRequirement:
             return .buildSetting
         case .artifactEntitlements, .artifactReasonAPI, .artifactPrivateAPI, .artifactURLSchemes, .artifactATS,
-             .artifactSDK, .artifactEmbeddedSDK, .artifactExecutableLoading, .artifactDebug,
+             .artifactSDK, .artifactEmbeddedSDK, .artifactExecutableLoading, .artifactDebug, .artifactAppleFont,
              .purposeStringEmpty, .bannedContentTerms, .otaUpdatesEnabled, .remoteFeatureSwitch, .debugMenuInProd:
             return .artifact
         default:
@@ -218,7 +222,8 @@ public enum RuleID: String, Sendable, CaseIterable {
             return .judgmentCall
         case .usageDescriptionCrosscheck, .privacyManifestParity, .attUsage, .privateAPI,
              .metadataCharLimits, .localeMetadataParity, .screenshotsPerLocale,
-             .screenshotDimensions, .supportPrivacyURL, .xcodeSDKRequirement, .purposeStringEmpty:
+             .screenshotDimensions, .supportPrivacyURL, .xcodeSDKRequirement, .purposeStringEmpty,
+             .appleFontBundled, .artifactAppleFont:
             return .validatorBlocking
         case .competitorMentions, .subscriptionLinksRestore, .subscriptionEULAMetadata,
              .screentimeJustification, .siwaParity, .externalPurchaseLink, .trackingSDKNoATT,

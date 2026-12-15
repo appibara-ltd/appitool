@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Compliance
 
-/// Built-app checks on synthetic bundles: the ZIP, Mach-O and signature readers, the nine checks
+/// Built-app checks on synthetic bundles: the ZIP, Mach-O and signature readers, the ten checks
 /// with their reason strings, and the findings filed for them.
 @Suite struct ArtifactTests {
     static var cleanInfo: [String: Any] { [
@@ -355,7 +355,7 @@ import Testing
         let project = try TemporaryProject()
         try project.directory("Bare.app")
         let records = ArtifactReview.run(path: project.url.appendingPathComponent("Bare.app"))
-        #expect(records.count == 9)
+        #expect(records.count == 10)
         #expect(records.allSatisfy { $0.status == .skip && $0.reason == "App Info.plist is absent or unreadable" })
     }
 
@@ -436,10 +436,10 @@ import Testing
         #expect(result.report.summary.warn == 1)
     }
 
-    @Test func missingArtifactSkipsAllNine() {
+    @Test func missingArtifactSkipsAllTen() {
         let result = Precheck.run(.init(sourceRoot: nil, artifact: ArtifactInput(path: URL(fileURLWithPath: "/nonexistent/App.ipa")), toolVersion: "t"))
         let findings = result.report.findings
-        #expect(findings.count == 15)
+        #expect(findings.count == 16)
         #expect(findings.allSatisfy { $0.severity == .skip && $0.message.hasSuffix(" — No built artifact was supplied") })
         #expect(findings.first?.message == "2.1 artifact-entitlements — No built artifact was supplied")
         #expect(result.report.verdict == .green)
