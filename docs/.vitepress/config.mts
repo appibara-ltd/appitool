@@ -109,6 +109,7 @@ export default defineConfigWithTheme<AppitoolThemeConfig>({
           { text: 'build', link: '/commands/build' },
           { text: 'check', link: '/commands/check' },
           { text: 'compliance', link: '/commands/compliance' },
+          { text: 'compliance examples', link: '/guide/compliance-examples' },
           { text: 'match', link: '/commands/match' },
         ],
       },

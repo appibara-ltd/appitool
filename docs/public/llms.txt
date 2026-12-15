@@ -2,7 +2,7 @@
 
 > A unified CLI utility and release orchestration engine for Apple App Store Connect, Developer Portal, Google Play Console, Firebase App Distribution/Auth, and Fastlane-compatible Match code signing.
 
-- Current Version: 0.13.2
+- Current Version: 0.13.3
 - Source & Repository: https://github.com/appibara-ltd/appitool
 - Documentation: https://appitool.appibara.com/
 - Full Consolidated Context: [llms-full.txt](https://appitool.appibara.com/llms-full.txt)
@@ -13,6 +13,7 @@
 - [Configuration & `.env`](https://appitool.appibara.com/guide/configuration): appitool uses a strict, deterministic configuration model. Commands resolve CLI options with environment variable fallbacks, while internal tasks, services, and flow presets receive resolved values explicitly.
 - [Flow Architecture](https://appitool.appibara.com/guide/flow-architecture): appitool flow is an opinionated release orchestration engine inspired by Fastlane lanes. Every flow execution transitions sequentially through a standardized 7-stage lifecycle backed by a shared FlowContext and a strict error boundary in FlowRunner.
 - [Code Signing & Match](https://appitool.appibara.com/guide/code-signing-match): appitool match implements Git-backed encrypted storage for Apple signing assets and Android keystores, providing binary and encryption parity with **Fastlane Match**.
+- [Example rulebook and code rules](https://appitool.appibara.com/guide/compliance-examples): appitool ships no rules of its own: compliance check reads a rulebook (--rulebook) and code rules (--code-rules) from folders or git URLs. The repository has a working set of both in examples/compliance, listed on this page. Use them as they are, or copy them into your own repository and change what your apps need.
 
 ## Commands
 

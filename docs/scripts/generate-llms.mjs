@@ -44,6 +44,7 @@ const sections = [
       'configuration.md',
       'flow-architecture.md',
       'code-signing-match.md',
+      'compliance-examples.md',
     ],
   },
   {

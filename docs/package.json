@@ -1,14 +1,15 @@
 {
   "name": "appitool-docs",
-  "version": "0.13.2",
+  "version": "0.13.3",
   "private": true,
   "type": "module",
   "description": "VitePress documentation and AI/LLM context site for appitool CLI",
   "scripts": {
-    "docs:dev": "node scripts/generate-llms.mjs && vitepress dev",
-    "docs:build": "node scripts/generate-llms.mjs && vitepress build",
+    "docs:dev": "node scripts/generate-compliance-examples.mjs && node scripts/generate-llms.mjs && vitepress dev",
+    "docs:build": "node scripts/generate-compliance-examples.mjs && node scripts/generate-llms.mjs && vitepress build",
     "docs:preview": "vitepress preview",
-    "llms:generate": "node scripts/generate-llms.mjs"
+    "llms:generate": "node scripts/generate-llms.mjs",
+    "compliance-examples:generate": "node scripts/generate-compliance-examples.mjs"
   },
   "devDependencies": {
     "vitepress": "^1.6.3"

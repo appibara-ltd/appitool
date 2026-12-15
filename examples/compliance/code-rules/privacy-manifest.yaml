@@ -136,6 +136,33 @@ packages:
     bundled: true # the Firebase iOS SDK's FirebaseCore pod, FirebaseCore_Privacy
     source: https://github.com/firebase/firebase-ios-sdk/blob/main/FirebaseCore/Sources/Resources/PrivacyInfo.xcprivacy
     apis: { NSPrivacyAccessedAPICategoryUserDefaults: [CA92.1] }
+  "@dr.pogodin/react-native-fs":
+    tier: library
+    bundled: true # RNFS_PrivacyInfo, since v2.24.3
+    source: https://github.com/birdofpreyru/react-native-fs/blob/master/ios/PrivacyInfo.xcprivacy
+    apis:
+      NSPrivacyAccessedAPICategoryFileTimestamp: [0A2A.1]
+      NSPrivacyAccessedAPICategoryDiskSpace: [85F4.1, E174.1]
+  react-native-fs:
+    tier: library
+    # The original package, last released as 2.20.0 in 2022, ships no manifest. Its stat, readDir and getFSInfo use
+    # NSFileManager attributesOfItemAtPath:error: and attributesOfFileSystemForPath:error: (RNFSManager.m), so the
+    # app's manifest must give these categories, with the reasons that fit how the app uses them.
+    bundled: false
+    source: https://github.com/itinance/react-native-fs/blob/master/RNFSManager.m
+    apis:
+      NSPrivacyAccessedAPICategoryFileTimestamp: [C617.1]
+      NSPrivacyAccessedAPICategoryDiskSpace: [85F4.1, E174.1]
+  react-native-mmkv:
+    tier: library
+    # v3 and v4 compile MMKV's core into the app without its manifest: v4 depends on the MMKVCore pod, which has no
+    # resource bundle (only the full MMKV pod ships MMKV_Privacy), and v3 builds the core from source. On iOS the core
+    # reads file attributes with NSFileManager attributesOfItemAtPath:error: (MemoryFile_OSX.cpp,
+    # tryResetFileProtection), a file timestamp API; v3 builds it with FORCE_POSIX, which uses stat and fstat instead.
+    # v2 depended on the full MMKV pod, whose bundled manifest covers it.
+    bundled: false
+    source: https://github.com/Tencent/MMKV/blob/v2.4.2/Core/MemoryFile_OSX.cpp
+    apis: { NSPrivacyAccessedAPICategoryFileTimestamp: [C617.1] }
   "@sentry/react-native":
     tier: library
     # Sentry's guide: with static linking, the React Native default, "you need to provide the privacy manifest

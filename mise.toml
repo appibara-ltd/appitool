@@ -35,7 +35,7 @@ echo "Bumped version ($usage_part): $CURRENT -> $NEXT"
 '''
 
 [tasks.release]
-description = "Regenerate and commit docs assets (marketing gallery images, llms.txt), push, and create/push the version tag"
+description = "Regenerate and commit docs assets (marketing gallery images, compliance examples page, llms.txt), push, and create/push the version tag"
 quiet = true
 shell = "bash -c"
 run = '''
@@ -49,10 +49,10 @@ fi
 # copy its selection into docs/public/marketing/gallery/, regenerate llms.txt / llms-full.txt.
 scripts/render-marketing-gallery.sh
 bash scripts/export-marketing-docs-images.sh
-(cd docs && node scripts/generate-llms.mjs)
+(cd docs && node scripts/generate-compliance-examples.mjs && node scripts/generate-llms.mjs)
 
 # Commit only the generated paths (other staged or unstaged work is left alone).
-GENERATED=(docs/public/marketing/gallery docs/public/llms.txt docs/public/llms-full.txt docs/package.json)
+GENERATED=(docs/public/marketing/gallery docs/guide/compliance-examples.md docs/public/llms.txt docs/public/llms-full.txt docs/package.json)
 git add -A -- "${GENERATED[@]}"
 if git diff --cached --quiet -- "${GENERATED[@]}"; then
   echo "Docs assets are up to date."

@@ -155,6 +155,18 @@ The path keys (`iosSourceDir`, `storeAssetsDir`, `xcstringsPath`, `reviewPrepNot
 
 `historyIgnore` lists the git history leaks that are not secrets, by variable name, path or gitleaks rule; see [Credentials in the git history](#credentials-in-the-git-history).
 
+### Example rulebook and code rules
+
+The repository ships a working rulebook and code rules folder in [`examples/compliance`](https://github.com/appibara-ltd/appitool/tree/main/examples/compliance). [Example rulebook and code rules](/guide/compliance-examples) lists every rule, signal, capability and list in them, and shows how to run against them from a clone or straight from GitHub:
+
+```bash-vue
+appitool compliance check \
+  --rulebook https://github.com/appibara-ltd/appitool/tree/v{{ $theme.appitoolVersion }}/examples/compliance/rulebook \
+  --code-rules https://github.com/appibara-ltd/appitool/tree/v{{ $theme.appitoolVersion }}/examples/compliance/code-rules
+```
+
+Copy them into your own repository to change them; the sections below describe each file's format.
+
 ### Rulebook
 
 appitool ships no rulebook. Point `--rulebook` at a folder of rules in the format below, and the findings that answer to a rule carry its severity, risk, fix and the App Review rejections behind it. A rule matched by its own id also sets the finding's severity: `block` makes it a FAIL, `warn` a WARN, so the rulebook can move the verdict. A finding a rule names through `ref` (below) keeps appitool's own FAIL or WARN.
