@@ -1,0 +1,98 @@
+name: Apple Fonts List
+
+on:
+  # Every Monday at 06:30 UTC.
+  schedule:
+    - cron: '30 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: apple-fonts-update
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  BRANCH: data/apple-fonts-update
+  FILE: examples/compliance/code-rules/apple-fonts.yaml
+
+jobs:
+  update:
+    name: Refresh apple-fonts.yaml and open PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      # Reads Apple's system fonts page and rewrites the snapshot. The script stops without
+      # writing when the page's layout changed and it finds too few fonts, failing this run.
+      - name: Regenerate the List
+        run: node scripts/update-apple-fonts.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The snapshot's `fetched` date changes on every run, so it alone is not a change.
+      - name: Compare with the Committed List
+        id: compare
+        run: |
+          set -euo pipefail
+          if git diff --quiet -I '^fetched: ' -- "$FILE"; then
+            echo "Apple's system fonts list is unchanged."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+          # Entries added, removed or changed, as a diff (at most 200 lines).
+          git diff -U0 -- "$FILE" | grep -E '^[+-]  - \{' > "$RUNNER_TEMP/entries.txt" || true
+          ADDED=$(grep -c '^+' "$RUNNER_TEMP/entries.txt" || true)
+          REMOVED=$(grep -c '^-' "$RUNNER_TEMP/entries.txt" || true)
+          {
+            echo "$ADDED entries added or changed, $REMOVED removed or changed (a changed entry counts on both sides)."
+            echo
+            echo '```diff'
+            head -200 "$RUNNER_TEMP/entries.txt"
+            if [ "$(wc -l < "$RUNNER_TEMP/entries.txt")" -gt 200 ]; then echo "… (see the PR's diff for the rest)"; fi
+            echo '```'
+          } > "$RUNNER_TEMP/changes.md"
+          cat "$RUNNER_TEMP/changes.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open or Update Pull Request
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git switch -C "$BRANCH"
+          git add "$FILE"
+          git commit -m "chore(compliance): refresh apple-fonts.yaml from Apple's system fonts page"
+          git push --force origin "$BRANCH"
+
+          {
+            echo "Automated \`node scripts/update-apple-fonts.mjs\` run: Apple's [system fonts page](https://developer.apple.com/fonts/system-fonts/) changed since the committed snapshot."
+            echo
+            cat "$RUNNER_TEMP/changes.md"
+            echo
+            echo "The list only adds information to \`appitool fonts\` and the font checks' details; verdicts do not depend on it."
+          } > "$RUNNER_TEMP/body.md"
+
+          if gh pr view "$BRANCH" --json state --jq .state 2>/dev/null | grep -q OPEN; then
+            gh pr edit "$BRANCH" --body-file "$RUNNER_TEMP/body.md"
+            echo "Updated the existing pull request."
+          else
+            gh pr create \
+              --base "${{ github.event.repository.default_branch }}" \
+              --head "$BRANCH" \
+              --title "chore(compliance): refresh Apple's system fonts list" \
+              --body-file "$RUNNER_TEMP/body.md"
+          fi
