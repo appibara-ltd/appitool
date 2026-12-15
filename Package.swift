@@ -44,7 +44,7 @@ let package = Package(
         // Rulebook files and waivers (`compliance check --rulebook`). Already resolved through OpenAPIKit.
         .package(url: "https://github.com/jpsim/Yams.git", from: "6.0.0"),
         // Only for MarketingRendererWeb on WebAssembly; the appitool binary doesn't link it.
-        .package(url: "https://github.com/swiftwasm/JavaScriptKit.git", .upToNextMinor(from: "0.64.0")),
+        .package(url: "https://github.com/swiftwasm/JavaScriptKit.git", .upToNextMinor(from: "0.65.0")),
     ],
     targets: [
         // Apple App Store Connect API (library target with generator plugin)
