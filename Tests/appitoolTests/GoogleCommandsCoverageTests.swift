@@ -285,12 +285,26 @@ struct GoogleAssetsCommandsCoverageTests {
         let phoneDir = try PlayStub.tree(dir, files: ["1.png": "one", "2.png": "two"])
         try await CmdStub.google(StubRouter(), ["google", "assets", "upload", "--dry-run", "-f", dir.path] + pkg, as: GoogleAssetsUploadCommand.self)
 
-        let r = PlayStub.edits()
+        let r = PlayStub.listings(PlayStub.edits())
+            .on("GET", where: { $0.path.hasSuffix("/details") }, [.ok(#"{"defaultLanguage":"en-US"}"#)])
+            .on("PUT", "/listings/", .ok(#"{"language":"tr-TR","title":"T","shortDescription":"S","fullDescription":"F"}"#))
             .on("DELETE", where: { $0.path.hasSuffix("/phoneScreenshots") }, [.ok(#"{"deleted":[{"id":"old"}]}"#)])
             .on("POST", "/upload/androidpublisher", .ok(#"{"image":{"id":"n1","sha256":"a1"}}"#), .ok(#"{"image":{"id":"n2","sha256":"a2"}}"#))
         try await CmdStub.google(r, ["google", "assets", "upload", "--replace", "--changes-not-sent-for-review", "-f", dir.path] + pkg, as: GoogleAssetsUploadCommand.self)
         #expect(CmdStub.count(r, "POST", "/upload/androidpublisher") == 2)
         #expect(FileManager.default.fileExists(atPath: phoneDir.appendingPathComponent(ScreenshotManifest.fileName).path))
+
+        // Missing locale folder auto-creates the Google Play listing before uploading images.
+        let missingDir = try TestFiles.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: missingDir) }
+        _ = try PlayStub.tree(missingDir, locale: "tr-TR", files: ["1.png": "one"])
+        let autoCreate = PlayStub.listings(PlayStub.edits())
+            .on("GET", where: { $0.path.hasSuffix("/details") }, [.ok(#"{"defaultLanguage":"en-US"}"#)])
+            .on("PUT", "/listings/tr-TR", .ok(#"{"language":"tr-TR","title":"T","shortDescription":"S","fullDescription":"F"}"#))
+            .on("POST", "/upload/androidpublisher", .ok(#"{"image":{"id":"n3","sha256":"a3"}}"#))
+        try await CmdStub.google(autoCreate, ["google", "assets", "upload", "-f", missingDir.path] + pkg, as: GoogleAssetsUploadCommand.self)
+        #expect(CmdStub.has(autoCreate, "PUT", "/listings/tr-TR"))
+        #expect(CmdStub.count(autoCreate, "POST", "/upload/androidpublisher") == 1)
 
         try await CmdStub.google(r, ["google", "assets", "upload", "--validate-only", "--locale", "en-US", "-f", phoneDir.appendingPathComponent("1.png").path] + pkg, as: GoogleAssetsUploadCommand.self)
         #expect(CmdStub.has(r, "POST", ":validate"))
@@ -306,7 +320,9 @@ struct GoogleAssetsCommandsCoverageTests {
         defer { try? FileManager.default.removeItem(at: dir) }
         let phoneDir = try PlayStub.tree(dir, files: ["1.png": "one", "2.png": "two"])
         func router(_ remote: [StubResponse]) -> StubRouter {
-            PlayStub.phoneImages(PlayStub.edits(), remote)
+            PlayStub.phoneImages(PlayStub.listings(PlayStub.edits()), remote)
+                .on("GET", where: { $0.path.hasSuffix("/details") }, [.ok(#"{"defaultLanguage":"en-US"}"#)])
+                .on("PUT", "/listings/", .ok(#"{"language":"tr-TR","title":"T","shortDescription":"S","fullDescription":"F"}"#))
                 .on("DELETE", where: { $0.path.contains("/phoneScreenshots/") }, [StubResponse(200, Data())])
                 .on("POST", "/upload/androidpublisher", .ok(#"{"image":{"id":"n1","sha256":"a1"}}"#), .ok(#"{"image":{"id":"n2","sha256":"a2"}}"#))
         }
@@ -353,6 +369,7 @@ struct GoogleAssetsCommandsCoverageTests {
                 .on("GET", where: { $0.path.hasSuffix("/details") }, [.ok(#"{"contactEmail":"a@b.c","contactWebsite":"https://w","defaultLanguage":"en-US"}"#)])
                 .on("PATCH", where: { $0.path.hasSuffix("/details") }, [.ok("{}")])
                 .on("PATCH", "/listings/", .ok(#"{"language":"en-US"}"#))
+                .on("PUT", "/listings/", .ok(#"{"language":"de-DE","title":"Titel","shortDescription":"S","fullDescription":"F"}"#))
         }
         let r = router()
         try await CmdStub.google(r, ["google", "metadata", "list"] + pkg, as: GoogleMetadataListCommand.self)
@@ -409,6 +426,7 @@ struct GoogleAssetsCommandsCoverageTests {
         let real = router()
         try await CmdStub.google(real, ["google", "metadata", "upload", "-f", dir.path] + pkg, as: GoogleMetadataUploadCommand.self)
         #expect(CmdStub.has(real, "PATCH", "/listings/en-US"))
+        #expect(CmdStub.has(real, "PUT", "/listings/de-DE"))
         #expect(CmdStub.has(real, "PATCH", "/edits/e1/details"))
         #expect(CmdStub.has(real, "POST", ":commit"))
         #expect(editsCreated(real) == 1)
@@ -439,5 +457,55 @@ struct GoogleAssetsCommandsCoverageTests {
         #expect(editDiscarded(badEmail))
         let listing = GoogleMetadataUploadCommand.listingChanges(language: "en-US", changes: [])
         #expect(listing.title == nil)
+    }
+
+    @Test("locales list, create, and delete")
+    func locales() async throws {
+        func router() -> StubRouter {
+            PlayStub.listings(
+                PlayStub.edits(),
+                #"{"listings":[{"language":"en-US","title":"App","shortDescription":"Short","fullDescription":"Full"},{"language":"tr-TR","title":"Uyg","shortDescription":"Kisa","fullDescription":"Uzun"}]}"#
+            )
+            .on("GET", where: { $0.path.hasSuffix("/details") }, [.ok(#"{"defaultLanguage":"en-US"}"#)])
+            .on("PUT", "/listings/de-DE", .ok(#"{"language":"de-DE","title":"App","shortDescription":"Short","fullDescription":"Full"}"#))
+            .on("DELETE", "/listings/tr-TR", .ok(""))
+        }
+
+        try await CmdStub.google(router(), ["google", "locales", "list"] + pkg, as: GoogleLocalesListCommand.self)
+
+        // Already exists: no PUT, no commit.
+        let exists = router()
+        try await CmdStub.google(exists, ["google", "locales", "create", "--locale", "en-US"] + pkg, as: GoogleLocalesCreateCommand.self)
+        #expect(!CmdStub.has(exists, "PUT", "/listings/"))
+        #expect(!CmdStub.has(exists, "POST", ":commit"))
+
+        // Dry run: no PUT, no commit.
+        let dry = router()
+        try await CmdStub.google(dry, ["google", "locales", "create", "--locale", "de-DE", "--dry-run"] + pkg, as: GoogleLocalesCreateCommand.self)
+        #expect(!CmdStub.has(dry, "PUT", "/listings/de-DE"))
+        #expect(!CmdStub.has(dry, "POST", ":commit"))
+
+        // Create new locale copying fallback fields from default language.
+        let created = router()
+        try await CmdStub.google(created, ["google", "locales", "create", "--locale", "de-DE"] + pkg, as: GoogleLocalesCreateCommand.self)
+        #expect(CmdStub.has(created, "PUT", "/listings/de-DE"))
+        #expect(CmdStub.has(created, "POST", ":commit"))
+
+        // Delete default language is refused.
+        await #expect(throws: CommandError.self) {
+            try await CmdStub.google(router(), ["google", "locales", "delete", "--locale", "en-US"] + pkg, as: GoogleLocalesDeleteCommand.self)
+        }
+
+        // Delete non-default language commits.
+        let deleted = router()
+        try await CmdStub.google(deleted, ["google", "locales", "delete", "--locale", "tr-TR"] + pkg, as: GoogleLocalesDeleteCommand.self)
+        #expect(CmdStub.has(deleted, "DELETE", "/listings/tr-TR"))
+        #expect(CmdStub.has(deleted, "POST", ":commit"))
+
+        // Delete missing language: no DELETE, no commit.
+        let absent = router()
+        try await CmdStub.google(absent, ["google", "locales", "delete", "--locale", "ja-JP"] + pkg, as: GoogleLocalesDeleteCommand.self)
+        #expect(!CmdStub.has(absent, "DELETE", "/listings/ja-JP"))
+        #expect(!CmdStub.has(absent, "POST", ":commit"))
     }
 }

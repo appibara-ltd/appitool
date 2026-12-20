@@ -882,8 +882,8 @@ Store commands follow `appitool <store> <resource> <action>`: a plural resource 
 | [`check`](https://appitool.appibara.com/commands/check) | `ios`, `android` | Queries remote store/distribution metadata and latest build numbers. |
 | [`compliance`](https://appitool.appibara.com/commands/compliance) | `check`, `review` | Checks an iOS project, a built app or a simulator run against the App Store Review Guidelines and reports a GREEN, YELLOW or RED verdict; `review` prepares the semantic review for an agent or a model. |
 | [`match`](https://appitool.appibara.com/commands/match) | `ios`, `android`, `reencrypt` | Syncs, prunes, nukes, or adds Git-encrypted certificates, profiles, and keystores, creates new Android keystores, and changes the repository password. |
-| [`apple`](https://appitool.appibara.com/commands/apple) | `apps`, `versions`, `identifiers`, `capabilities`, `profiles`, `certificates`, `devices`, `users`, `invitations`, `assets`, `metadata`, `categories` | Manages App Store Connect & Developer Portal apps and versions, identifiers, capabilities, profiles, certificates, devices, team users, invitations, store assets (screenshots, product page header, search results), and listing metadata, and lists App Store category IDs. |
-| [`google`](https://appitool.appibara.com/commands/google) | `apps`, `signing-certs`, `users`, `invitations`, `assets`, `metadata` | Lists accessible apps and signing certificate fingerprints, and manages Google Play Console store visuals and screenshots (`list`, `upload`, `download`, `delete`, `types`, `specs`), store listing text (`list`, `download`, `upload`), and Play Console users, invitations, and per-app access. |
+| [`apple`](https://appitool.appibara.com/commands/apple) | `apps`, `versions`, `identifiers`, `capabilities`, `profiles`, `certificates`, `devices`, `users`, `invitations`, `assets`, `metadata`, `locales`, `categories` | Manages App Store Connect & Developer Portal apps and versions, identifiers, capabilities, profiles, certificates, devices, team users, invitations, store assets (screenshots, product page header, search results), listing metadata, and localizations (`list`, `create`, `delete`), and lists App Store category IDs. |
+| [`google`](https://appitool.appibara.com/commands/google) | `apps`, `signing-certs`, `users`, `invitations`, `assets`, `metadata`, `locales` | Lists accessible apps and signing certificate fingerprints, and manages Google Play Console store visuals and screenshots (`list`, `upload`, `download`, `delete`, `types`, `specs`), store listing text (`list`, `download`, `upload`), store languages (`list`, `create`, `delete`), and Play Console users, invitations, and per-app access. |
 | [`firebase`](https://appitool.appibara.com/commands/firebase) | `apps`, `fingerprints`, `releases`, `groups`, `users`, `firestore` | Manages Firebase apps, App Distribution releases/groups, Firebase Auth users, and Cloud Firestore collections/documents. |
 | [`inspect`](https://appitool.appibara.com/commands/inspect) | — | Inspects local iOS and Android identifiers, versions, build numbers, and flavors (supports `--json`). |
 | [`fonts`](https://appitool.appibara.com/commands/fonts) | — | Shows the names inside font files (family, style, PostScript name, React Native `fontFamily`) and flags fonts Apple designs, which the App Store refuses to see bundled (ITMS-91182). |
@@ -3147,7 +3147,7 @@ appitool apple assets list -b com.example.app --app-version 1.2.0 --locale en-US
 
 ### `appitool apple assets upload`
 
-Uploads screenshots (to an editable App Store version, e.g. `PREPARE_FOR_SUBMISSION`; new screenshots are added at the end of their slot, and slots that would exceed 10 images are rejected before any change) and header / search results images either from explicit flat image paths (`--locale` and `-t` required) or symmetrically from a `<locale>/<type>/` directory tree defaulting to `~/.appitool/assets/<project>/apple/` (`--locale` and `-t` optional filters). Each `header` / `search` folder must contain exactly one image; it replaces that localization's current placement (a new placement is created first and the old one removed; if App Store Connect rejects a second placement, the old one is removed first). A file used for several localizations is uploaded to the Asset Library once.
+Uploads screenshots (to an editable App Store version, e.g. `PREPARE_FOR_SUBMISSION`; new screenshots are added at the end of their slot, and slots that would exceed 10 images are rejected before any change) and header / search results images either from explicit flat image paths (`--locale` and `-t` required) or symmetrically from a `<locale>/<type>/` directory tree defaulting to `~/.appitool/assets/<project>/apple/` (`--locale` and `-t` optional filters). If a target locale does not exist yet on the editable App Store version, it is automatically created (along with its editable app info localization using `<locale>/metadata/name.txt` or an existing app name) before uploading. Each `header` / `search` folder must contain exactly one image; it replaces that localization's current placement (a new placement is created first and the old one removed; if App Store Connect rejects a second placement, the old one is removed first). A file used for several localizations is uploaded to the Asset Library once.
 
 | Option / Flag / Argument | Default | Description |
 |:---|:---|:---|
@@ -3335,7 +3335,7 @@ Writes each non-empty field to `<locale>/metadata/<field>.txt` and app-level fie
 
 ### `appitool apple metadata upload`
 
-Reads `<locale>/metadata/*.txt` and `metadata/*.txt`, compares each file with the store value (surrounding whitespace ignored, `\r\n` treated as `\n`), and sends only fields that differ. Missing and empty files are ignored, so a blank file never clears a store field. Everything is planned first: length limits, value checks (categories, content rights, `true`/`false`; changed `privacy_policy_url`, `privacy_choices_url`, `marketing_url`, `support_url`, and `accessibility_url` must be `http(s)` URLs and a changed `review_contact_email` an email address, while unchanged values are not checked), and editability are checked before any change, and any error aborts the run. Local locales that are not localizations of the app/version are skipped with a warning (add the language in App Store Connect first).
+Reads `<locale>/metadata/*.txt` and `metadata/*.txt`, compares each file with the store value (surrounding whitespace ignored, `\r\n` treated as `\n`), and sends only fields that differ. Missing and empty files are ignored, so a blank file never clears a store field. Everything is planned first: length limits, value checks (categories, content rights, `true`/`false`; changed `privacy_policy_url`, `privacy_choices_url`, `marketing_url`, `support_url`, and `accessibility_url` must be `http(s)` URLs and a changed `review_contact_email` an email address, while unchanged values are not checked), and editability are checked before any change, and any error aborts the run. Local locales that do not exist yet on the editable version or app info are automatically created and populated during upload (using `name.txt` or an existing localization's app name when creating the app info localization).
 
 | Option / Flag / Argument | Default | Description |
 |:---|:---|:---|
@@ -3361,6 +3361,49 @@ Lists the App Store category IDs for a platform (`GET /v1/appCategories`), each 
 ```bash
 appitool apple categories list
 appitool apple categories list -p macos
+```
+
+---
+
+## Locales (`appitool apple locales`)
+
+Lists, adds, and removes App Store Connect localizations on the resolved version and app info. All subcommands accept the shared app options (`-b, --bundle-id`, `--app-id`, `-p, --platform`, `--app-version`).
+
+### `appitool apple locales list`
+
+Lists every localization present on the resolved App Store version and app info, showing each side's localization ID (or `missing`) and localized app name.
+
+```bash
+appitool apple locales list -b com.example.app
+```
+
+### `appitool apple locales create`
+
+Adds a localization to the editable App Store version (`POST /v1/appStoreVersionLocalizations`) and editable app info (`POST /v1/appInfoLocalizations`). If one side already exists, only the missing side is created.
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `--locale <locale>` | **Required** | App Store locale code to add (e.g. `tr`, `de-DE`, `fr-FR`). |
+| `-n, --name <name>` | Existing app name | Localized app name for the app info localization (`en-US` or first existing localization's name when omitted). |
+| `--dry-run` | `false` | Preview which localizations would be created without modifying App Store Connect. |
+
+```bash
+appitool apple locales create --locale tr
+appitool apple locales create --locale tr -n "Uygulama" --dry-run
+```
+
+### `appitool apple locales delete`
+
+Removes a localization from the editable App Store version (`DELETE /v1/appStoreVersionLocalizations/{id}`) and editable app info (`DELETE /v1/appInfoLocalizations/{id}`). Guarded in CI mode. App Store Connect does not allow deleting the app's primary locale.
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `--locale <locale>` | **Required** | App Store locale code to remove (e.g. `tr`, `de-DE`). |
+| `--dry-run` | `false` | Preview which localizations would be deleted without deleting them. |
+
+```bash
+appitool apple locales delete --locale tr --dry-run
+appitool apple locales delete --locale tr
 ```
 
 ---
@@ -3443,7 +3486,7 @@ appitool google assets list --locale en-US -t phone
 
 ### `appitool google assets upload`
 
-Uploads PNG/JPEG screenshots and graphics to Google Play Console inside a single atomic edit transaction—either for flat image path(s) (`--locale` required, `-t` defaults to `phone`) or symmetrically from a `<locale>/<type>/` directory tree defaulting to `~/.appitool/assets/<package-name>/google/` (`--locale` and `-t` optional filters).
+Uploads PNG/JPEG screenshots and graphics to Google Play Console inside a single atomic edit transaction—either for flat image path(s) (`--locale` required, `-t` defaults to `phone`) or symmetrically from a `<locale>/<type>/` directory tree defaulting to `~/.appitool/assets/<package-name>/google/` (`--locale` and `-t` optional filters). If a target locale does not exist yet in Google Play, its store listing is automatically created in the same edit (using `<locale>/metadata/` when present and falling back to the default language listing for any missing required text fields) before uploading images.
 
 | Option / Flag / Argument | Default | Description |
 |:---|:---|:---|
@@ -3606,7 +3649,7 @@ Writes each non-empty field to `<locale>/metadata/<field>.txt` and the app-level
 
 ### `appitool google metadata upload`
 
-Opens a single edit, reads the listings and app details from it, compares them with the local files (surrounding whitespace ignored), and patches only the fields that differ (all languages and the app details) into that same edit, which is committed once. Because the values compared are the ones the patches apply to, changes made elsewhere in the meantime are not missed. Missing and empty files are ignored. Length limits and the format of changed values are checked before anything is patched: `contact_email` must be an email address, `contact_website` and `video` must be `http(s)` URLs, and `default_language` must be a BCP-47 code such as `en-US` (unchanged values are not checked, and `contact_phone` is free text). Any error aborts the run; when there are no changes, with `--dry-run`, or on any error, the edit is discarded without being committed. Local languages without a Play listing are skipped with a warning.
+Opens a single edit, reads the listings and app details from it, compares them with the local files (surrounding whitespace ignored), and creates any missing store listings (`PUT`) and patches only the fields that differ (`PATCH`) into that same edit, which is committed once. Because the values compared are the ones the updates apply to, changes made elsewhere in the meantime are not missed. Missing and empty files are ignored; for newly created languages, any missing required fields (`title`, `short_description`, `full_description`) are copied from the default language listing. Length limits and the format of changed values are checked before anything is written: `contact_email` must be an email address, `contact_website` and `video` must be `http(s)` URLs, and `default_language` must be a BCP-47 code such as `en-US` (unchanged values are not checked, and `contact_phone` is free text). Any error aborts the run; when there are no changes, with `--dry-run`, or on any error, the edit is discarded without being committed.
 
 | Option / Flag / Argument | Default | Description |
 |:---|:---|:---|
@@ -3620,6 +3663,55 @@ Opens a single edit, reads the listings and app details from it, compares them w
 appitool google metadata download
 appitool google metadata upload --dry-run
 appitool google metadata upload
+```
+
+---
+
+## Locales (`appitool google locales`)
+
+Lists, adds, and removes Google Play store listing languages. All subcommands accept `GooglePlayAppOptions` (`-g, --google-key`, `--package-name`). Note: `google assets upload` (including `--sync`) and `google metadata upload` also automatically create missing Google Play store listings when a local `<locale>/` folder does not yet exist on Google Play, filling any missing required text fields from `<locale>/metadata/` or the default language listing.
+
+### `appitool google locales list`
+
+Lists all Google Play store listing languages, marking the default language (`[default]`) and showing each listing's title.
+
+```bash
+appitool google locales list --package-name com.example.app
+```
+
+### `appitool google locales create`
+
+Adds a new store listing language (`PUT .../edits/{editId}/listings/{language}`). Any omitted required text fields (`--title`, `--short-description`, `--full-description`) are copied from the default language listing.
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `--locale <bcp47>` | **Required** | BCP-47 language code to add (e.g. `tr-TR`, `de-DE`, `fr-FR`). |
+| `--title <text>` | Default listing's title | Localized app title (max 30 characters). |
+| `--short-description <text>` | Default listing's short description | Localized short description (max 80 characters). |
+| `--full-description <text>` | Default listing's full description | Localized full description (max 4000 characters). |
+| `--validate-only` | `false` | Validate the edit (`edits.validate`) without committing. |
+| `--changes-not-sent-for-review` | `false` | Commit without automatically sending changes for review. |
+| `--dry-run` | `false` | Preview the listing that would be created without modifying Google Play. |
+
+```bash
+appitool google locales create --locale tr-TR
+appitool google locales create --locale tr-TR --title "Uygulama" --dry-run
+```
+
+### `appitool google locales delete`
+
+Removes a store listing language (`DELETE .../edits/{editId}/listings/{language}`). Guarded in CI mode. The app's default language cannot be deleted.
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `--locale <bcp47>` | **Required** | BCP-47 language code to remove (e.g. `tr-TR`, `de-DE`). |
+| `--validate-only` | `false` | Validate the edit (`edits.validate`) without committing. |
+| `--changes-not-sent-for-review` | `false` | Commit without automatically sending changes for review. |
+| `--dry-run` | `false` | Preview which listing would be deleted without modifying Google Play. |
+
+```bash
+appitool google locales delete --locale tr-TR --dry-run
+appitool google locales delete --locale tr-TR
 ```
 
 ---

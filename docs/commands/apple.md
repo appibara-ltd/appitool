@@ -488,7 +488,7 @@ appitool apple assets list -b com.example.app --app-version 1.2.0 --locale en-US
 
 ### `appitool apple assets upload`
 
-Uploads screenshots (to an editable App Store version, e.g. `PREPARE_FOR_SUBMISSION`; new screenshots are added at the end of their slot, and slots that would exceed 10 images are rejected before any change) and header / search results images either from explicit flat image paths (`--locale` and `-t` required) or symmetrically from a `<locale>/<type>/` directory tree defaulting to `~/.appitool/assets/<project>/apple/` (`--locale` and `-t` optional filters). Each `header` / `search` folder must contain exactly one image; it replaces that localization's current placement (a new placement is created first and the old one removed; if App Store Connect rejects a second placement, the old one is removed first). A file used for several localizations is uploaded to the Asset Library once.
+Uploads screenshots (to an editable App Store version, e.g. `PREPARE_FOR_SUBMISSION`; new screenshots are added at the end of their slot, and slots that would exceed 10 images are rejected before any change) and header / search results images either from explicit flat image paths (`--locale` and `-t` required) or symmetrically from a `<locale>/<type>/` directory tree defaulting to `~/.appitool/assets/<project>/apple/` (`--locale` and `-t` optional filters). If a target locale does not exist yet on the editable App Store version, it is automatically created (along with its editable app info localization using `<locale>/metadata/name.txt` or an existing app name) before uploading. Each `header` / `search` folder must contain exactly one image; it replaces that localization's current placement (a new placement is created first and the old one removed; if App Store Connect rejects a second placement, the old one is removed first). A file used for several localizations is uploaded to the Asset Library once.
 
 | Option / Flag / Argument | Default | Description |
 |:---|:---|:---|
@@ -676,7 +676,7 @@ Writes each non-empty field to `<locale>/metadata/<field>.txt` and app-level fie
 
 ### `appitool apple metadata upload`
 
-Reads `<locale>/metadata/*.txt` and `metadata/*.txt`, compares each file with the store value (surrounding whitespace ignored, `\r\n` treated as `\n`), and sends only fields that differ. Missing and empty files are ignored, so a blank file never clears a store field. Everything is planned first: length limits, value checks (categories, content rights, `true`/`false`; changed `privacy_policy_url`, `privacy_choices_url`, `marketing_url`, `support_url`, and `accessibility_url` must be `http(s)` URLs and a changed `review_contact_email` an email address, while unchanged values are not checked), and editability are checked before any change, and any error aborts the run. Local locales that are not localizations of the app/version are skipped with a warning (add the language in App Store Connect first).
+Reads `<locale>/metadata/*.txt` and `metadata/*.txt`, compares each file with the store value (surrounding whitespace ignored, `\r\n` treated as `\n`), and sends only fields that differ. Missing and empty files are ignored, so a blank file never clears a store field. Everything is planned first: length limits, value checks (categories, content rights, `true`/`false`; changed `privacy_policy_url`, `privacy_choices_url`, `marketing_url`, `support_url`, and `accessibility_url` must be `http(s)` URLs and a changed `review_contact_email` an email address, while unchanged values are not checked), and editability are checked before any change, and any error aborts the run. Local locales that do not exist yet on the editable version or app info are automatically created and populated during upload (using `name.txt` or an existing localization's app name when creating the app info localization).
 
 | Option / Flag / Argument | Default | Description |
 |:---|:---|:---|
@@ -702,4 +702,47 @@ Lists the App Store category IDs for a platform (`GET /v1/appCategories`), each 
 ```bash
 appitool apple categories list
 appitool apple categories list -p macos
+```
+
+---
+
+## Locales (`appitool apple locales`)
+
+Lists, adds, and removes App Store Connect localizations on the resolved version and app info. All subcommands accept the shared app options (`-b, --bundle-id`, `--app-id`, `-p, --platform`, `--app-version`).
+
+### `appitool apple locales list`
+
+Lists every localization present on the resolved App Store version and app info, showing each side's localization ID (or `missing`) and localized app name.
+
+```bash
+appitool apple locales list -b com.example.app
+```
+
+### `appitool apple locales create`
+
+Adds a localization to the editable App Store version (`POST /v1/appStoreVersionLocalizations`) and editable app info (`POST /v1/appInfoLocalizations`). If one side already exists, only the missing side is created.
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `--locale <locale>` | **Required** | App Store locale code to add (e.g. `tr`, `de-DE`, `fr-FR`). |
+| `-n, --name <name>` | Existing app name | Localized app name for the app info localization (`en-US` or first existing localization's name when omitted). |
+| `--dry-run` | `false` | Preview which localizations would be created without modifying App Store Connect. |
+
+```bash
+appitool apple locales create --locale tr
+appitool apple locales create --locale tr -n "Uygulama" --dry-run
+```
+
+### `appitool apple locales delete`
+
+Removes a localization from the editable App Store version (`DELETE /v1/appStoreVersionLocalizations/{id}`) and editable app info (`DELETE /v1/appInfoLocalizations/{id}`). Guarded in CI mode. App Store Connect does not allow deleting the app's primary locale.
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `--locale <locale>` | **Required** | App Store locale code to remove (e.g. `tr`, `de-DE`). |
+| `--dry-run` | `false` | Preview which localizations would be deleted without deleting them. |
+
+```bash
+appitool apple locales delete --locale tr --dry-run
+appitool apple locales delete --locale tr
 ```

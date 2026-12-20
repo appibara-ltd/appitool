@@ -13,6 +13,7 @@ struct GoogleCommand: AsyncParsableCommand {
             GoogleInvitationsCommand.self,
             GoogleAssetsCommand.self,
             GoogleMetadataCommand.self,
+            GoogleLocalesCommand.self,
         ]
     )
 }

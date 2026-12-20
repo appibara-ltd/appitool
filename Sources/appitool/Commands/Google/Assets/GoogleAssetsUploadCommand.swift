@@ -69,6 +69,7 @@ struct GoogleAssetsUploadCommand: BaseCommand {
                 service: try app.requireService(),
                 packageName: packageName,
                 batches: batches,
+                sourceRoot: sourceRoot,
                 dryRun: dryRun,
                 validateOnly: validateOnly,
                 changesNotSentForReview: changesNotSentForReview
@@ -120,15 +121,49 @@ struct GoogleAssetsUploadCommand: BaseCommand {
             validateOnly: validateOnly,
             changesNotSentForReview: changesNotSentForReview ? true : nil
         ) { editId in
+            var listings = try await service.listListings(packageName: packageName, editId: editId)
+            var existingByLower = Dictionary(listings.map { ($0.language.lowercased(), $0.language) }, uniquingKeysWith: { first, _ in first })
+
+            var missingLocales: [String] = []
+            var seenMissing: Set<String> = []
+            for batch in batches {
+                let lower = batch.locale.lowercased()
+                if existingByLower[lower] == nil, seenMissing.insert(lower).inserted {
+                    missingLocales.append(batch.locale)
+                }
+            }
+
+            if !missingLocales.isEmpty {
+                let details = try await service.fetchAppDetails(packageName: packageName, editId: editId)
+                for missingLocale in missingLocales {
+                    guard GoogleMetadataUploadCommand.isLanguageTag(missingLocale) else {
+                        throw CommandError("'\(missingLocale)' is not a valid BCP-47 language code (e.g. en-US, tr-TR, fr-FR).")
+                    }
+                    let localMeta = GoogleLocaleSupport.readLocalMetadataValues(sourceRoot: sourceRoot, locale: missingLocale)
+                    let newListing = try GoogleLocaleSupport.buildNewListing(
+                        language: missingLocale,
+                        localValues: localMeta,
+                        existingListings: listings,
+                        defaultLanguage: details.defaultLanguage
+                    )
+                    Log("🆕 Creating missing Google Play store listing '\(missingLocale)'...".dim)
+                    let created = try await service.updateListing(packageName: packageName, editId: editId, listing: newListing)
+                    listings.append(created)
+                    existingByLower[created.language.lowercased()] = created.language
+                    Log("  ✅ Created store listing '\(created.language)'".green)
+                }
+            }
+
             var removed = 0
             var results: [UploadedItem] = []
 
             for batch in batches {
+                let language = existingByLower[batch.locale.lowercased()] ?? batch.locale
                 if replace {
                     let deleted = try await service.deleteAllImages(
                         packageName: packageName,
                         editId: editId,
-                        language: batch.locale,
+                        language: language,
                         imageType: batch.type
                     )
                     removed += deleted.count
@@ -138,11 +173,11 @@ struct GoogleAssetsUploadCommand: BaseCommand {
                     let img = try await service.uploadImage(
                         packageName: packageName,
                         editId: editId,
-                        language: batch.locale,
+                        language: language,
                         imageType: batch.type,
                         fileUrl: file
                     )
-                    results.append(UploadedItem(locale: batch.locale, imageType: batch.type, url: file, image: img))
+                    results.append(UploadedItem(locale: language, imageType: batch.type, url: file, image: img))
                 }
             }
             return (removed, results)
@@ -152,12 +187,13 @@ struct GoogleAssetsUploadCommand: BaseCommand {
         if replace && sourceRoot != nil && !validateOnly {
             for batch in batches {
                 guard let directory = batch.files.first?.deletingLastPathComponent() else { continue }
-                let slotItems = uploaded.filter { $0.locale == batch.locale && $0.imageType == batch.type }
+                let slotItems = uploaded.filter { $0.locale.caseInsensitiveCompare(batch.locale) == .orderedSame && $0.imageType == batch.type }
+                let resolvedLocale = slotItems.first?.locale ?? batch.locale
                 try ScreenshotManifest(
                     store: "google",
-                    locale: batch.locale,
+                    locale: resolvedLocale,
                     type: batch.type.cliKey,
-                    remoteSetId: GooglePlayImageSyncTask.slotKey(language: batch.locale, imageType: batch.type),
+                    remoteSetId: GooglePlayImageSyncTask.slotKey(language: resolvedLocale, imageType: batch.type),
                     entries: try slotItems.map {
                         .init(
                             file: $0.url.lastPathComponent,

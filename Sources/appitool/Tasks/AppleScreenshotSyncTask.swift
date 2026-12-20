@@ -14,7 +14,7 @@ struct AppleScreenshotSyncTask {
     typealias Localization = Components.Schemas.AppStoreVersionLocalization
 
     struct SetTarget {
-        let localization: Localization
+        let localization: Localization?
         let batch: ScreenshotUploadBatch<AppleScreenshotSlot>
     }
 
@@ -82,16 +82,21 @@ struct AppleScreenshotSyncTask {
         var errors: [String] = []
 
         for target in targets {
-            let locale = target.localization.attributes?.locale ?? target.batch.locale
+            let locale = target.localization?.attributes?.locale ?? target.batch.locale
             let slot = target.batch.type
             let label = "[\(locale) | \(slot.key)]"
             guard let directory = target.batch.files.first?.deletingLastPathComponent() else { continue }
 
-            let remoteIds = try await service.fetchPlacements(
-                localizationId: target.localization.id,
-                placementTypes: [slot.placementType],
-                placementGroup: slot.placementGroup
-            ).map(\.id)
+            let remoteIds: [String]
+            if let localization = target.localization {
+                remoteIds = try await service.fetchPlacements(
+                    localizationId: localization.id,
+                    placementTypes: [slot.placementType],
+                    placementGroup: slot.placementGroup
+                ).map(\.id)
+            } else {
+                remoteIds = []
+            }
 
             var shaByName: [String: String] = [:]
             var localFiles: [ScreenshotSyncPlanner.LocalFile] = []
@@ -140,7 +145,15 @@ struct AppleScreenshotSyncTask {
                 Log("  \(set.label) ".cyan + "no changes".dim)
                 continue
             }
-            Log("  \(set.label)".cyan + (set.plan.isBootstrap ? " new slot (no manifest yet)".dim : ""))
+            let suffix: String
+            if set.target.localization == nil {
+                suffix = " new localization (will be created)"
+            } else if set.plan.isBootstrap {
+                suffix = " new slot (no manifest yet)"
+            } else {
+                suffix = ""
+            }
+            Log("  \(set.label)".cyan + suffix.dim)
             for item in set.plan.items {
                 switch item.action {
                 case .keep:
@@ -166,7 +179,9 @@ struct AppleScreenshotSyncTask {
     // MARK: - Applying
 
     private func apply(_ set: PlannedSet, summary: inout Summary) async throws {
-        let localizationId = set.target.localization.id
+        guard let localizationId = set.target.localization?.id else {
+            throw CommandError("Localization '\(set.locale)' was not created before applying screenshot sync.")
+        }
         let slot = set.slot
         var count = set.remoteIds.count
 

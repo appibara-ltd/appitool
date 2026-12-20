@@ -144,10 +144,77 @@ struct AppleAssetsUploadCommand: BaseCommand {
         )
         let versionLabel = version.attributes?.versionString ?? version.id
 
-        // Pre-validate every localization before mutating anything.
-        let allLocalizations = try await service.fetchAppStoreVersionLocalizations(versionId: version.id)
-        func localization(for locale: String) throws -> Localization {
-            guard let match = allLocalizations.first(where: { $0.attributes?.locale?.caseInsensitiveCompare(locale) == .orderedSame }) else {
+        // Resolve every localization, auto-creating any missing locales on editable versions.
+        var allLocalizations = try await service.fetchAppStoreVersionLocalizations(versionId: version.id)
+        let versionState = version.attributes?.appVersionState?.rawValue ?? version.attributes?.appStoreState?.rawValue ?? "UNKNOWN"
+        let isVersionEditable = AppStoreService.editableVersionStates.contains(versionState)
+
+        var requestedLocales: [String] = []
+        var seenLocales: Set<String> = []
+        for code in screenshotBatches.map(\.locale) + creativeSlots.compactMap(\.locale) {
+            if seenLocales.insert(code.lowercased()).inserted {
+                requestedLocales.append(code)
+            }
+        }
+        let missingLocales = requestedLocales.filter { code in
+            !allLocalizations.contains { $0.attributes?.locale?.caseInsensitiveCompare(code) == .orderedSame }
+        }
+        if !missingLocales.isEmpty {
+            guard isVersionEditable else {
+                throw CommandError(
+                    "Localization(s) \(missingLocales.joined(separator: ", ")) do not exist on version '\(versionLabel)' [\(versionState)] and cannot be created because the version is not editable.",
+                    hint: "Create a new version ('appitool apple versions create') or pass --app-version."
+                )
+            }
+            if dryRun {
+                Log("🟡 [Dry Run] Would create missing App Store localization(s): \(missingLocales.joined(separator: ", ")).".yellow)
+            } else {
+                let appInfo = try? await service.resolveAppInfo(appId: resolvedAppId)
+                var appInfoLocalizations = (appInfo != nil) ? ((try? await service.fetchAppInfoLocalizations(appInfoId: appInfo!.id)) ?? []) : []
+                for missingLocale in missingLocales {
+                    Log("🆕 Creating missing App Store localization '\(missingLocale)' on version \(versionLabel)...".dim)
+                    let created: Localization
+                    do {
+                        created = try await service.createVersionLocalization(versionId: version.id, locale: missingLocale)
+                    } catch let error as AppStoreServiceError {
+                        throw CommandError(
+                            "App Store Connect rejected version localization '\(missingLocale)': \(error.localizedDescription)",
+                            hint: AppleLocaleSupport.createHint(for: error)
+                        )
+                    }
+                    allLocalizations.append(created)
+                    Log("  ✅ Created version localization '\(missingLocale)' [ID: \(created.id)]".green)
+
+                    if let appInfo, appInfo.isEditable,
+                       !appInfoLocalizations.contains(where: { $0.locale.caseInsensitiveCompare(missingLocale) == .orderedSame }) {
+                        let localName: String? = sourceRoot.flatMap { root in
+                            let dir = StoreMetadataFiles.directory(storeRoot: root, locale: missingLocale)
+                            let values = try? StoreMetadataFiles.read(directory: dir, fields: [AppleMetadataField.name.field])
+                            return CLIValues.trimmedNonEmpty(values?[AppleMetadataField.name.rawValue])
+                        }
+                        if let appName = localName ?? AppleLocaleSupport.fallbackAppName(from: appInfoLocalizations) {
+                            do {
+                                let createdInfo = try await service.createAppInfoLocalization(
+                                    appInfoId: appInfo.id,
+                                    locale: missingLocale,
+                                    name: appName
+                                )
+                                appInfoLocalizations.append(createdInfo)
+                                Log("  ✅ Created app info localization '\(missingLocale)' [ID: \(createdInfo.id)]".green)
+                            } catch {
+                                Log("  🟡 Created version localization '\(missingLocale)', but could not create app info localization: \(error.localizedDescription)".yellow)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        func optionalLocalization(for locale: String) -> Localization? {
+            allLocalizations.first { $0.attributes?.locale?.caseInsensitiveCompare(locale) == .orderedSame }
+        }
+        func requireLocalization(for locale: String) throws -> Localization {
+            guard let match = optionalLocalization(for: locale) else {
                 let available = allLocalizations.compactMap { $0.attributes?.locale }.sorted().joined(separator: ", ")
                 throw AppStoreServiceError.notFound(
                     "Localization '\(locale)' was not found on version '\(versionLabel)' (available locales: \(available.isEmpty ? "none" : available))."
@@ -155,22 +222,25 @@ struct AppleAssetsUploadCommand: BaseCommand {
             }
             return match
         }
-        let resolvedBatches = try screenshotBatches.map { (localization: try localization(for: $0.locale), batch: $0) }
-        let resolvedCreative = try creativeSlots.map { slot in
-            (slot: slot, localizations: try slot.locale.map { [try localization(for: $0)] } ?? allLocalizations)
-        }
 
         let assetLibraryId = try await service.fetchAssetLibraryId(appId: resolvedAppId)
 
         if sync {
+            let syncScreenshots = screenshotBatches.map { (localization: optionalLocalization(for: $0.locale), batch: $0) }
+            let syncCreative = creativeSlots.map { slot in (slot, slot.locale.flatMap(optionalLocalization(for:))) }
             try await runSync(
                 service: service,
                 version: version,
                 assetLibraryId: assetLibraryId,
-                screenshots: resolvedBatches,
-                creative: resolvedCreative.map { ($0.slot, $0.localizations[0]) }
+                screenshots: syncScreenshots,
+                creative: syncCreative
             )
             return
+        }
+
+        let resolvedBatches = try screenshotBatches.map { (localization: try requireLocalization(for: $0.locale), batch: $0) }
+        let resolvedCreative = try creativeSlots.map { slot in
+            (slot: slot, localizations: try slot.locale.map { [try requireLocalization(for: $0)] } ?? allLocalizations)
         }
 
         // 3. Screenshots: check slot limits for every batch before changing anything.
@@ -289,22 +359,28 @@ struct AppleAssetsUploadCommand: BaseCommand {
         service: AppStoreService,
         version: Components.Schemas.AppStoreVersion,
         assetLibraryId: String,
-        screenshots: [(localization: Localization, batch: ScreenshotUploadBatch<DisplayType>)],
-        creative: [(CreativeSlot, Localization)]
+        screenshots: [(localization: Localization?, batch: ScreenshotUploadBatch<DisplayType>)],
+        creative: [(CreativeSlot, Localization?)]
     ) async throws {
         // Plan header/search first (read-only) so a planning error aborts before any screenshot change.
-        var creativePlan: [(slot: CreativeSlot, localization: Localization, upload: Bool, note: String)] = []
+        var creativePlan: [(slot: CreativeSlot, localization: Localization?, upload: Bool, note: String)] = []
         var errors: [String] = []
         for (slot, localization) in creative {
-            let code = localization.attributes?.locale ?? slot.locale ?? localization.id
+            let code = localization?.attributes?.locale ?? slot.locale ?? localization?.id ?? "-"
             let label = "[\(code) | \(slot.type.rawValue)]"
             let directory = slot.file.deletingLastPathComponent()
-            let placements = try await service.fetchPlacements(localizationId: localization.id, placementTypes: [slot.type.placementType])
+            let placements: [AssetLibraryPlacementInfo]
+            if let localization {
+                placements = try await service.fetchPlacements(localizationId: localization.id, placementTypes: [slot.type.placementType])
+            } else {
+                placements = []
+            }
             let manifest = try ScreenshotManifest.load(from: directory)
             let sha = try ScreenshotManifest.sha256(of: slot.file)
             guard let manifest else {
                 if placements.isEmpty {
-                    creativePlan.append((slot, localization, true, "new slot (no manifest yet)"))
+                    let note = localization == nil ? "new localization (will be created)" : "new slot (no manifest yet)"
+                    creativePlan.append((slot, localization, true, note))
                 } else {
                     errors.append("\(label) has a placed image but the folder has no \(ScreenshotManifest.fileName). Run 'apple assets download' first, or upload without --sync to replace it.")
                 }
@@ -329,7 +405,7 @@ struct AppleAssetsUploadCommand: BaseCommand {
         if !creativePlan.isEmpty {
             Log("\n🔄 Header/search sync plan:".bold)
             for item in creativePlan {
-                let code = item.localization.attributes?.locale ?? item.slot.locale ?? "-"
+                let code = item.localization?.attributes?.locale ?? item.slot.locale ?? "-"
                 Log("  [\(code) | \(item.slot.type.rawValue)] ".cyan + "\(item.slot.file.lastPathComponent): \(item.note)".dim)
             }
         }
@@ -354,12 +430,15 @@ struct AppleAssetsUploadCommand: BaseCommand {
         if !pending.isEmpty {
             var cache: [String: AssetLibraryImageInfo] = [:]
             for item in pending {
+                guard let localization = item.localization else {
+                    throw CommandError("Localization '\(item.slot.locale ?? "-")' was not created before placing \(item.slot.type.rawValue).")
+                }
                 let image = try await uploadOnce(item.slot.file, assetLibraryId: assetLibraryId, service: service, cache: &cache)
-                try await CreativeAssetOperations.place(image: image, type: item.slot.type, localization: item.localization, service: service)
+                try await CreativeAssetOperations.place(image: image, type: item.slot.type, localization: localization, service: service)
                 placed += 1
                 try CreativeAssetOperations.writeManifest(
                     directory: item.slot.file.deletingLastPathComponent(),
-                    locale: item.localization.attributes?.locale ?? item.slot.locale ?? "",
+                    locale: localization.attributes?.locale ?? item.slot.locale ?? "",
                     type: item.slot.type,
                     file: item.slot.file,
                     imageId: image.id,

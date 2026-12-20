@@ -170,13 +170,21 @@ struct StoreMetadataTests {
         )
         #expect(unchanged.changes.isEmpty)
 
-        // Locales missing remotely are skipped with a warning.
+        // Locales missing remotely are planned for creation on editable version/app info.
         let missing = try AppleMetadataPlanner.plan(
             inputs: [input(["name": "X"], version: false, info: false)],
             isVersionEditable: true, isAppInfoEditable: true, versionLabel: "1.0.9", appInfoState: "PREPARE_FOR_SUBMISSION"
         )
-        #expect(missing.changes.isEmpty)
-        #expect(missing.warnings.count == 1)
+        #expect(missing.changes.map(\.field.key) == ["name"])
+        #expect(missing.creations == [.init(locale: "en-US", createVersion: true, createAppInfo: true)])
+
+        // Missing locale on a live version is rejected before any change.
+        #expect(throws: CommandError.self) {
+            _ = try AppleMetadataPlanner.plan(
+                inputs: [input(["description": "New"], version: false, info: true)],
+                isVersionEditable: false, isAppInfoEditable: true, versionLabel: "1.0.8", appInfoState: "PREPARE_FOR_SUBMISSION"
+            )
+        }
     }
 
     @Test("Apple planner splits changes into app info and version updates")

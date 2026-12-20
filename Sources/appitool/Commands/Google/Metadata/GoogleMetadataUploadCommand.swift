@@ -81,8 +81,8 @@ struct GoogleMetadataUploadCommand: BaseCommand {
         }
     }
 
-    /// Diffs local files against the listings and app details of `editId` and, unless this is a dry run, patches the
-    /// changed fields into the same edit.
+    /// Diffs local files against the listings and app details of `editId` and, unless this is a dry run, creates any
+    /// missing listings and patches the changed fields into the same edit.
     private func upload(
         service: GooglePlayService,
         packageName: String,
@@ -92,24 +92,44 @@ struct GoogleMetadataUploadCommand: BaseCommand {
         includeStore: Bool
     ) async throws -> Outcome {
         let listings = try await service.listListings(packageName: packageName, editId: editId)
+        let hasMissingLocales = localLocales.contains { code in
+            !listings.contains { $0.language.caseInsensitiveCompare(code) == .orderedSame }
+        }
+        let details = (includeStore || hasMissingLocales)
+            ? try await service.fetchAppDetails(packageName: packageName, editId: editId)
+            : nil
+
         let fields = GoogleMetadataField.allCases.map(\.field)
         var changes: [StoreMetadataChange] = []
+        var newListings: [GooglePlayListing] = []
         var errors: [String] = []
 
-        if includeStore {
+        if includeStore, let details {
             let storeFields = GoogleStoreField.allCases.map(\.field)
             let local = try StoreMetadataFiles.read(directory: StoreMetadataFiles.storeDirectory(storeRoot: root), fields: storeFields)
-            let details = try await service.fetchAppDetails(packageName: packageName, editId: editId)
             changes += StoreMetadataFiles.diff(locale: StoreMetadataFiles.appLevelLabel, fields: storeFields, local: local, remote: details.metadataValues)
         }
         for code in localLocales {
-            guard let listing = listings.first(where: { $0.language.caseInsensitiveCompare(code) == .orderedSame }) else {
-                Log("🟡 [\(code)] has no Google Play store listing; skipped (add the language in Play Console first).".yellow)
-                continue
-            }
             let local = try StoreMetadataFiles.read(directory: StoreMetadataFiles.directory(storeRoot: root, locale: code), fields: fields)
             errors += StoreMetadataFiles.lengthErrors(locale: code, fields: fields, local: local)
-            changes += StoreMetadataFiles.diff(locale: listing.language, fields: fields, local: local, remote: listing.metadataValues)
+            if let listing = listings.first(where: { $0.language.caseInsensitiveCompare(code) == .orderedSame }) {
+                changes += StoreMetadataFiles.diff(locale: listing.language, fields: fields, local: local, remote: listing.metadataValues)
+            } else if !Self.isLanguageTag(code) {
+                errors.append("[\(code)] is not a valid BCP-47 language code (e.g. en-US, tr-TR, fr-FR).")
+            } else {
+                do {
+                    let built = try GoogleLocaleSupport.buildNewListing(
+                        language: code,
+                        localValues: local,
+                        existingListings: listings,
+                        defaultLanguage: details?.defaultLanguage
+                    )
+                    newListings.append(built)
+                    changes += StoreMetadataFiles.diff(locale: code, fields: fields, local: local, remote: [:])
+                } catch let error as CommandError {
+                    errors.append(error.message)
+                }
+            }
         }
         errors += Self.valueErrors(changes)
         guard errors.isEmpty else {
@@ -117,7 +137,10 @@ struct GoogleMetadataUploadCommand: BaseCommand {
         }
 
         Log("\n🔄 Google Play listing changes for \(packageName):".bold)
-        guard !changes.isEmpty else { return .unchanged }
+        guard !changes.isEmpty || !newListings.isEmpty else { return .unchanged }
+        for listing in newListings {
+            Log("  [\(listing.language)] ".cyan + "+ create store listing".green)
+        }
         for change in changes {
             Log("  [\(change.locale)] ".cyan + StoreMetadataFiles.describe(change))
         }
@@ -128,8 +151,16 @@ struct GoogleMetadataUploadCommand: BaseCommand {
             try await service.patchAppDetails(packageName: packageName, editId: editId, changes: GooglePlayAppDetails.changes(from: appLevel))
             Log("  ✅ [app] updated \(appLevel.count) field(s)".green)
         }
-        let languages = Array(Set(changes.map(\.locale))).filter { $0 != StoreMetadataFiles.appLevelLabel }.sorted()
-        for language in languages {
+        let createdCodes = Set(newListings.map { $0.language.lowercased() })
+        for listing in newListings {
+            try await service.updateListing(packageName: packageName, editId: editId, listing: listing)
+            let count = changes.filter { $0.locale == listing.language }.count
+            Log("  ✅ [\(listing.language)] created store listing (\(count) field(s))".green)
+        }
+        let updatedLanguages = Array(Set(changes.map(\.locale)))
+            .filter { $0 != StoreMetadataFiles.appLevelLabel && !createdCodes.contains($0.lowercased()) }
+            .sorted()
+        for language in updatedLanguages {
             try await service.patchListing(
                 packageName: packageName,
                 editId: editId,
@@ -137,7 +168,9 @@ struct GoogleMetadataUploadCommand: BaseCommand {
             )
             Log("  ✅ [\(language)] updated \(changes.filter { $0.locale == language }.count) field(s)".green)
         }
-        return .applied(summary: "\(changes.count) field(s) (\(languages.count) language(s)\(appLevel.isEmpty ? "" : " + app details"))")
+        let totalLanguages = newListings.count + updatedLanguages.count
+        let createdSuffix = newListings.isEmpty ? "" : ", \(newListings.count) created"
+        return .applied(summary: "\(changes.count) field(s) (\(totalLanguages) language(s)\(createdSuffix)\(appLevel.isEmpty ? "" : " + app details"))")
     }
 
     /// Format errors for changed values (`contact_email`, `contact_website`, `default_language`, `video`).

@@ -74,7 +74,7 @@ appitool google assets list --locale en-US -t phone
 
 ### `appitool google assets upload`
 
-Uploads PNG/JPEG screenshots and graphics to Google Play Console inside a single atomic edit transaction—either for flat image path(s) (`--locale` required, `-t` defaults to `phone`) or symmetrically from a `<locale>/<type>/` directory tree defaulting to `~/.appitool/assets/<package-name>/google/` (`--locale` and `-t` optional filters).
+Uploads PNG/JPEG screenshots and graphics to Google Play Console inside a single atomic edit transaction—either for flat image path(s) (`--locale` required, `-t` defaults to `phone`) or symmetrically from a `<locale>/<type>/` directory tree defaulting to `~/.appitool/assets/<package-name>/google/` (`--locale` and `-t` optional filters). If a target locale does not exist yet in Google Play, its store listing is automatically created in the same edit (using `<locale>/metadata/` when present and falling back to the default language listing for any missing required text fields) before uploading images.
 
 | Option / Flag / Argument | Default | Description |
 |:---|:---|:---|
@@ -237,7 +237,7 @@ Writes each non-empty field to `<locale>/metadata/<field>.txt` and the app-level
 
 ### `appitool google metadata upload`
 
-Opens a single edit, reads the listings and app details from it, compares them with the local files (surrounding whitespace ignored), and patches only the fields that differ (all languages and the app details) into that same edit, which is committed once. Because the values compared are the ones the patches apply to, changes made elsewhere in the meantime are not missed. Missing and empty files are ignored. Length limits and the format of changed values are checked before anything is patched: `contact_email` must be an email address, `contact_website` and `video` must be `http(s)` URLs, and `default_language` must be a BCP-47 code such as `en-US` (unchanged values are not checked, and `contact_phone` is free text). Any error aborts the run; when there are no changes, with `--dry-run`, or on any error, the edit is discarded without being committed. Local languages without a Play listing are skipped with a warning.
+Opens a single edit, reads the listings and app details from it, compares them with the local files (surrounding whitespace ignored), and creates any missing store listings (`PUT`) and patches only the fields that differ (`PATCH`) into that same edit, which is committed once. Because the values compared are the ones the updates apply to, changes made elsewhere in the meantime are not missed. Missing and empty files are ignored; for newly created languages, any missing required fields (`title`, `short_description`, `full_description`) are copied from the default language listing. Length limits and the format of changed values are checked before anything is written: `contact_email` must be an email address, `contact_website` and `video` must be `http(s)` URLs, and `default_language` must be a BCP-47 code such as `en-US` (unchanged values are not checked, and `contact_phone` is free text). Any error aborts the run; when there are no changes, with `--dry-run`, or on any error, the edit is discarded without being committed.
 
 | Option / Flag / Argument | Default | Description |
 |:---|:---|:---|
@@ -251,6 +251,55 @@ Opens a single edit, reads the listings and app details from it, compares them w
 appitool google metadata download
 appitool google metadata upload --dry-run
 appitool google metadata upload
+```
+
+---
+
+## Locales (`appitool google locales`)
+
+Lists, adds, and removes Google Play store listing languages. All subcommands accept `GooglePlayAppOptions` (`-g, --google-key`, `--package-name`). Note: `google assets upload` (including `--sync`) and `google metadata upload` also automatically create missing Google Play store listings when a local `<locale>/` folder does not yet exist on Google Play, filling any missing required text fields from `<locale>/metadata/` or the default language listing.
+
+### `appitool google locales list`
+
+Lists all Google Play store listing languages, marking the default language (`[default]`) and showing each listing's title.
+
+```bash
+appitool google locales list --package-name com.example.app
+```
+
+### `appitool google locales create`
+
+Adds a new store listing language (`PUT .../edits/{editId}/listings/{language}`). Any omitted required text fields (`--title`, `--short-description`, `--full-description`) are copied from the default language listing.
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `--locale <bcp47>` | **Required** | BCP-47 language code to add (e.g. `tr-TR`, `de-DE`, `fr-FR`). |
+| `--title <text>` | Default listing's title | Localized app title (max 30 characters). |
+| `--short-description <text>` | Default listing's short description | Localized short description (max 80 characters). |
+| `--full-description <text>` | Default listing's full description | Localized full description (max 4000 characters). |
+| `--validate-only` | `false` | Validate the edit (`edits.validate`) without committing. |
+| `--changes-not-sent-for-review` | `false` | Commit without automatically sending changes for review. |
+| `--dry-run` | `false` | Preview the listing that would be created without modifying Google Play. |
+
+```bash
+appitool google locales create --locale tr-TR
+appitool google locales create --locale tr-TR --title "Uygulama" --dry-run
+```
+
+### `appitool google locales delete`
+
+Removes a store listing language (`DELETE .../edits/{editId}/listings/{language}`). Guarded in CI mode. The app's default language cannot be deleted.
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `--locale <bcp47>` | **Required** | BCP-47 language code to remove (e.g. `tr-TR`, `de-DE`). |
+| `--validate-only` | `false` | Validate the edit (`edits.validate`) without committing. |
+| `--changes-not-sent-for-review` | `false` | Commit without automatically sending changes for review. |
+| `--dry-run` | `false` | Preview which listing would be deleted without modifying Google Play. |
+
+```bash
+appitool google locales delete --locale tr-TR --dry-run
+appitool google locales delete --locale tr-TR
 ```
 
 ---

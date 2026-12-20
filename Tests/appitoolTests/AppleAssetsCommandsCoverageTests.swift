@@ -304,9 +304,22 @@ struct AppleAssetsCommandsCoverageTests {
             try await CmdStub.apple(full, ["apple", "assets", "upload", "--locale", "en-US", "-t", "iphone-67", "-f", file] + app, as: AppleAssetsUploadCommand.self)
         }
 
-        // Unknown locale.
-        await #expect(throws: AppStoreServiceError.self) {
-            try await CmdStub.apple(AssetStub.base(), ["apple", "assets", "upload", "--locale", "fr-FR", "-t", "iphone-67", "-f", file] + app, as: AppleAssetsUploadCommand.self)
+        // Missing locale on an editable version auto-creates the localization and uploads the screenshot.
+        let autoCreate = AssetStub.uploads(AssetStub.base())
+            .on("POST", "/v1/appStoreVersionLocalizations", ASCStub.created(ASCStub.single(AppleJSON.localization("loc-fr", locale: "fr-FR"))))
+            .on("GET", "/apps/123/appInfos", .ok(ASCStub.list([ASCStub.res("appInfos", "ai1", #"{"state":"PREPARE_FOR_SUBMISSION"}"#)])))
+            .on("GET", "/appInfoLocalizations", .ok(ASCStub.list([ASCStub.res("appInfoLocalizations", "il1", #"{"locale":"en-US","name":"App"}"#)])))
+            .on("POST", "/v1/appInfoLocalizations", ASCStub.created(ASCStub.single(ASCStub.res("appInfoLocalizations", "il-fr", #"{"locale":"fr-FR","name":"App"}"#))))
+        _ = AssetStub.screenshots(autoCreate, [.ok(ASCStub.list([]))])
+        try await CmdStub.apple(autoCreate, ["apple", "assets", "upload", "--locale", "fr-FR", "-t", "iphone-67", "--no-wait-processing", "-f", file] + app, as: AppleAssetsUploadCommand.self)
+        #expect(CmdStub.has(autoCreate, "POST", "/v1/appStoreVersionLocalizations"))
+        #expect(CmdStub.has(autoCreate, "POST", "/v1/appInfoLocalizations"))
+        #expect(CmdStub.count(autoCreate, "POST", "/v1/appAssetLibraryPlacements") == 1)
+
+        // Missing locale on a live version is refused.
+        let liveRouter = AssetStub.base(versions: [AppleJSON.version(state: "READY_FOR_DISTRIBUTION")])
+        await #expect(throws: CommandError.self) {
+            try await CmdStub.apple(liveRouter, ["apple", "assets", "upload", "--app-version", "1.0", "--locale", "fr-FR", "-t", "header", "-f", file] + app, as: AppleAssetsUploadCommand.self)
         }
 
         // --all-locales header placement on every localization (create rejected once → replace path).
@@ -501,6 +514,10 @@ struct AppleMetadataCommandsCoverageTests {
             .on("PATCH", "/v1/apps/123", .ok(ASCStub.single(ASCStub.res("apps", "123"))))
             .on("PATCH", "/v1/appInfoLocalizations/", .ok(ASCStub.single(ASCStub.res("appInfoLocalizations", "il1"))))
             .on("PATCH", "/v1/appStoreVersionLocalizations/", .ok(ASCStub.single(ASCStub.res("appStoreVersionLocalizations", "loc1"))))
+            .on("POST", "/v1/appInfoLocalizations", ASCStub.created(ASCStub.single(ASCStub.res("appInfoLocalizations", "il-new", #"{"locale":"de-DE","name":"App"}"#))))
+            .on("POST", "/v1/appStoreVersionLocalizations", ASCStub.created(ASCStub.single(ASCStub.res("appStoreVersionLocalizations", "loc-new", #"{"locale":"de-DE"}"#))))
+            .on("DELETE", "/v1/appInfoLocalizations/", ASCStub.noContent)
+            .on("DELETE", "/v1/appStoreVersionLocalizations/", ASCStub.noContent)
         if review {
             r.on("GET", "/appStoreReviewDetail", .ok(ASCStub.single(ASCStub.res("appStoreReviewDetails", "rd1", #"{"contactFirstName":"A","demoAccountRequired":false,"demoAccountPassword":"pw"}"#))))
         } else {
@@ -560,6 +577,12 @@ struct AppleMetadataCommandsCoverageTests {
         #expect(CmdStub.has(real, "PATCH", "/v1/appStoreVersionLocalizations/loc1"))
         #expect(CmdStub.has(real, "PATCH", "/v1/appInfoLocalizations/il1"))
 
+        // Missing locale folder auto-creates both version and app info localizations.
+        let createLocale = router()
+        try await CmdStub.apple(createLocale, ["apple", "metadata", "upload", "--locale", "de-DE", "-f", dir.path] + app, as: AppleMetadataUploadCommand.self)
+        #expect(CmdStub.has(createLocale, "POST", "/v1/appStoreVersionLocalizations"))
+        #expect(CmdStub.has(createLocale, "POST", "/v1/appInfoLocalizations"))
+
         // Live version: description changes are refused.
         await #expect(throws: CommandError.self) {
             try await CmdStub.apple(router(versionState: "READY_FOR_DISTRIBUTION", appInfoState: "READY_FOR_DISTRIBUTION"), ["apple", "metadata", "upload", "--locale", "en-US", "-f", dir.path] + app, as: AppleMetadataUploadCommand.self)
@@ -591,5 +614,45 @@ struct AppleMetadataCommandsCoverageTests {
         await #expect(throws: CommandError.self) {
             try await CmdStub.apple(router(), ["apple", "metadata", "upload", "-f", dir.path] + app, as: AppleMetadataUploadCommand.self)
         }
+    }
+
+    @Test("locales list, create, and delete")
+    func locales() async throws {
+        try await CmdStub.apple(router(), ["apple", "locales", "list"] + app, as: AppleLocalesListCommand.self)
+
+        // Already exists on both version and app info: no POST.
+        let exists = router()
+        try await CmdStub.apple(exists, ["apple", "locales", "create", "--locale", "en-US"] + app, as: AppleLocalesCreateCommand.self)
+        #expect(!CmdStub.has(exists, "POST", "/v1/appStoreVersionLocalizations"))
+        #expect(!CmdStub.has(exists, "POST", "/v1/appInfoLocalizations"))
+
+        // Dry run: no POST.
+        let dry = router()
+        try await CmdStub.apple(dry, ["apple", "locales", "create", "--locale", "de-DE", "--dry-run"] + app, as: AppleLocalesCreateCommand.self)
+        #expect(!CmdStub.has(dry, "POST", "/v1/appStoreVersionLocalizations"))
+        #expect(!CmdStub.has(dry, "POST", "/v1/appInfoLocalizations"))
+
+        // Create missing locale creates both version and app info localizations.
+        let created = router()
+        try await CmdStub.apple(created, ["apple", "locales", "create", "--locale", "de-DE"] + app, as: AppleLocalesCreateCommand.self)
+        #expect(CmdStub.has(created, "POST", "/v1/appStoreVersionLocalizations"))
+        #expect(CmdStub.has(created, "POST", "/v1/appInfoLocalizations"))
+
+        // Live version refuses creating a new locale.
+        await #expect(throws: CommandError.self) {
+            try await CmdStub.apple(router(versionState: "READY_FOR_DISTRIBUTION"), ["apple", "locales", "create", "--locale", "de-DE"] + app, as: AppleLocalesCreateCommand.self)
+        }
+
+        // Delete existing locale deletes both version and app info localizations.
+        let deleted = router()
+        try await CmdStub.apple(deleted, ["apple", "locales", "delete", "--locale", "en-US"] + app, as: AppleLocalesDeleteCommand.self)
+        #expect(CmdStub.has(deleted, "DELETE", "/v1/appStoreVersionLocalizations/loc1"))
+        #expect(CmdStub.has(deleted, "DELETE", "/v1/appInfoLocalizations/il1"))
+
+        // Delete missing locale: no DELETE.
+        let absent = router()
+        try await CmdStub.apple(absent, ["apple", "locales", "delete", "--locale", "ja-JP"] + app, as: AppleLocalesDeleteCommand.self)
+        #expect(!CmdStub.has(absent, "DELETE", "/v1/appStoreVersionLocalizations/"))
+        #expect(!CmdStub.has(absent, "DELETE", "/v1/appInfoLocalizations/"))
     }
 }

@@ -34,4 +34,14 @@ struct CommandStructureTests {
         #expect(try appitool.parseAsRoot(["google", "invitations", "cancel", "-e", "a@b.com"]) is GoogleCancelInvitationCommand)
         #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["apple", "list-users"]) }
     }
+
+    @Test("Apple and Google locales share the same command structure")
+    func localesStructure() throws {
+        #expect(try appitool.parseAsRoot(["apple", "locales", "list"]) is AppleLocalesListCommand)
+        #expect(try appitool.parseAsRoot(["apple", "locales", "create", "--locale", "tr"]) is AppleLocalesCreateCommand)
+        #expect(try appitool.parseAsRoot(["apple", "locales", "delete", "--locale", "tr"]) is AppleLocalesDeleteCommand)
+        #expect(try appitool.parseAsRoot(["google", "locales", "list"]) is GoogleLocalesListCommand)
+        #expect(try appitool.parseAsRoot(["google", "locales", "create", "--locale", "tr-TR"]) is GoogleLocalesCreateCommand)
+        #expect(try appitool.parseAsRoot(["google", "locales", "delete", "--locale", "tr-TR"]) is GoogleLocalesDeleteCommand)
+    }
 }

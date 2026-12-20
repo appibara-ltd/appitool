@@ -80,9 +80,15 @@ struct AppleMetadataUploadCommand: BaseCommand {
             Log("🟡 \(warning)".yellow)
         }
         Log("\n🔄 Metadata changes for version \(context.versionLabel) (app info \(context.appInfo.state ?? "UNKNOWN")):".bold)
-        if plan.changes.isEmpty {
+        if plan.changes.isEmpty && plan.creations.isEmpty {
             Log("  No changes — App Store Connect already matches the local files.".dim + "\n")
             return
+        }
+        for creation in plan.creations {
+            var sides: [String] = []
+            if creation.createVersion { sides.append("version") }
+            if creation.createAppInfo { sides.append("app info") }
+            Log("  [\(creation.locale)] ".cyan + "+ create localization (\(sides.joined(separator: ", ")))".green)
         }
         for change in plan.changes {
             Log("  [\(change.locale)] ".cyan + StoreMetadataFiles.describe(change))
@@ -121,21 +127,59 @@ struct AppleMetadataUploadCommand: BaseCommand {
             Log("  ✅ [app] updated \(storeChanges.count) field(s)".green)
         }
 
+        var createdCount = 0
         for code in localLocales {
             let localeChanges = plan.changes.filter { $0.locale == code }
-            guard !localeChanges.isEmpty else { continue }
+            let creation = plan.creations.first { $0.locale == code }
+            guard !localeChanges.isEmpty || creation != nil else { continue }
             let (infoChanges, versionChanges) = AppleMetadataPlanner.split(localeChanges)
-            if !infoChanges.isEmpty, let localization = context.appInfoLocalization(code) {
-                try await context.service.updateAppInfoLocalization(id: localization.id, changes: infoChanges)
+
+            if let localization = context.appInfoLocalization(code) {
+                if !infoChanges.isEmpty {
+                    try await context.service.updateAppInfoLocalization(id: localization.id, changes: infoChanges)
+                    updated += 1
+                }
+            } else if creation?.createAppInfo == true {
+                guard let appName = CLIValues.trimmedNonEmpty(infoChanges.name)
+                    ?? AppleLocaleSupport.fallbackAppName(from: context.appInfoLocalizations) else {
+                    throw CommandError(
+                        "Cannot create app info localization '\(code)': missing name.txt and no existing app name found.",
+                        hint: "Add \(code)/metadata/name.txt or run 'appitool apple locales create --locale \(code) --name <app-name>'."
+                    )
+                }
+                _ = try await context.service.createAppInfoLocalization(
+                    appInfoId: context.appInfo.id,
+                    locale: code,
+                    name: appName,
+                    changes: infoChanges
+                )
                 updated += 1
+                createdCount += 1
             }
-            if !versionChanges.isEmpty, let localization = context.versionLocalization(code) {
-                try await context.service.updateVersionLocalization(id: localization.id, changes: versionChanges)
+
+            if let localization = context.versionLocalization(code) {
+                if !versionChanges.isEmpty {
+                    try await context.service.updateVersionLocalization(id: localization.id, changes: versionChanges)
+                    updated += 1
+                }
+            } else if creation?.createVersion == true {
+                _ = try await context.service.createVersionLocalization(
+                    versionId: context.version.id,
+                    locale: code,
+                    changes: versionChanges
+                )
                 updated += 1
+                createdCount += 1
             }
-            Log("  ✅ [\(code)] updated \(localeChanges.count) field(s)".green)
+
+            if creation != nil {
+                Log("  ✅ [\(code)] created localization and applied \(localeChanges.count) field(s)".green)
+            } else {
+                Log("  ✅ [\(code)] updated \(localeChanges.count) field(s)".green)
+            }
         }
-        Log("\n🟢 Metadata upload completed: \(plan.changes.count) field(s) in \(updated) update request(s).".green.bold + "\n")
+        let createdSummary = createdCount > 0 ? ", \(createdCount) localization(s) created" : ""
+        Log("\n🟢 Metadata upload completed: \(plan.changes.count) field(s) in \(updated) request(s)\(createdSummary).".green.bold + "\n")
     }
 }
 
@@ -149,8 +193,15 @@ enum AppleMetadataPlanner {
         let hasAppInfoLocalization: Bool
     }
 
+    struct LocaleCreation: Equatable {
+        let locale: String
+        let createVersion: Bool
+        let createAppInfo: Bool
+    }
+
     struct Plan: Equatable {
         let changes: [StoreMetadataChange]
+        let creations: [LocaleCreation]
         let warnings: [String]
     }
 
@@ -165,6 +216,7 @@ enum AppleMetadataPlanner {
         validCategoryIds: Set<String>? = nil
     ) throws -> Plan {
         var changes: [StoreMetadataChange] = []
+        var creations: [LocaleCreation] = []
         var warnings: [String] = []
         var errors: [String] = []
 
@@ -199,29 +251,28 @@ enum AppleMetadataPlanner {
             errors.append("Copyright and App Review details need an editable version (\(versionLabel) is not). Create a new version ('appitool apple versions create') or pass --app-version.")
         }
 
+        let allFields = AppleMetadataField.allCases.map(\.field)
         for input in inputs {
-            var fields: [StoreMetadataField] = []
-            if input.hasAppInfoLocalization {
-                fields += AppleMetadataField.allCases.filter { $0.level == .appInfo }.map(\.field)
+            let createVersion = !input.hasVersionLocalization
+            let createAppInfo = !input.hasAppInfoLocalization
+            if createVersion || createAppInfo {
+                creations.append(.init(locale: input.locale, createVersion: createVersion, createAppInfo: createAppInfo))
             }
-            if input.hasVersionLocalization {
-                fields += AppleMetadataField.allCases.filter { $0.level == .version }.map(\.field)
-            }
-            if fields.isEmpty {
-                warnings.append("[\(input.locale)] is not a localization of this app/version; skipped (add the language in App Store Connect first).")
-                continue
-            }
-            errors += StoreMetadataFiles.lengthErrors(locale: input.locale, fields: fields, local: input.local)
-            changes += StoreMetadataFiles.diff(locale: input.locale, fields: fields, local: input.local, remote: input.remote)
+            errors += StoreMetadataFiles.lengthErrors(locale: input.locale, fields: allFields, local: input.local)
+            changes += StoreMetadataFiles.diff(locale: input.locale, fields: allFields, local: input.local, remote: input.remote)
         }
 
         let infoKeys = Set(AppleMetadataField.allCases.filter { $0.level == .appInfo }.map(\.rawValue))
         let hasInfoChanges = changes.contains { infoKeys.contains($0.field.key) }
         let versionChangeKeys = Set(changes.map(\.field.key)).subtracting(infoKeys)
-        if hasInfoChanges && !isAppInfoEditable {
-            errors.append("Name/subtitle/privacy changes need an editable app info (current: \(appInfoState)). Create a new version first ('appitool apple versions create').")
+        let createsInfo = creations.contains(where: \.createAppInfo)
+        let createsVersion = creations.contains(where: \.createVersion)
+        if (hasInfoChanges || createsInfo) && !isAppInfoEditable {
+            errors.append("Name/subtitle/privacy changes and new localizations need an editable app info (current: \(appInfoState)). Create a new version first ('appitool apple versions create').")
         }
-        if !versionChangeKeys.isEmpty && !isVersionEditable && versionChangeKeys != [AppleMetadataField.promotionalText.rawValue] {
+        if createsVersion && !isVersionEditable {
+            errors.append("Creating new localizations requires an editable version (\(versionLabel) is not). Create a new version ('appitool apple versions create') or pass --app-version.")
+        } else if !versionChangeKeys.isEmpty && !isVersionEditable && versionChangeKeys != [AppleMetadataField.promotionalText.rawValue] {
             errors.append("Version \(versionLabel) is not editable; only promotional_text can change on a live version. Create a new version ('appitool apple versions create') or pass --app-version.")
         }
         errors += (storeChanges + changes).compactMap {
@@ -231,7 +282,7 @@ enum AppleMetadataPlanner {
         guard errors.isEmpty else {
             throw CommandError("Metadata upload aborted before making changes:\n" + errors.map { "  • \($0)" }.joined(separator: "\n"))
         }
-        return Plan(changes: storeChanges + changes, warnings: warnings)
+        return Plan(changes: storeChanges + changes, creations: creations, warnings: warnings)
     }
 
     /// Fields whose changed values must be `http(s)` URLs.

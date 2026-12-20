@@ -169,6 +169,43 @@ extension AppStoreService {
         }
     }
 
+    /// Creates an app info localization (`POST /v1/appInfoLocalizations`) for the given locale.
+    package func createAppInfoLocalization(
+        appInfoId: String,
+        locale: String,
+        name: String,
+        changes: AppInfoLocalizationChanges = .init()
+    ) async throws -> AppInfoLocalizationValues {
+        let payload = Components.Schemas.AppInfoLocalizationCreateRequest(
+            data: .init(
+                _type: .appInfoLocalizations,
+                attributes: .init(
+                    locale: locale,
+                    name: name,
+                    subtitle: changes.subtitle,
+                    privacyPolicyUrl: changes.privacyPolicyUrl,
+                    privacyChoicesUrl: changes.privacyChoicesUrl
+                ),
+                relationships: .init(appInfo: .init(data: .init(_type: .appInfos, id: appInfoId)))
+            )
+        )
+        let response = try await execute {
+            try await client.appInfoLocalizations_createInstance(body: .json(payload))
+        }
+        guard case .created(let created) = response, case .json(let body) = created.body else {
+            throw AppStoreServiceError.invalidResponse("Unexpected response when creating app info localization '\(locale)'.")
+        }
+        let item = body.data
+        return AppInfoLocalizationValues(
+            id: item.id,
+            locale: item.attributes?.locale ?? locale,
+            name: item.attributes?.name,
+            subtitle: item.attributes?.subtitle,
+            privacyPolicyUrl: item.attributes?.privacyPolicyUrl,
+            privacyChoicesUrl: item.attributes?.privacyChoicesUrl
+        )
+    }
+
     /// Updates the given fields of an app info localization.
     package func updateAppInfoLocalization(id: String, changes: AppInfoLocalizationChanges) async throws {
         let payload = Components.Schemas.AppInfoLocalizationUpdateRequest(
@@ -191,7 +228,51 @@ extension AppStoreService {
         }
     }
 
+    /// Deletes an app info localization (`DELETE /v1/appInfoLocalizations/{id}`). Returns `false` when already absent (HTTP 404).
+    @discardableResult
+    package func deleteAppInfoLocalization(id: String) async throws -> Bool {
+        let response = try await execute {
+            try await client.appInfoLocalizations_deleteInstance(path: .init(id: id))
+        }
+        switch response {
+        case .noContent: return true
+        case .notFound: return false
+        default:
+            throw AppStoreServiceError.invalidResponse("Unexpected response when deleting app info localization '\(id)'.")
+        }
+    }
+
     // MARK: - Version Localization (description, keywords, promotional text, what's new, URLs)
+
+    /// Creates an App Store version localization (`POST /v1/appStoreVersionLocalizations`) for the given locale.
+    package func createVersionLocalization(
+        versionId: String,
+        locale: String,
+        changes: VersionLocalizationChanges = .init()
+    ) async throws -> Components.Schemas.AppStoreVersionLocalization {
+        let payload = Components.Schemas.AppStoreVersionLocalizationCreateRequest(
+            data: .init(
+                _type: .appStoreVersionLocalizations,
+                attributes: .init(
+                    description: changes.description,
+                    locale: locale,
+                    keywords: changes.keywords,
+                    marketingUrl: changes.marketingUrl,
+                    promotionalText: changes.promotionalText,
+                    supportUrl: changes.supportUrl,
+                    whatsNew: changes.whatsNew
+                ),
+                relationships: .init(appStoreVersion: .init(data: .init(_type: .appStoreVersions, id: versionId)))
+            )
+        )
+        let response = try await execute {
+            try await client.appStoreVersionLocalizations_createInstance(body: .json(payload))
+        }
+        guard case .created(let created) = response, case .json(let body) = created.body else {
+            throw AppStoreServiceError.invalidResponse("Unexpected response when creating version localization '\(locale)'.")
+        }
+        return body.data
+    }
 
     /// Updates the given fields of an App Store version localization.
     package func updateVersionLocalization(id: String, changes: VersionLocalizationChanges) async throws {
@@ -214,6 +295,20 @@ extension AppStoreService {
         }
         guard case .ok = response else {
             throw AppStoreServiceError.invalidResponse("Unexpected response when updating version localization '\(id)'.")
+        }
+    }
+
+    /// Deletes an App Store version localization (`DELETE /v1/appStoreVersionLocalizations/{id}`). Returns `false` when already absent (HTTP 404).
+    @discardableResult
+    package func deleteVersionLocalization(id: String) async throws -> Bool {
+        let response = try await execute {
+            try await client.appStoreVersionLocalizations_deleteInstance(path: .init(id: id))
+        }
+        switch response {
+        case .noContent: return true
+        case .notFound: return false
+        default:
+            throw AppStoreServiceError.invalidResponse("Unexpected response when deleting version localization '\(id)'.")
         }
     }
 }

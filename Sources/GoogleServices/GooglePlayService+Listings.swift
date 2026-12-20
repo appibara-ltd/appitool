@@ -104,6 +104,38 @@ extension GooglePlayService {
         }
     }
 
+    /// Creates or replaces a store listing language (`PUT .../listings/{language}`) in the edit.
+    @discardableResult
+    package func updateListing(packageName: String, editId: String, listing: GooglePlayListing) async throws -> GooglePlayListing {
+        let body = Components.Schemas.Listing(
+            fullDescription: listing.fullDescription,
+            language: listing.language,
+            shortDescription: listing.shortDescription,
+            title: listing.title,
+            video: listing.video
+        )
+        let response = try await client.androidpublisher_period_edits_period_listings_period_update(
+            .init(
+                path: .init(packageName: packageName, editId: editId, language: listing.language),
+                body: .json(body)
+            )
+        )
+        switch response {
+        case .ok(let ok):
+            guard case .json(let updated) = ok.body else { return listing }
+            return GooglePlayListing(
+                language: updated.language ?? listing.language,
+                title: updated.title,
+                shortDescription: updated.shortDescription,
+                fullDescription: updated.fullDescription,
+                video: updated.video
+            )
+        case .undocumented(let status, let undocumented):
+            let msg = await Self.readGoogleError(from: undocumented.body) ?? "HTTP \(status) while creating/updating listing '\(listing.language)'."
+            throw GooglePlayImageError.apiError(status: status, message: msg)
+        }
+    }
+
     /// Patches the given fields (`nil` = unchanged) of one store listing language in the edit.
     package func patchListing(packageName: String, editId: String, changes: GooglePlayListing) async throws {
         let body = Components.Schemas.Listing(
@@ -124,6 +156,20 @@ extension GooglePlayService {
             return
         case .undocumented(let status, let undocumented):
             let msg = await Self.readGoogleError(from: undocumented.body) ?? "HTTP \(status) while updating listing '\(changes.language)'."
+            throw GooglePlayImageError.apiError(status: status, message: msg)
+        }
+    }
+
+    /// Deletes a store listing language (`DELETE .../listings/{language}`) from the edit.
+    package func deleteListing(packageName: String, editId: String, language: String) async throws {
+        let response = try await client.androidpublisher_period_edits_period_listings_period_delete(
+            .init(path: .init(packageName: packageName, editId: editId, language: language))
+        )
+        switch response {
+        case .ok:
+            return
+        case .undocumented(let status, let undocumented):
+            let msg = await Self.readGoogleError(from: undocumented.body) ?? "HTTP \(status) while deleting listing '\(language)'."
             throw GooglePlayImageError.apiError(status: status, message: msg)
         }
     }

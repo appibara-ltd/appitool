@@ -40,7 +40,7 @@ let package = Package(
         .package(url: "https://github.com/tuist/XcodeProj.git", from: "9.17.8"),
         .package(url: "https://github.com/swiftlang/swift-subprocess.git", from: "1.0.2"),
         .package(url: "https://github.com/apple/swift-system.git", from: "1.9.0"),
-        .package(url: "https://github.com/appibara-ltd/sigstore-swift.git", .upToNextMinor(from: "0.4.0")),
+        .package(url: "https://github.com/appibara-ltd/sigstore-swift.git", .upToNextMinor(from: "0.5.0")),
         // Rulebook files and waivers (`compliance check --rulebook`). Already resolved through OpenAPIKit.
         .package(url: "https://github.com/jpsim/Yams.git", from: "6.0.0"),
         // Only for MarketingRendererWeb on WebAssembly; the appitool binary doesn't link it.

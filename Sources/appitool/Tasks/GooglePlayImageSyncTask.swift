@@ -11,6 +11,7 @@ struct GooglePlayImageSyncTask {
     let service: GooglePlayService
     let packageName: String
     let batches: [ScreenshotUploadBatch<GooglePlayImageType>]
+    var sourceRoot: URL? = nil
     let dryRun: Bool
     let validateOnly: Bool
     let changesNotSentForReview: Bool
@@ -28,11 +29,18 @@ struct GooglePlayImageSyncTask {
 
     private struct PlannedSlot {
         let batch: ScreenshotUploadBatch<GooglePlayImageType>
+        let language: String
         let directory: URL
         let shaByName: [String: String]
         let plan: GooglePlayImageSyncPlan
+        let isNewListing: Bool
 
-        var label: String { "[\(batch.locale) | \(batch.type.cliKey)]" }
+        var label: String { "[\(language) | \(batch.type.cliKey)]" }
+    }
+
+    private struct PlanResult {
+        let slots: [PlannedSlot]
+        let newListings: [GooglePlayListing]
     }
 
     @discardableResult
@@ -48,9 +56,9 @@ struct GooglePlayImageSyncTask {
             return Summary()
         }
 
-        guard planned.contains(where: { $0.plan.hasMutations }) else {
+        guard planned.slots.contains(where: { $0.plan.hasMutations }) || !planned.newListings.isEmpty else {
             // Nothing to send; refresh manifests so renamed files are recorded under their new names.
-            for slot in planned {
+            for slot in planned.slots {
                 try writeManifest(slot, uploaded: [:])
             }
             Log("\n🟢 Google Play listing images are already in sync.".green.bold + "\n")
@@ -65,8 +73,14 @@ struct GooglePlayImageSyncTask {
             validateOnly: validateOnly,
             changesNotSentForReview: changesNotSentForReview ? true : nil
         ) { editId in
+            let fresh = try await planAll(editId: editId)
+            for listing in fresh.newListings {
+                Log("🆕 Creating missing Google Play store listing '\(listing.language)'...".dim)
+                try await service.updateListing(packageName: packageName, editId: editId, listing: listing)
+                Log("  ✅ Created store listing '\(listing.language)'".green)
+            }
             var applied: [(PlannedSlot, [String: GooglePlayImage])] = []
-            for slot in try await planAll(editId: editId) {
+            for slot in fresh.slots {
                 applied.append((slot, try await apply(slot, editId: editId, summary: &summary)))
             }
             return applied
@@ -83,20 +97,61 @@ struct GooglePlayImageSyncTask {
 
     // MARK: - Planning
 
-    private func planAll(editId: String) async throws -> [PlannedSlot] {
-        var result: [PlannedSlot] = []
-        var errors: [String] = []
+    private func planAll(editId: String) async throws -> PlanResult {
+        let listings = try await service.listListings(packageName: packageName, editId: editId)
+        let existingByLower = Dictionary(listings.map { ($0.language.lowercased(), $0.language) }, uniquingKeysWith: { first, _ in first })
 
+        var missingLocales: [String] = []
+        var seenMissing: Set<String> = []
+        for batch in batches {
+            let lower = batch.locale.lowercased()
+            if existingByLower[lower] == nil, seenMissing.insert(lower).inserted {
+                missingLocales.append(batch.locale)
+            }
+        }
+
+        var errors: [String] = []
+        var newListings: [GooglePlayListing] = []
+        if !missingLocales.isEmpty {
+            let details = try await service.fetchAppDetails(packageName: packageName, editId: editId)
+            for locale in missingLocales {
+                guard GoogleMetadataUploadCommand.isLanguageTag(locale) else {
+                    errors.append("[\(locale)] is not a valid BCP-47 language code (e.g. en-US, tr-TR, fr-FR).")
+                    continue
+                }
+                let localMeta = GoogleLocaleSupport.readLocalMetadataValues(sourceRoot: sourceRoot, locale: locale)
+                do {
+                    let built = try GoogleLocaleSupport.buildNewListing(
+                        language: locale,
+                        localValues: localMeta,
+                        existingListings: listings,
+                        defaultLanguage: details.defaultLanguage
+                    )
+                    newListings.append(built)
+                } catch let error as CommandError {
+                    errors.append(error.message)
+                }
+            }
+        }
+
+        var result: [PlannedSlot] = []
         for batch in batches {
             guard let directory = batch.files.first?.deletingLastPathComponent() else { continue }
-            let label = "[\(batch.locale) | \(batch.type.cliKey)]"
+            let canonicalLanguage = existingByLower[batch.locale.lowercased()] ?? batch.locale
+            let isNewListing = existingByLower[batch.locale.lowercased()] == nil
+            let label = "[\(canonicalLanguage) | \(batch.type.cliKey)]"
 
-            let remote = try await service.listImages(
-                packageName: packageName,
-                editId: editId,
-                language: batch.locale,
-                imageType: batch.type
-            )
+            let remote: [GooglePlayImage]
+            if isNewListing {
+                remote = []
+            } else {
+                remote = try await service.listImages(
+                    packageName: packageName,
+                    editId: editId,
+                    language: canonicalLanguage,
+                    imageType: batch.type
+                )
+            }
 
             var shaByName: [String: String] = [:]
             var localFiles: [ScreenshotLocalFile] = []
@@ -111,12 +166,19 @@ struct GooglePlayImageSyncTask {
                 let plan = try GooglePlayImageSyncPlanner.plan(
                     localFiles: localFiles,
                     manifest: try ScreenshotManifest.load(from: directory),
-                    slotKey: Self.slotKey(language: batch.locale, imageType: batch.type),
+                    slotKey: Self.slotKey(language: canonicalLanguage, imageType: batch.type),
                     remoteImages: remote.map { .init(id: $0.id, sha256: $0.sha256) },
                     minCount: limits.min,
                     maxCount: limits.max
                 )
-                result.append(PlannedSlot(batch: batch, directory: directory, shaByName: shaByName, plan: plan))
+                result.append(PlannedSlot(
+                    batch: batch,
+                    language: canonicalLanguage,
+                    directory: directory,
+                    shaByName: shaByName,
+                    plan: plan,
+                    isNewListing: isNewListing
+                ))
             } catch let error as CommandError {
                 errors.append("\(label) \(error.message)" + (error.hint.map { " \($0)" } ?? ""))
             }
@@ -127,17 +189,28 @@ struct GooglePlayImageSyncTask {
                 "Google Play image sync aborted before making changes:\n" + errors.map { "  • \($0)" }.joined(separator: "\n")
             )
         }
-        return result
+        return PlanResult(slots: result, newListings: newListings)
     }
 
-    private func logPlan(_ planned: [PlannedSlot]) {
+    private func logPlan(_ planned: PlanResult) {
         Log("\n🔄 Google Play image sync plan for \(packageName):".bold)
-        for slot in planned {
+        for listing in planned.newListings {
+            Log("  [\(listing.language)] ".cyan + "+ create store listing".green)
+        }
+        for slot in planned.slots {
             guard slot.plan.hasMutations else {
                 Log("  \(slot.label) ".cyan + "no changes".dim)
                 continue
             }
-            Log("  \(slot.label)".cyan + (slot.plan.isBootstrap ? " new slot (no manifest yet)".dim : ""))
+            let suffix: String
+            if slot.isNewListing {
+                suffix = " new listing (will be created)"
+            } else if slot.plan.isBootstrap {
+                suffix = " new slot (no manifest yet)"
+            } else {
+                suffix = ""
+            }
+            Log("  \(slot.label)".cyan + suffix.dim)
             for item in slot.plan.items {
                 switch item.action {
                 case .keep:
@@ -169,7 +242,7 @@ struct GooglePlayImageSyncTask {
             try await service.deleteImage(
                 packageName: packageName,
                 editId: editId,
-                language: slot.batch.locale,
+                language: slot.language,
                 imageType: slot.batch.type,
                 imageId: imageId
             )
@@ -182,7 +255,7 @@ struct GooglePlayImageSyncTask {
             let image = try await service.uploadImage(
                 packageName: packageName,
                 editId: editId,
-                language: slot.batch.locale,
+                language: slot.language,
                 imageType: slot.batch.type,
                 fileUrl: file
             )
@@ -206,9 +279,9 @@ struct GooglePlayImageSyncTask {
         }
         try ScreenshotManifest(
             store: "google",
-            locale: slot.batch.locale,
+            locale: slot.language,
             type: slot.batch.type.cliKey,
-            remoteSetId: Self.slotKey(language: slot.batch.locale, imageType: slot.batch.type),
+            remoteSetId: Self.slotKey(language: slot.language, imageType: slot.batch.type),
             entries: entries
         ).write(to: slot.directory)
     }

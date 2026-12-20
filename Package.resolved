@@ -1,5 +1,5 @@
 {
-  "originHash" : "90799d5b831e05f9112a3606b8710078dd6e58234ad393961c1cbba4cc257702",
+  "originHash" : "b8347389b7e7a4150a8155767b269c78bb4583f6e1df1ccd362f1d7dd0ed50e5",
   "pins" : [
     {
       "identity" : "aexml",
@@ -51,8 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/appibara-ltd/sigstore-swift.git",
       "state" : {
-        "revision" : "db7054b8830f9cd5d3400129023f9f61939c4a89",
-        "version" : "0.4.0"
+        "revision" : "755a7fca5101f391fa1161b27eeaa28169e14e5d",
+        "version" : "0.5.0"
       }
     },
     {
@@ -96,8 +96,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-certificates.git",
       "state" : {
-        "revision" : "64101f4859486cba9480e325a1faeac9343a1300",
-        "version" : "1.22.0"
+        "revision" : "a102c24bf341dccda049ee9123036bd6331c30c4",
+        "version" : "1.23.1"
       }
     },
     {
@@ -114,8 +114,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-crypto.git",
       "state" : {
-        "revision" : "b0b1963823fe828065ef49c09c8c9489f43cf7be",
-        "version" : "5.2.0"
+        "revision" : "df01f95c89b1e93435419ed15ffd51c9d98293db",
+        "version" : "5.4.0"
       }
     },
     {
@@ -220,7 +220,7 @@
     {
       "identity" : "yams",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/jpsim/Yams.git",
+      "location" : "https://github.com/jpsim/Yams",
       "state" : {
         "revision" : "a2bfbce1e81b25c497111762e8082d1062c9cee0",
         "version" : "6.3.0"

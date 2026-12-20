@@ -37,9 +37,11 @@ filter:
     - /v1/appInfos/{id}
     - /v1/appCategories
     - /v1/appStoreVersions/{id}/appStoreVersionLocalizations
+    - /v1/appStoreVersionLocalizations
     - /v1/appStoreVersionLocalizations/{id}
     - /v1/apps/{id}/appInfos
     - /v1/appInfos/{id}/appInfoLocalizations
+    - /v1/appInfoLocalizations
     - /v1/appInfoLocalizations/{id}
     - /v1/apps/{id}/assetLibrary
     - /v1/appAssetLibraryImages
