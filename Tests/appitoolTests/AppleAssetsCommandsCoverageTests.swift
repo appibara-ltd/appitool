@@ -312,8 +312,9 @@ struct AppleAssetsCommandsCoverageTests {
             .on("POST", "/v1/appInfoLocalizations", ASCStub.created(ASCStub.single(ASCStub.res("appInfoLocalizations", "il-fr", #"{"locale":"fr-FR","name":"App"}"#))))
         _ = AssetStub.screenshots(autoCreate, [.ok(ASCStub.list([]))])
         try await CmdStub.apple(autoCreate, ["apple", "assets", "upload", "--locale", "fr-FR", "-t", "iphone-67", "--no-wait-processing", "-f", file] + app, as: AppleAssetsUploadCommand.self)
-        #expect(CmdStub.has(autoCreate, "POST", "/v1/appStoreVersionLocalizations"))
-        #expect(CmdStub.has(autoCreate, "POST", "/v1/appInfoLocalizations"))
+        let infoCreateIdx = autoCreate.log.requests.firstIndex { $0.method == "POST" && $0.path.contains("/v1/appInfoLocalizations") }
+        let versionCreateIdx = autoCreate.log.requests.firstIndex { $0.method == "POST" && $0.path.contains("/v1/appStoreVersionLocalizations") }
+        #expect(infoCreateIdx != nil && versionCreateIdx != nil && infoCreateIdx! < versionCreateIdx!)
         #expect(CmdStub.count(autoCreate, "POST", "/v1/appAssetLibraryPlacements") == 1)
 
         // Missing locale on a live version is refused.
@@ -632,11 +633,12 @@ struct AppleMetadataCommandsCoverageTests {
         #expect(!CmdStub.has(dry, "POST", "/v1/appStoreVersionLocalizations"))
         #expect(!CmdStub.has(dry, "POST", "/v1/appInfoLocalizations"))
 
-        // Create missing locale creates both version and app info localizations.
+        // Create missing locale creates app info localization before version localization.
         let created = router()
-        try await CmdStub.apple(created, ["apple", "locales", "create", "--locale", "de-DE"] + app, as: AppleLocalesCreateCommand.self)
-        #expect(CmdStub.has(created, "POST", "/v1/appStoreVersionLocalizations"))
-        #expect(CmdStub.has(created, "POST", "/v1/appInfoLocalizations"))
+        try await CmdStub.apple(created, ["apple", "locales", "create", "--locale", "de-DE", "-n", "Unique Name"] + app, as: AppleLocalesCreateCommand.self)
+        let infoIdx = created.log.requests.firstIndex { $0.method == "POST" && $0.path.contains("/v1/appInfoLocalizations") }
+        let versionIdx = created.log.requests.firstIndex { $0.method == "POST" && $0.path.contains("/v1/appStoreVersionLocalizations") }
+        #expect(infoIdx != nil && versionIdx != nil && infoIdx! < versionIdx!)
 
         // Live version refuses creating a new locale.
         await #expect(throws: CommandError.self) {

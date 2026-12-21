@@ -123,30 +123,19 @@ struct AppleLocalesCreateCommand: BaseCommand {
 
         if dryRun {
             var actions: [String] = []
-            if needsVersion { actions.append("version localization on \(context.versionLabel)") }
             if needsInfo && context.appInfo.isEditable {
                 actions.append("app info localization (name: \"\(resolvedName ?? "")\")")
             } else if needsInfo {
                 Log("🟡 App info is \(context.appInfo.state ?? "UNKNOWN") (not editable); would skip app info localization.".yellow)
             }
+            if needsVersion { actions.append("version localization on \(context.versionLabel)") }
             Log("🟡 [Dry Run] Would create \(actions.joined(separator: " and ")) for locale '\(targetLocale)'.".yellow)
             return
         }
 
+        // Create app info localization first so Apple uses the requested `-n, --name` rather than
+        // copying the primary locale's name when the version localization is created.
         var createdParts: [String] = []
-        if needsVersion {
-            Log("🆕 Creating version localization '\(targetLocale)' on version \(context.versionLabel)...".dim)
-            do {
-                let created = try await context.service.createVersionLocalization(versionId: context.version.id, locale: targetLocale)
-                createdParts.append("version [ID: \(created.id)]")
-            } catch let error as AppStoreServiceError {
-                throw CommandError(
-                    "App Store Connect rejected version localization '\(targetLocale)': \(error.localizedDescription)",
-                    hint: AppleLocaleSupport.createHint(for: error)
-                )
-            }
-        }
-
         if needsInfo {
             if context.appInfo.isEditable, let appName = resolvedName {
                 Log("🆕 Creating app info localization '\(targetLocale)' (name: \"\(appName)\")...".dim)
@@ -165,6 +154,19 @@ struct AppleLocalesCreateCommand: BaseCommand {
                 }
             } else {
                 Log("🟡 App info is \(context.appInfo.state ?? "UNKNOWN") (not editable); skipped app info localization for '\(targetLocale)'.".yellow)
+            }
+        }
+
+        if needsVersion {
+            Log("🆕 Creating version localization '\(targetLocale)' on version \(context.versionLabel)...".dim)
+            do {
+                let created = try await context.service.createVersionLocalization(versionId: context.version.id, locale: targetLocale)
+                createdParts.append("version [ID: \(created.id)]")
+            } catch let error as AppStoreServiceError {
+                throw CommandError(
+                    "App Store Connect rejected version localization '\(targetLocale)': \(error.localizedDescription)",
+                    hint: AppleLocaleSupport.createHint(for: error)
+                )
             }
         }
 
@@ -292,7 +294,7 @@ enum AppleLocaleSupport {
         case 400, 422:
             return "Verify the locale code is supported by App Store Connect (e.g. en-US, tr, de-DE, fr-FR, zh-Hans)."
         case 409:
-            return "The localization may already exist or the version/app info may not be editable."
+            return "The localization may already exist, the version/app info may not be editable, or the app name may already be taken in this locale (pass -n, --name with a unique name)."
         case 401, 403:
             return "The API key may lack permission to edit localizations (App Manager or Admin role required)."
         default:

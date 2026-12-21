@@ -172,19 +172,8 @@ struct AppleAssetsUploadCommand: BaseCommand {
                 let appInfo = try? await service.resolveAppInfo(appId: resolvedAppId)
                 var appInfoLocalizations = (appInfo != nil) ? ((try? await service.fetchAppInfoLocalizations(appInfoId: appInfo!.id)) ?? []) : []
                 for missingLocale in missingLocales {
-                    Log("🆕 Creating missing App Store localization '\(missingLocale)' on version \(versionLabel)...".dim)
-                    let created: Localization
-                    do {
-                        created = try await service.createVersionLocalization(versionId: version.id, locale: missingLocale)
-                    } catch let error as AppStoreServiceError {
-                        throw CommandError(
-                            "App Store Connect rejected version localization '\(missingLocale)': \(error.localizedDescription)",
-                            hint: AppleLocaleSupport.createHint(for: error)
-                        )
-                    }
-                    allLocalizations.append(created)
-                    Log("  ✅ Created version localization '\(missingLocale)' [ID: \(created.id)]".green)
-
+                    // Create app info localization first (using `<locale>/metadata/name.txt` if present)
+                    // so Apple doesn't reject the version localization with a duplicate-name conflict.
                     if let appInfo, appInfo.isEditable,
                        !appInfoLocalizations.contains(where: { $0.locale.caseInsensitiveCompare(missingLocale) == .orderedSame }) {
                         let localName: String? = sourceRoot.flatMap { root in
@@ -202,10 +191,23 @@ struct AppleAssetsUploadCommand: BaseCommand {
                                 appInfoLocalizations.append(createdInfo)
                                 Log("  ✅ Created app info localization '\(missingLocale)' [ID: \(createdInfo.id)]".green)
                             } catch {
-                                Log("  🟡 Created version localization '\(missingLocale)', but could not create app info localization: \(error.localizedDescription)".yellow)
+                                Log("  🟡 Could not create app info localization '\(missingLocale)': \(error.localizedDescription)".yellow)
                             }
                         }
                     }
+
+                    Log("🆕 Creating missing App Store localization '\(missingLocale)' on version \(versionLabel)...".dim)
+                    let created: Localization
+                    do {
+                        created = try await service.createVersionLocalization(versionId: version.id, locale: missingLocale)
+                    } catch let error as AppStoreServiceError {
+                        throw CommandError(
+                            "App Store Connect rejected version localization '\(missingLocale)': \(error.localizedDescription)",
+                            hint: AppleLocaleSupport.createHint(for: error)
+                        )
+                    }
+                    allLocalizations.append(created)
+                    Log("  ✅ Created version localization '\(missingLocale)' [ID: \(created.id)]".green)
                 }
             }
         }
