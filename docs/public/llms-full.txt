@@ -3406,6 +3406,34 @@ appitool apple locales delete --locale tr --dry-run
 appitool apple locales delete --locale tr
 ```
 
+### Supported Locale Codes
+
+Sample locale codes (see [Apple's App Store Connect locale reference](https://developer.apple.com/help/app-store-connect/reference/locales) for the full list):
+
+| Code | Language | Code | Language |
+|:---|:---|:---|:---|
+| `ar-SA` | Arabic | `ja` | Japanese |
+| `ca` | Catalan | `ko` | Korean |
+| `cs` | Czech | `ms` | Malay |
+| `da` | Danish | `nl-NL` | Dutch |
+| `de-DE` | German | `no` | Norwegian |
+| `el` | Greek | `pl` | Polish |
+| `en-AU` | English (Australia) | `pt-BR` | Portuguese (Brazil) |
+| `en-CA` | English (Canada) | `pt-PT` | Portuguese (Portugal) |
+| `en-GB` | English (U.K.) | `ro` | Romanian |
+| `en-US` | English (U.S.) | `ru` | Russian |
+| `es-ES` | Spanish (Spain) | `sk` | Slovak |
+| `es-MX` | Spanish (Mexico) | `sv` | Swedish |
+| `fi` | Finnish | `th` | Thai |
+| `fr-CA` | French (Canada) | `tr` | Turkish |
+| `fr-FR` | French | `uk` | Ukrainian |
+| `he` | Hebrew | `vi` | Vietnamese |
+| `hi` | Hindi | `zh-Hans` | Chinese (Simplified) |
+| `hr` | Croatian | `zh-Hant` | Chinese (Traditional) |
+| `hu` | Hungarian | | |
+| `id` | Indonesian | | |
+| `it` | Italian | | |
+
 ---
 
 <!-- source: commands/google.md -->
@@ -3713,6 +3741,37 @@ Removes a store listing language (`DELETE .../edits/{editId}/listings/{language}
 appitool google locales delete --locale tr-TR --dry-run
 appitool google locales delete --locale tr-TR
 ```
+
+### Supported Locale Codes
+
+Sample BCP-47 locale codes (see [Google Play Console supported languages](https://support.google.com/googleplay/android-developer/answer/9844778) for the full list):
+
+| Code | Language | Code | Language |
+|:---|:---|:---|:---|
+| `ar` | Arabic | `ja-JP` | Japanese |
+| `ca` | Catalan | `ko-KR` | Korean |
+| `cs-CZ` | Czech | `ms` | Malay |
+| `da-DK` | Danish | `nl-NL` | Dutch |
+| `de-DE` | German | `no-NO` | Norwegian |
+| `el-GR` | Greek | `pl-PL` | Polish |
+| `en-AU` | English (Australia) | `pt-BR` | Portuguese (Brazil) |
+| `en-CA` | English (Canada) | `pt-PT` | Portuguese (Portugal) |
+| `en-GB` | English (U.K.) | `ro` | Romanian |
+| `en-IN` | English (India) | `ru-RU` | Russian |
+| `en-SG` | English (Singapore) | `sk` | Slovak |
+| `en-US` | English (U.S.) | `sv-SE` | Swedish |
+| `en-ZA` | English (South Africa) | `th` | Thai |
+| `es-419` | Spanish (Latin America) | `tr-TR` | Turkish |
+| `es-ES` | Spanish (Spain) | `uk` | Ukrainian |
+| `fi-FI` | Finnish | `vi` | Vietnamese |
+| `fr-CA` | French (Canada) | `zh-CN` | Chinese (Simplified) |
+| `fr-FR` | French | `zh-HK` | Chinese (Hong Kong) |
+| `hi-IN` | Hindi | `zh-TW` | Chinese (Traditional) |
+| `hr` | Croatian | | |
+| `hu-HU` | Hungarian | | |
+| `id` | Indonesian | | |
+| `it-IT` | Italian | | |
+| `iw-IL` | Hebrew | | |
 
 ---
 

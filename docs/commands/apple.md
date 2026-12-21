@@ -746,3 +746,31 @@ Removes a localization from the editable App Store version (`DELETE /v1/appStore
 appitool apple locales delete --locale tr --dry-run
 appitool apple locales delete --locale tr
 ```
+
+### Supported Locale Codes
+
+Sample locale codes (see [Apple's App Store Connect locale reference](https://developer.apple.com/help/app-store-connect/reference/locales) for the full list):
+
+| Code | Language | Code | Language |
+|:---|:---|:---|:---|
+| `ar-SA` | Arabic | `ja` | Japanese |
+| `ca` | Catalan | `ko` | Korean |
+| `cs` | Czech | `ms` | Malay |
+| `da` | Danish | `nl-NL` | Dutch |
+| `de-DE` | German | `no` | Norwegian |
+| `el` | Greek | `pl` | Polish |
+| `en-AU` | English (Australia) | `pt-BR` | Portuguese (Brazil) |
+| `en-CA` | English (Canada) | `pt-PT` | Portuguese (Portugal) |
+| `en-GB` | English (U.K.) | `ro` | Romanian |
+| `en-US` | English (U.S.) | `ru` | Russian |
+| `es-ES` | Spanish (Spain) | `sk` | Slovak |
+| `es-MX` | Spanish (Mexico) | `sv` | Swedish |
+| `fi` | Finnish | `th` | Thai |
+| `fr-CA` | French (Canada) | `tr` | Turkish |
+| `fr-FR` | French | `uk` | Ukrainian |
+| `he` | Hebrew | `vi` | Vietnamese |
+| `hi` | Hindi | `zh-Hans` | Chinese (Simplified) |
+| `hr` | Croatian | `zh-Hant` | Chinese (Traditional) |
+| `hu` | Hungarian | | |
+| `id` | Indonesian | | |
+| `it` | Italian | | |

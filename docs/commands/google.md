@@ -302,6 +302,37 @@ appitool google locales delete --locale tr-TR --dry-run
 appitool google locales delete --locale tr-TR
 ```
 
+### Supported Locale Codes
+
+Sample BCP-47 locale codes (see [Google Play Console supported languages](https://support.google.com/googleplay/android-developer/answer/9844778) for the full list):
+
+| Code | Language | Code | Language |
+|:---|:---|:---|:---|
+| `ar` | Arabic | `ja-JP` | Japanese |
+| `ca` | Catalan | `ko-KR` | Korean |
+| `cs-CZ` | Czech | `ms` | Malay |
+| `da-DK` | Danish | `nl-NL` | Dutch |
+| `de-DE` | German | `no-NO` | Norwegian |
+| `el-GR` | Greek | `pl-PL` | Polish |
+| `en-AU` | English (Australia) | `pt-BR` | Portuguese (Brazil) |
+| `en-CA` | English (Canada) | `pt-PT` | Portuguese (Portugal) |
+| `en-GB` | English (U.K.) | `ro` | Romanian |
+| `en-IN` | English (India) | `ru-RU` | Russian |
+| `en-SG` | English (Singapore) | `sk` | Slovak |
+| `en-US` | English (U.S.) | `sv-SE` | Swedish |
+| `en-ZA` | English (South Africa) | `th` | Thai |
+| `es-419` | Spanish (Latin America) | `tr-TR` | Turkish |
+| `es-ES` | Spanish (Spain) | `uk` | Ukrainian |
+| `fi-FI` | Finnish | `vi` | Vietnamese |
+| `fr-CA` | French (Canada) | `zh-CN` | Chinese (Simplified) |
+| `fr-FR` | French | `zh-HK` | Chinese (Hong Kong) |
+| `hi-IN` | Hindi | `zh-TW` | Chinese (Traditional) |
+| `hr` | Croatian | | |
+| `hu-HU` | Hungarian | | |
+| `id` | Indonesian | | |
+| `it-IT` | Italian | | |
+| `iw-IL` | Hebrew | | |
+
 ---
 
 ## Apps
