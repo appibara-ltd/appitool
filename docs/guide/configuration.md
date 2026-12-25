@@ -165,7 +165,7 @@ Read only with `--send`, for the provider it names. Never passed as a flag or wr
 | `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY`, `GITHUB_REF`, `GITHUB_SHA` | The built source (`externalParameters.source`, `resolvedDependencies`) | Set by GitHub Actions |
 | `GITHUB_WORKFLOW_REF` | The signing workflow (`runDetails.builder.id`) | Set by GitHub Actions |
 | `GITHUB_RUN_ID`, `GITHUB_RUN_ATTEMPT` | The run (`runDetails.metadata.invocationId`) | Set by GitHub Actions |
-| `APPITOOL_ATTEST_KEY` | ECDSA P-256 private key for `--attest` (file path, PEM, or Base64); `--attest-key` overrides it. Signs without the OIDC token and without a public log entry | Set it from a GitHub Actions secret; never commit it. Ignored without `--attest` |
+| `APPITOOL_ATTEST_KEY` | ECDSA P-256 private key for `--attest` and [`attestation sign`](/commands/attestation#appitool-attestation-sign) (file path, PEM, or Base64); `--attest-key` overrides it. Signs without the OIDC token and without a public log entry | Set it from a GitHub Actions secret; never commit it. `flow` ignores it without `--attest` |
 
 ### CI Mode & Destructive Command Guard
 

@@ -156,7 +156,7 @@ Run `appitool -h` or `appitool <command> [<subcommand> ...] -h` for the live opt
 | `slack` | — | Sends a Slack message through a webhook or a bot token. |
 | `kokono` | — | Sends a KokoNo push notification (optionally E2E encrypted). |
 | `self-update` | — | Updates the appitool binary. |
-| `attestation` | `verify`, `keys create` | Verifies build provenance attestations and creates signing keys for them. |
+| `attestation` | `sign`, `verify`, `keys create` | Signs any file with your key, verifies attestations, and creates signing keys. |
 | `skills` | `install` | Installs the appitool agent skill. |
 
 Store commands follow `appitool <store> <resource> <action>`, e.g. `appitool apple users list`. Values are always options, never positional (e.g. `appitool firebase firestore get --path users/alice`). `-d, --distribution` takes `appstore`, `adhoc`, or `development`.

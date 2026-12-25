@@ -81,6 +81,11 @@ const sections = [
     dir: 'buildtypes/android',
     order: ['v1.md'],
   },
+  {
+    title: 'Attestation Type: File',
+    dir: 'attestations/file',
+    order: ['v1.md'],
+  },
 ];
 
 function stripFrontmatter(raw) {

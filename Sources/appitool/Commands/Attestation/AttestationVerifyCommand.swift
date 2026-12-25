@@ -41,10 +41,16 @@ struct AttestationVerifyCommand: BaseCommand {
     @Option(name: [.short, .long], help: "Distribution the provenance must name: adhoc, development, or appstore (appitool build types).")
     var distribution: BuildCommand.Distribution?
 
-    @Option(name: .long, help: "ECDSA P-256 public key (file path, PEM given as --key=<pem>, or Base64) the attestation must be signed with, as made by `flow --attest --attest-key`. Needs --bundle; --repo and --signer-workflow are not checked.")
+    @Option(name: .long, help: "ECDSA P-256 public key (file path, PEM given as --key=<pem>, or Base64) the attestation must be signed with, as made by `flow --attest --attest-key` or `attestation sign`. Needs --bundle; --repo and --signer-workflow are not checked.")
     var key: String?
 
+    @Option(name: [.short, .long], help: "Name the attestation must give the file, so another file signed by the same signer is rejected. Not checked by default.")
+    var name: String?
+
     func validate() throws {
+        if let name, CLIValues.trimmedNonEmpty(name) == nil {
+            throw ValidationError("--name must not be empty.")
+        }
         guard ReleaseAttestationVerifier.isValidRepo(repo) else {
             throw ValidationError("--repo must be an owner/name repository, got '\(repo)'.")
         }
@@ -112,6 +118,7 @@ struct AttestationVerifyCommand: BaseCommand {
             predicateType: predicateType,
             provenance: try provenanceExpectations(),
             publicKeySPKI: publicKeySPKI,
+            subjectName: CLIValues.trimmedNonEmpty(name),
             ghPath: nil,
             token: githubToken
         )
@@ -119,6 +126,9 @@ struct AttestationVerifyCommand: BaseCommand {
         let source = bundle.map { " (bundle: \($0))" } ?? ""
         let origin = publicKeySPKI == nil ? "from \(verifier.repo)" : "signed with the --key public key"
         Log("   Checking the \(verifier.predicateType) attestation \(origin)\(source)...")
+        if let subjectName = verifier.subjectName {
+            Log("   Expecting the name '\(subjectName)'")
+        }
         if let provenance = verifier.provenance {
             let parameters = provenance.externalParameters.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
             Log("   Expecting build type \(provenance.buildType)\(parameters.isEmpty ? "" : " with \(parameters.joined(separator: ", "))")")

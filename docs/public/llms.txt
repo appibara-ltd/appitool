@@ -33,7 +33,7 @@
 - [`appitool kokono`](https://appitool.appibara.com/commands/kokono): Dispatches a push notification to a KokoNo webhook endpoint (?token=<token>), with optional end-to-end (E2E) encryption.
 - [`appitool slack`](https://appitool.appibara.com/commands/slack): Sends a message to Slack using either an incoming webhook or a bot token. The bold title and message go in the top-level text; a colored attachment (green for success / red for failure) carries the status bar and footer.
 - [`appitool self-update`](https://appitool.appibara.com/commands/self-update): Checks GitHub Releases (appibara-ltd/appitool) for a newer semantic version and upgrades the currently running appitool binary in place after verifying its SHA256 checksum against checksums.txt and its GitHub build provenance attestation (with sigstore-swift, cross-checked with the GitHub CLI gh when it is installed).
-- [`appitool attestation`](https://appitool.appibara.com/commands/attestation): Verifies build provenance attestations and manages the keys that sign them: the private key that flow --attest --attest-key signs with, and the public key that attestation verify --key checks against.
+- [`appitool attestation`](https://appitool.appibara.com/commands/attestation): Signs any file with your own key, verifies attestations, and manages the keys that sign them: the private key that attestation sign and flow --attest --attest-key sign with, and the public key that attestation verify --key checks against.
 - [`appitool skills`](https://appitool.appibara.com/commands/skills): Installs the appitool agent skill: a short SKILL.md (Agent Skills format) that tells coding agents how to use appitool. It points them to appitool <command> -h and to these docs (llms.txt and the command pages) instead of repeating them, so even small, fast models use the right commands, options, and safety steps.
 - [`appitool fonts`](https://appitool.appibara.com/commands/fonts): Shows the names stored inside font files: the family and style an app refers to, the full name, the PostScript name iOS registers the font under, and the fontFamily to use in React Native. It also says when a font is one Apple designs, such as SF Pro or New York, which the App Store refuses to see bundled in an app (ITMS-91182), and, with Apple's system fonts list, whether iOS, macOS and tvOS already offer each font. The names are read from the file itself, without any system font API, so the output is the same on macOS and Linux and is right even when the file name is not.
 
@@ -44,6 +44,10 @@
 ## Attestation Build Type: Android
 
 - [appitool Android build type, v1](https://appitool.appibara.com/buildtypes/android/v1): **Build type URI:** https://appitool.appibara.com/buildtypes/android/v1
+
+## Attestation Type: File
+
+- [appitool file attestation, v1](https://appitool.appibara.com/attestations/file/v1): **Predicate type URI:** https://appitool.appibara.com/attestations/file/v1
 
 ## AI Context Files
 

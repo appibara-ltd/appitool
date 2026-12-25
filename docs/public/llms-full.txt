@@ -320,7 +320,7 @@ Read only with `--send`, for the provider it names. Never passed as a flag or wr
 | `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY`, `GITHUB_REF`, `GITHUB_SHA` | The built source (`externalParameters.source`, `resolvedDependencies`) | Set by GitHub Actions |
 | `GITHUB_WORKFLOW_REF` | The signing workflow (`runDetails.builder.id`) | Set by GitHub Actions |
 | `GITHUB_RUN_ID`, `GITHUB_RUN_ATTEMPT` | The run (`runDetails.metadata.invocationId`) | Set by GitHub Actions |
-| `APPITOOL_ATTEST_KEY` | ECDSA P-256 private key for `--attest` (file path, PEM, or Base64); `--attest-key` overrides it. Signs without the OIDC token and without a public log entry | Set it from a GitHub Actions secret; never commit it. Ignored without `--attest` |
+| `APPITOOL_ATTEST_KEY` | ECDSA P-256 private key for `--attest` and [`attestation sign`](https://appitool.appibara.com/commands/attestation#appitool-attestation-sign) (file path, PEM, or Base64); `--attest-key` overrides it. Signs without the OIDC token and without a public log entry | Set it from a GitHub Actions secret; never commit it. `flow` ignores it without `--attest` |
 
 ### CI Mode & Destructive Command Guard
 
@@ -893,7 +893,7 @@ Store commands follow `appitool <store> <resource> <action>`: a plural resource 
 | [`kokono`](https://appitool.appibara.com/commands/kokono) | — | Sends push notifications to KokoNo webhooks (plain or E2E encrypted). |
 | [`slack`](https://appitool.appibara.com/commands/slack) | — | Sends Slack messages via an incoming webhook or a bot token (`chat.postMessage`: any channel, thread replies). |
 | [`self-update`](https://appitool.appibara.com/commands/self-update) | — | Checks GitHub Releases and updates the `appitool` binary with SHA256 and build provenance verification (sigstore-swift, cross-checked with `gh` when installed). |
-| [`attestation`](https://appitool.appibara.com/commands/attestation) | `verify`, `keys create` | `verify` checks any file's GitHub artifact attestation with sigstore-swift (`--repo` / `--signer-workflow` / `--predicate-type` default to appitool's release attestations, `--build-type` / `-b` / `--package-name` / `-d` check what the SLSA provenance says was built, and `--key` verifies key-signed attestations). `keys create` makes an ECDSA P-256 key pair for `flow --attest --attest-key` (private key) and `attestation verify --key` (public key), without OpenSSL. |
+| [`attestation`](https://appitool.appibara.com/commands/attestation) | `sign`, `verify`, `keys create` | `sign` signs any file with your private key (`--attest-key`) and writes a Sigstore bundle. `verify` checks any file's GitHub artifact attestation with sigstore-swift (`--repo` / `--signer-workflow` / `--predicate-type` default to appitool's release attestations, `--build-type` / `-b` / `--package-name` / `-d` check what the SLSA provenance says was built, `--name` checks the attested file name, and `--key` verifies key-signed attestations). `keys create` makes an ECDSA P-256 key pair for `attestation sign` and `flow --attest --attest-key` (private key) and `attestation verify --key` (public key), without OpenSSL. |
 | [`skills`](https://appitool.appibara.com/commands/skills) | `install` | Installs the appitool agent skill into `.agents/skills/` (Codex, Cursor, ...) and links it into `.claude/skills/` (Claude Code). |
 
 ---
@@ -5246,13 +5246,49 @@ appitool self-update --skip-attestation
 
 # `appitool attestation`
 
-Verifies build provenance attestations and manages the keys that sign them: the private key that [`flow --attest --attest-key`](https://appitool.appibara.com/commands/flow#signing-with-a-private-key-attest-key) signs with, and the public key that [`attestation verify --key`](#key-signed-attestations) checks against.
+Signs any file with your own key, verifies attestations, and manages the keys that sign them: the private key that [`attestation sign`](#appitool-attestation-sign) and [`flow --attest --attest-key`](https://appitool.appibara.com/commands/flow#signing-with-a-private-key-attest-key) sign with, and the public key that [`attestation verify --key`](#key-signed-attestations) checks against.
 
 ## Synopsis
 
 ```bash
+appitool attestation sign -f <file> [options]
 appitool attestation verify -f <file> [options]
 appitool attestation keys create [options]
+```
+
+---
+
+## `appitool attestation sign`
+
+Signs any file, such as an SDK zip, with an ECDSA P-256 private key and writes a Sigstore bundle next to it. It works on your computer and in any CI, for private repositories too. For apps, prefer [`flow --attest`](https://appitool.appibara.com/commands/flow#build-provenance-attest), which also records how the app was built.
+
+### How It Works
+
+1. Computes the file's SHA256 digest.
+2. Signs an in-toto statement with the file's name and digest, of the predicate type [`https://appitool.appibara.com/attestations/file/v1`](https://appitool.appibara.com/attestations/file/v1).
+3. Gets an RFC 3161 timestamp from Sigstore's public timestamp authority, which only sees a hash of the signature. Nothing is logged publicly. This needs an internet connection.
+4. Verifies the bundle, then writes it.
+
+The attestation proves that the holder of the key signed this file under this name. It does not say how or from which source the file was built.
+
+### Options
+
+| Option | Default | Description |
+|:---|:---|:---|
+| `-f, --file <path>` | **Required** | Path to the file to sign. |
+| `--attest-key <key>` | `APPITOOL_ATTEST_KEY` | ECDSA P-256 private key (file path, Base64, or inline PEM as `--attest-key=<pem>`), as made by [`attestation keys create`](#appitool-attestation-keys-create). |
+| `-n, --name <name>` | The file's name | Name the attestation gives the file. Include the version, so that `attestation verify --name` rejects an older file. |
+| `-o, --output <path>` | `<file>.sigstore.json` | Path of the bundle to write. An existing bundle is replaced. |
+
+### Examples
+
+```bash
+# Sign sdk-1.2.0.zip and write sdk-1.2.0.zip.sigstore.json
+appitool attestation sign -f sdk-1.2.0.zip --attest-key ./keys/attest-key.pem
+
+# Verify it with the public key
+appitool attestation verify -f sdk-1.2.0.zip --bundle sdk-1.2.0.zip.sigstore.json --key ./keys/attest-key.pub.pem \
+  --predicate-type https://appitool.appibara.com/attestations/file/v1 --name sdk-1.2.0.zip
 ```
 
 ---
@@ -5294,11 +5330,12 @@ The command exits with a non-zero status when the file has no attestation, no at
 | `-b, --bundle-id <id>` | — | Bundle ID the provenance must name; implies the appitool iOS build type. |
 | `--package-name <name>` | — | Package name the provenance must name; implies the appitool Android build type. |
 | `-d, --distribution <method>` | — | Distribution the provenance must name: `adhoc`, `development`, or `appstore`. Needs an appitool build type. |
-| `--key <key>` | — | ECDSA P-256 public key (file path, Base64, or inline PEM as `--key=<pem>`) the attestation must be signed with, as made by `flow --attest --attest-key`. Needs `--bundle`; `--repo` and `--signer-workflow` are not checked. See [Key-signed attestations](#key-signed-attestations). |
+| `--key <key>` | — | ECDSA P-256 public key (file path, Base64, or inline PEM as `--key=<pem>`) the attestation must be signed with, as made by `flow --attest --attest-key` or `attestation sign`. Needs `--bundle`; `--repo` and `--signer-workflow` are not checked. See [Key-signed attestations](#key-signed-attestations). |
+| `-n, --name <name>` | — | Name the attestation must give the file. Rejects another file from the same signer, such as an older version. Not checked when omitted. |
 
 ### Key-signed attestations
 
-`appitool flow --attest --attest-key` signs with a private key instead of a GitHub Actions certificate. Verify those with `--key` and the matching public key: the bundle must be signed by that key, carry an RFC 3161 timestamp that verifies against Sigstore's public trusted root, and be an attestation for the file's sha256 with the `--predicate-type` predicate. These attestations are not stored on GitHub, so `--bundle` is required, and there is no workflow certificate, so `--repo` and `--signer-workflow` do not apply. The provenance options below work the same way.
+`appitool flow --attest --attest-key` and [`appitool attestation sign`](#appitool-attestation-sign) sign with a private key instead of a GitHub Actions certificate. For `attestation sign`, also pass `--predicate-type https://appitool.appibara.com/attestations/file/v1`. Verify those with `--key` and the matching public key: the bundle must be signed by that key, carry an RFC 3161 timestamp that verifies against Sigstore's public trusted root, and be an attestation for the file's sha256 with the `--predicate-type` predicate. These attestations are not stored on GitHub, so `--bundle` is required, and there is no workflow certificate, so `--repo` and `--signer-workflow` do not apply. The provenance options below work the same way.
 
 ### Checking what was built
 
@@ -5870,3 +5907,51 @@ Google Play re-signs and splits the uploaded AAB, so this attestation covers the
 
 - **v1:** declared stable, with the same fields as the draft.
 - **v1 (draft):** first version.
+
+---
+
+<!-- source: attestations/file/v1.md -->
+
+# appitool file attestation, v1
+
+**Predicate type URI:** `https://appitool.appibara.com/attestations/file/v1`  
+**Emitted by:** [`appitool attestation sign`](https://appitool.appibara.com/commands/attestation#appitool-attestation-sign)
+
+This [in-toto](https://in-toto.io/Statement/v1) predicate says: *the holder of this key vouches for the file with this name and sha256.* It does not say how, where or from which source the file was built. For that, use the [iOS](https://appitool.appibara.com/buildtypes/ios/v1) or [Android](https://appitool.appibara.com/buildtypes/android/v1) build provenance of [`flow --attest`](https://appitool.appibara.com/commands/flow#build-provenance-attest).
+
+The statement is signed with an ECDSA P-256 private key, timestamped by a [Sigstore](https://www.sigstore.dev) timestamp authority, and stored as a Sigstore bundle, for example `sdk-1.2.0.zip.sigstore.json`.
+
+## Subject
+
+Exactly one file:
+
+- **`name`**: the name given with `--name`, or the file's name.
+- **`digest`**: the file's `sha256`.
+
+Verifiers should compare `name` with the name they expect. Without that, an older file signed with the same key also verifies.
+
+## Predicate
+
+- **`tool`** (object): what signed the file. Informational only.
+  - **`name`**: always `appitool`.
+  - **`version`**: the appitool version.
+
+## Example
+
+```json
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [
+    {
+      "name": "sdk-1.2.0.zip",
+      "digest": { "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" }
+    }
+  ],
+  "predicateType": "https://appitool.appibara.com/attestations/file/v1",
+  "predicate": {
+    "tool": { "name": "appitool", "version": "1.0.0" }
+  }
+}
+```
+
+Changes that break verifiers get a new version in the URI.

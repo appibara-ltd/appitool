@@ -267,6 +267,32 @@ struct ReleaseAttestationVerifierTests {
         }
     }
 
+    /// The fixture names its subject `appitool-darwin-arm64.tar.gz`.
+    @Test("--name accepts the attested file name and rejects another one")
+    func subjectName() async throws {
+        func verify(_ name: String) async throws -> ReleaseAttestationVerifier.Outcome {
+            try await ReleaseAttestationVerifier(subjectName: name, ghPath: nil, loadTrustedRoot: AttestationFixtures.loader)
+                .verify(artifact: artifact, sha256: AttestationFixtures.digest, workDirectory: FileManager.default.temporaryDirectory,
+                        bundles: [try AttestationFixtures.data("provenance.sigstore")])
+        }
+        #expect(try await verify("appitool-darwin-arm64.tar.gz") == .verified(gh: .unavailable))
+        do {
+            _ = try await verify("appitool-linux-x86_64.tar.gz")
+            Issue.record("expected sigstoreRejected")
+        } catch ReleaseAttestationVerifier.VerificationError.sigstoreRejected(let reasons) {
+            #expect(reasons.contains { $0.contains("not 'appitool-linux-x86_64.tar.gz'") }, "\(reasons)")
+        }
+    }
+
+    @Test("A subject name only counts for the subject with the file's digest")
+    func subjectMismatch() {
+        let subjects: [(name: String, sha256: String?)] = [("a.zip", "aa"), ("b.zip", "bb"), ("c.zip", nil)]
+        #expect(ReleaseAttestationVerifier.subjectMismatch(expectedName: "a.zip", digest: "AA", subjects: subjects) == nil)
+        #expect(ReleaseAttestationVerifier.subjectMismatch(expectedName: "b.zip", digest: "aa", subjects: subjects) != nil)
+        #expect(ReleaseAttestationVerifier.subjectMismatch(expectedName: "c.zip", digest: "aa", subjects: subjects) != nil)
+        #expect(ReleaseAttestationVerifier.subjectMismatch(expectedName: "a.zip", digest: "aa", subjects: []) != nil)
+    }
+
     @Test("Repositories and signer workflows are validated and normalized")
     func validatesPolicyInputs() {
         for valid in ["appibara-ltd/appitool", "o/r", "my.org/my_repo-2"] {

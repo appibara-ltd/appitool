@@ -597,6 +597,98 @@ struct AttestationCreateKeyCommandTests {
     }
 }
 
+@Suite("attestation sign", .serialized)
+struct AttestationSignTests {
+    @Test("Signs a file attestation, not SLSA provenance, for the file's sha256 and name, and writes the bundle")
+    func signsFile() async throws {
+        let dir = try TestFiles.makeTempDir("appitool-attestation-sign")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("sdk.zip")
+        try Data("zip bytes".utf8).write(to: file)
+        let bundleURL = dir.appendingPathComponent("sdk.zip.sigstore.json")
+        let key = try AttestationSigningKey.generate()
+        let recorded = SignedStatements()
+
+        let sha256 = try await AttestFileTask().run(.init(
+            file: file, name: "sdk-1.2.0.zip", bundleURL: bundleURL, key: key, toolVersion: "9.9.9",
+            signer: { statement, signingKey in
+                recorded.append(statement, signingKey.hintString)
+                return Data("{}".utf8)
+            }))
+
+        #expect(sha256 == hex(Data("zip bytes".utf8)))
+        #expect(try Data(contentsOf: bundleURL) == Data("{}".utf8))
+        let (statement, hint) = try #require(recorded.all.first)
+        #expect(recorded.all.count == 1)
+        #expect(hint == key.hintString)
+        let object = try #require(try JSONSerialization.jsonObject(with: statement) as? [String: Any])
+        #expect(object["_type"] as? String == "https://in-toto.io/Statement/v1")
+        #expect(object["predicateType"] as? String == "https://appitool.appibara.com/attestations/file/v1")
+        let subjects = try #require(object["subject"] as? [[String: Any]])
+        #expect(subjects.count == 1)
+        #expect(subjects[0]["name"] as? String == "sdk-1.2.0.zip")
+        #expect(subjects[0]["digest"] as? [String: String] == ["sha256": sha256])
+        let predicate = try #require(object["predicate"] as? [String: Any])
+        #expect(predicate["tool"] as? [String: String] == ["name": "appitool", "version": "9.9.9"])
+    }
+
+    @Test("A failed signature leaves no bundle")
+    func failedSignature() async throws {
+        struct Offline: Error {}
+        let dir = try TestFiles.makeTempDir("appitool-attestation-sign-fail")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("sdk.zip")
+        try Data("zip bytes".utf8).write(to: file)
+        let bundleURL = dir.appendingPathComponent("sdk.zip.sigstore.json")
+        let key = try AttestationSigningKey.generate()
+        await #expect(throws: Offline.self) {
+            try await AttestFileTask().run(.init(
+                file: file, name: "sdk.zip", bundleURL: bundleURL, key: key, toolVersion: "9.9.9",
+                signer: { _, _ in throw Offline() }))
+        }
+        #expect(!FileManager.default.fileExists(atPath: bundleURL.path))
+    }
+
+    @Test("The bundle goes next to the file unless --output is given; empty names and paths are rejected")
+    func options() throws {
+        let plain: AttestationSignCommand = try CmdStub.parse(["attestation", "sign", "-f", "/tmp/sdk.zip"])
+        #expect(plain.files.bundle.path == "/tmp/sdk.zip.sigstore.json")
+        let custom: AttestationSignCommand = try CmdStub.parse(["attestation", "sign", "-f", "/tmp/sdk.zip", "-o", "/tmp/out.json", "-n", "sdk-1.2.0.zip"])
+        #expect(custom.files.bundle.path == "/tmp/out.json")
+        #expect(custom.name == "sdk-1.2.0.zip")
+        for option in ["--name", "--output"] {
+            #expect(throws: (any Error).self, "\(option)") {
+                try CmdStub.parse(["attestation", "sign", "-f", "a.zip", option, " "], as: AttestationSignCommand.self)
+            }
+        }
+        #expect(throws: (any Error).self) {
+            try CmdStub.parse(["attestation", "verify", "-f", "a.zip", "--name", " "], as: AttestationVerifyCommand.self)
+        }
+    }
+
+    @Test("Missing files, folders, an output over the file, and bad keys fail before signing")
+    func rejects() async throws {
+        let dir = try TestFiles.makeTempDir("appitool-attestation-sign-rejects")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("sdk.zip")
+        try Data("zip bytes".utf8).write(to: file)
+        let keyFile = dir.appendingPathComponent("key.pem")
+        try AttestationSigningKey.generate().privateKeyPEM.write(to: keyFile, atomically: true, encoding: .utf8)
+
+        for arguments in [
+            ["-f", dir.appendingPathComponent("missing.zip").path, "--attest-key", keyFile.path],
+            ["-f", dir.path, "--attest-key", keyFile.path],
+            ["-f", file.path, "-o", file.path, "--attest-key", keyFile.path],
+            ["-f", file.path, "--attest-key", "not a key"],
+        ] {
+            let command: AttestationSignCommand = try CmdStub.parse(["attestation", "sign"] + arguments)
+            await #expect(throws: CommandError.self, "\(arguments)") { try await command.execute() }
+        }
+        #expect(try Data(contentsOf: file) == Data("zip bytes".utf8))
+        #expect(!FileManager.default.fileExists(atPath: file.path + ".sigstore.json"))
+    }
+}
+
 /// Statements a test signer received.
 private final class SignedStatements: @unchecked Sendable {
     private let lock = NSLock()

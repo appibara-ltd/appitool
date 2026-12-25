@@ -8,8 +8,8 @@ struct CommandStructureTests {
     @Test("apple, google, firebase, and attestation use <resource> <action> without dashed action names")
     func resourceActionStructure() {
         let multiWordResources: Set<String> = ["signing-certs"]
-        // `attestation verify` acts on a file, not on a resource, so it is a direct action.
-        let directActions: Set<String> = ["verify"]
+        // `attestation sign` and `attestation verify` act on a file, not on a resource, so they are direct actions.
+        let directActions: Set<String> = ["sign", "verify"]
         for root in [AppleCommand.self, GoogleCommand.self, FirebaseCommand.self, AttestationCommand.self] as [any ParsableCommand.Type] {
             for resource in root.configuration.subcommands {
                 let resourceName = resource._commandName

@@ -83,6 +83,8 @@ struct ReleaseAttestationVerifier: Sendable {
     /// a signed timestamp from a public-good timestamp authority, instead of a GitHub Actions
     /// certificate; `repo` and `signerWorkflow` are then not checked.
     let publicKeySPKI: Data?
+    /// The name the attestation must give the artifact (`attestation verify --name`), or `nil` to skip.
+    let subjectName: String?
     /// Absolute path to `gh`, or `nil` when it is not installed.
     let ghPath: String?
     let token: String?
@@ -95,6 +97,7 @@ struct ReleaseAttestationVerifier: Sendable {
         predicateType: String = Self.slsaProvenanceV1,
         provenance: ProvenanceExpectations? = nil,
         publicKeySPKI: Data? = nil,
+        subjectName: String? = nil,
         ghPath: String?,
         token: String? = nil,
         urlSession: URLSession = HTTPDefaults.urlSession,
@@ -105,6 +108,7 @@ struct ReleaseAttestationVerifier: Sendable {
         self.predicateType = predicateType
         self.provenance = provenance
         self.publicKeySPKI = publicKeySPKI
+        self.subjectName = subjectName
         self.ghPath = ghPath
         self.token = token
         self.urlSession = urlSession
@@ -238,7 +242,7 @@ struct ReleaseAttestationVerifier: Sendable {
             for bundle in parsed {
                 do {
                     let result = try await verifier.verify(bundle, policy: policy)
-                    guard let reason = statementMismatch(result) else {
+                    guard let reason = statementMismatch(result, digest: digest) else {
                         return
                     }
                     reasons.append("\(instance.rawValue): \(reason)")
@@ -250,16 +254,33 @@ struct ReleaseAttestationVerifier: Sendable {
         throw VerificationError.sigstoreRejected(reasons: reasons)
     }
 
-    /// Why a verified bundle's statement does not meet the predicate type and provenance
-    /// expectations, or `nil` when it does. Called only on a statement whose signature verified.
-    func statementMismatch(_ result: VerificationResult) -> String? {
+    /// Why a verified bundle's statement does not meet the predicate type, subject name, and
+    /// provenance expectations for the artifact with sha256 `digest` (lowercase hex), or `nil` when it
+    /// does. Called only on a statement whose signature verified.
+    func statementMismatch(_ result: VerificationResult, digest: String) -> String? {
         guard result.statement?.predicateType == predicateType else {
             return "predicate type \(result.statement?.predicateType ?? "none") is not \(predicateType)"
+        }
+        if let subjectName {
+            let subjects = (result.statement?.subject ?? []).map { (name: $0.name, sha256: $0.digest["sha256"]) }
+            if let reason = Self.subjectMismatch(expectedName: subjectName, digest: digest, subjects: subjects) {
+                return reason
+            }
         }
         guard let provenance else {
             return nil
         }
         return provenance.mismatch(predicateJSON: try? result.statement?.predicate?.jsonUTF8Data())
+    }
+
+    /// Why no subject has both `digest` and `expectedName`, or `nil` when one does. Names of subjects
+    /// with another digest do not count: a statement can be about several files.
+    static func subjectMismatch(expectedName: String, digest: String, subjects: [(name: String, sha256: String?)]) -> String? {
+        let names = subjects.filter { $0.sha256?.lowercased() == digest.lowercased() }.map(\.name)
+        guard !names.contains(expectedName) else {
+            return nil
+        }
+        return "the attestation names the file '\(names.joined(separator: "', '"))', not '\(expectedName)'"
     }
 
     /// `attestation verify --key`: at least one bundle must be signed by the key (no certificate), with a signed
@@ -285,10 +306,11 @@ struct ReleaseAttestationVerifier: Sendable {
             options: [.withSignedTimestamps(threshold: 1)]
         )
         let policy = PolicyBuilder(.withArtifactDigest(algorithm: "sha256", digest: digest), .withKey())
+        let hexDigest = digest.map { String(format: "%02x", $0) }.joined()
         for bundle in parsed {
             do {
                 let result = try await verifier.verify(bundle, policy: policy)
-                guard let reason = statementMismatch(result) else {
+                guard let reason = statementMismatch(result, digest: hexDigest) else {
                     return
                 }
                 reasons.append("key: \(reason)")

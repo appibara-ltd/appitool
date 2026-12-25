@@ -1,12 +1,48 @@
 # `appitool attestation`
 
-Verifies build provenance attestations and manages the keys that sign them: the private key that [`flow --attest --attest-key`](/commands/flow#signing-with-a-private-key-attest-key) signs with, and the public key that [`attestation verify --key`](#key-signed-attestations) checks against.
+Signs any file with your own key, verifies attestations, and manages the keys that sign them: the private key that [`attestation sign`](#appitool-attestation-sign) and [`flow --attest --attest-key`](/commands/flow#signing-with-a-private-key-attest-key) sign with, and the public key that [`attestation verify --key`](#key-signed-attestations) checks against.
 
 ## Synopsis
 
 ```bash
+appitool attestation sign -f <file> [options]
 appitool attestation verify -f <file> [options]
 appitool attestation keys create [options]
+```
+
+---
+
+## `appitool attestation sign`
+
+Signs any file, such as an SDK zip, with an ECDSA P-256 private key and writes a Sigstore bundle next to it. It works on your computer and in any CI, for private repositories too. For apps, prefer [`flow --attest`](/commands/flow#build-provenance-attest), which also records how the app was built.
+
+### How It Works
+
+1. Computes the file's SHA256 digest.
+2. Signs an in-toto statement with the file's name and digest, of the predicate type [`https://appitool.appibara.com/attestations/file/v1`](/attestations/file/v1).
+3. Gets an RFC 3161 timestamp from Sigstore's public timestamp authority, which only sees a hash of the signature. Nothing is logged publicly. This needs an internet connection.
+4. Verifies the bundle, then writes it.
+
+The attestation proves that the holder of the key signed this file under this name. It does not say how or from which source the file was built.
+
+### Options
+
+| Option | Default | Description |
+|:---|:---|:---|
+| `-f, --file <path>` | **Required** | Path to the file to sign. |
+| `--attest-key <key>` | `APPITOOL_ATTEST_KEY` | ECDSA P-256 private key (file path, Base64, or inline PEM as `--attest-key=<pem>`), as made by [`attestation keys create`](#appitool-attestation-keys-create). |
+| `-n, --name <name>` | The file's name | Name the attestation gives the file. Include the version, so that `attestation verify --name` rejects an older file. |
+| `-o, --output <path>` | `<file>.sigstore.json` | Path of the bundle to write. An existing bundle is replaced. |
+
+### Examples
+
+```bash
+# Sign sdk-1.2.0.zip and write sdk-1.2.0.zip.sigstore.json
+appitool attestation sign -f sdk-1.2.0.zip --attest-key ./keys/attest-key.pem
+
+# Verify it with the public key
+appitool attestation verify -f sdk-1.2.0.zip --bundle sdk-1.2.0.zip.sigstore.json --key ./keys/attest-key.pub.pem \
+  --predicate-type https://appitool.appibara.com/attestations/file/v1 --name sdk-1.2.0.zip
 ```
 
 ---
@@ -48,11 +84,12 @@ The command exits with a non-zero status when the file has no attestation, no at
 | `-b, --bundle-id <id>` | — | Bundle ID the provenance must name; implies the appitool iOS build type. |
 | `--package-name <name>` | — | Package name the provenance must name; implies the appitool Android build type. |
 | `-d, --distribution <method>` | — | Distribution the provenance must name: `adhoc`, `development`, or `appstore`. Needs an appitool build type. |
-| `--key <key>` | — | ECDSA P-256 public key (file path, Base64, or inline PEM as `--key=<pem>`) the attestation must be signed with, as made by `flow --attest --attest-key`. Needs `--bundle`; `--repo` and `--signer-workflow` are not checked. See [Key-signed attestations](#key-signed-attestations). |
+| `--key <key>` | — | ECDSA P-256 public key (file path, Base64, or inline PEM as `--key=<pem>`) the attestation must be signed with, as made by `flow --attest --attest-key` or `attestation sign`. Needs `--bundle`; `--repo` and `--signer-workflow` are not checked. See [Key-signed attestations](#key-signed-attestations). |
+| `-n, --name <name>` | — | Name the attestation must give the file. Rejects another file from the same signer, such as an older version. Not checked when omitted. |
 
 ### Key-signed attestations
 
-`appitool flow --attest --attest-key` signs with a private key instead of a GitHub Actions certificate. Verify those with `--key` and the matching public key: the bundle must be signed by that key, carry an RFC 3161 timestamp that verifies against Sigstore's public trusted root, and be an attestation for the file's sha256 with the `--predicate-type` predicate. These attestations are not stored on GitHub, so `--bundle` is required, and there is no workflow certificate, so `--repo` and `--signer-workflow` do not apply. The provenance options below work the same way.
+`appitool flow --attest --attest-key` and [`appitool attestation sign`](#appitool-attestation-sign) sign with a private key instead of a GitHub Actions certificate. For `attestation sign`, also pass `--predicate-type https://appitool.appibara.com/attestations/file/v1`. Verify those with `--key` and the matching public key: the bundle must be signed by that key, carry an RFC 3161 timestamp that verifies against Sigstore's public trusted root, and be an attestation for the file's sha256 with the `--predicate-type` predicate. These attestations are not stored on GitHub, so `--bundle` is required, and there is no workflow certificate, so `--repo` and `--signer-workflow` do not apply. The provenance options below work the same way.
 
 ### Checking what was built
 

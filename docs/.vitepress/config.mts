@@ -137,10 +137,11 @@ export default defineConfigWithTheme<AppitoolThemeConfig>({
         ],
       },
       {
-        text: 'Attestation Build Types',
+        text: 'Attestation Types',
         items: [
-          { text: 'iOS v1', link: '/buildtypes/ios/v1' },
-          { text: 'Android v1', link: '/buildtypes/android/v1' },
+          { text: 'iOS build v1', link: '/buildtypes/ios/v1' },
+          { text: 'Android build v1', link: '/buildtypes/android/v1' },
+          { text: 'File v1', link: '/attestations/file/v1' },
         ],
       },
       {
