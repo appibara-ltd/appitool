@@ -14,6 +14,7 @@ struct KokonoCommand: BaseCommand {
         Examples:
           appitool kokono -m "{{version}} ({{build_number}}) is out" -p android
           appitool kokono -m "Deployed {{git_tag}} to {{env}}" --var env=staging
+          appitool kokono -m "Done" --format protobuf --url "https://notify.kokono.me?token=<token>"
         """
     )
 
@@ -34,6 +35,9 @@ struct KokonoCommand: BaseCommand {
     @Option(name: .long, help: "Optional KokoNo public key for end-to-end (E2E) encryption (defaults to KOKONO_E2E_PUBLIC_KEY in .env).")
     var e2e: String?
 
+    @Option(name: .long, help: "Request format (defaults to KOKONO_FORMAT in .env, then json). Only https://notify.kokono.me accepts protobuf.")
+    var format: NotifyTask.KokonoFormat?
+
     func execute() async throws {
         let resolvedUrl = url ?? EnvLoader.value(for: "KOKONO_URL")
         guard let resolvedUrl, !resolvedUrl.isEmpty else {
@@ -50,6 +54,8 @@ struct KokonoCommand: BaseCommand {
             resolvedPublicKey = e2e ?? EnvLoader.value(for: "KOKONO_E2E_PUBLIC_KEY")
         }
 
+        let resolvedFormat = try NotifyTask.KokonoFormat.resolve(option: format, hasExplicitUrl: url != nil)
+
         let (title, message) = try await renderedText()
         let task = NotifyTask()
 
@@ -60,7 +66,8 @@ struct KokonoCommand: BaseCommand {
                 title: title,
                 message: message,
                 kokonoUrl: resolvedUrl,
-                kokonoPublicKey: resolvedPublicKey
+                kokonoPublicKey: resolvedPublicKey,
+                kokonoFormat: resolvedFormat
             ))
             Log("🟢 KokoNo notification sent successfully.".bold)
         } catch {

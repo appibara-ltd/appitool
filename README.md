@@ -128,6 +128,7 @@ MATCH_PASSWORD=your_match_password
 SLACK_URL=https://hooks.slack.com/services/...
 KOKONO_URL=https://kokono.me/notify?token=...
 KOKONO_E2E_PUBLIC_KEY=your_optional_public_key
+# KOKONO_FORMAT=protobuf   # needs https://notify.kokono.me?token=... as KOKONO_URL; default: json
 ```
 
 Every variable is listed in [`.env.example`](.env.example) and the [configuration guide](https://appitool.appibara.com/guide/configuration).

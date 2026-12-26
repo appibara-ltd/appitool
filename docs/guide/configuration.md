@@ -143,6 +143,7 @@ Read only with `--send`, for the provider it names. Never passed as a flag or wr
 | `SLACK_FAILURE_MESSAGE` | Slack failure message template | Optional; replaces the error text (the `error` variable holds it) |
 | `KOKONO_URL` | KokoNo webhook URL (`https://kokono.me/notify?token=<token>`) | Used by `kokono` and `flow` |
 | `KOKONO_E2E_PUBLIC_KEY` | Base64 X25519 recipient public key for KokoNo E2E encryption | Optional |
+| `KOKONO_FORMAT` | Format of KokoNo requests: `json` or `protobuf` | Optional; default `json`. Protobuf needs `https://notify.kokono.me?token=<token>` as the URL; see [Request Format](/commands/kokono#request-format) |
 | `KOKONO_SUCCESS_TITLE` | Template text appended to the KokoNo success title | Optional; see [Notification templates](/commands/flow#notification-templates); also used by `kokono` without `-m` |
 | `KOKONO_SUCCESS_MESSAGE` | KokoNo success message template | Optional |
 | `KOKONO_FAILURE_TITLE` | Template text appended to the KokoNo failure title | Optional |

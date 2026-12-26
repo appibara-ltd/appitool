@@ -3,6 +3,7 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
+import SwiftProtobuf
 import Testing
 @testable import appitool
 
@@ -290,11 +291,11 @@ struct NotifyTaskCoverageTests {
         #expect(NotifyTask.Status.failure.colorHex == "#E01E5A")
     }
 
-    @Test("KokoNo plaintext payload truncates messages around metadata and checks success flags")
+    @Test("KokoNo plaintext payload truncates messages around metadata and reports HTTP failures")
     func kokonoPlaintext() async throws {
         let router = StubRouter()
             .on("POST", "kokono.test", .ok(#"{"success":true}"#), .ok(#"{"success":true}"#), .ok(#"{"success":true}"#),
-                .ok(#"{"success":true}"#), .ok(#"{"success":false,"message":"bad token"}"#), .status(502, "gateway"))
+                .ok(#"{"success":true}"#), .status(404, #"{"error":"bad token"}"#), .status(502, "gateway"))
         let longMessage = String(repeating: "m", count: 400)
         let bigMetadata = ["Platform": String(repeating: "p", count: 300)]
         try await DefaultNetworkStub.with(router) { _ in
@@ -306,10 +307,11 @@ struct NotifyTaskCoverageTests {
             let rejected = await #expect(throws: NotifyTask.NotifyError.self) {
                 try await task.run(.init(provider: .kokono, status: .success, title: "T", message: "x", kokonoUrl: kokono))
             }
-            #expect(rejected?.errorDescription?.contains("bad token") == true)
-            await #expect(throws: NotifyTask.NotifyError.self) {
+            #expect(rejected?.errorDescription?.hasSuffix("bad token") == true)
+            let gateway = await #expect(throws: NotifyTask.NotifyError.self) {
                 try await task.run(.init(provider: .kokono, status: .success, title: "T", message: "x", kokonoUrl: kokono))
             }
+            #expect(gateway?.errorDescription?.hasSuffix("gateway") == true)
         }
         let requests = router.log.requests
         #expect(requests.count == 6)
@@ -351,6 +353,79 @@ struct NotifyTaskCoverageTests {
             tag: Data(base64Encoded: title["tag"]!)!
         )
         #expect(String(data: try AES.GCM.open(box, using: key), encoding: .utf8) == "Secret")
+    }
+
+    @Test("KokoNo texts are cut to a number of UTF-16 units without splitting a character")
+    func kokonoLimits() async throws {
+        let hundred = String(repeating: "t", count: 100)
+        #expect(NotifyTask.truncated(hundred, to: 100) == hundred)
+        #expect(NotifyTask.truncated(hundred + "t", to: 100) == String(repeating: "t", count: 97) + "...")
+        // 11 units each: 8 fit into the 97 that remain next to "...".
+        let families = String(repeating: "👨‍👩‍👧‍👦", count: 20)
+        #expect(NotifyTask.truncated(families, to: 100) == String(repeating: "👨‍👩‍👧‍👦", count: 8) + "...")
+
+        let router = StubRouter().on("POST", "kokono.test", .ok("{}"))
+        try await DefaultNetworkStub.with(router) { _ in
+            try await NotifyTask().run(.init(
+                provider: .kokono, status: .success, title: hundred + "t", message: families + families,
+                metadata: ["Version": "1"], kokonoUrl: kokono
+            ))
+        }
+        let json = try #require(router.log.requests.first?.json())
+        let title = try #require(json["title"] as? String)
+        let message = try #require(json["message"] as? String)
+        #expect(title == String(repeating: "t", count: 97) + "...")
+        #expect(message.utf16.count <= 250)
+        #expect(message.hasSuffix("...\n\nVersion: 1"))
+    }
+
+    @Test("A protobuf request has the expected bytes")
+    func kokonoProtobufBytes() async throws {
+        let router = StubRouter().on("POST", "kokono.test", .protobuf(200, try KokonoPushResponse.with { $0.success = true }.serializedData()))
+        let token = Data(repeating: 9, count: 32).base64EncodedString().replacingOccurrences(of: "=", with: "")
+        try await DefaultNetworkStub.with(router) { _ in
+            try await NotifyTask().run(.init(
+                provider: .kokono, status: .success, title: "ğ", message: "b",
+                kokonoUrl: "https://kokono.test?token=\(token)", kokonoFormat: .protobuf
+            ))
+        }
+        let request = try #require(router.log.requests.first)
+        #expect(request.headers["Content-Type"] == "application/x-protobuf")
+        #expect(request.headers["Accept"] == "application/x-protobuf")
+        #expect(request.query.isEmpty)
+        #expect(request.body?.map { String(format: "%02x", $0) }.joined()
+            == "0a2b43516b4a43516b4a43516b4a43516b4a43516b4a43516b4a43516b4a43516b4a43516b4a43516b4a43516b1a02c49f2a0162")
+    }
+
+    @Test("Both KokoNo formats report the server's reason in the same words, and a server without protobuf is named")
+    func kokonoErrors() async throws {
+        let refusal = try KokonoPushResponse.with { $0.error = "Invalid webhook" }.serializedData()
+        let router = StubRouter().on(
+            "POST", "kokono.test",
+            .status(404, #"{"error":"Invalid webhook"}"#), .protobuf(404, refusal),
+            .status(400, #"{"error":"Missing token or id/key"}"#), .ok(#"{"success":true}"#),
+            StubResponse(503, Data("<html>".utf8), headers: ["Content-Type": "text/html"])
+        )
+        func send(_ format: NotifyTask.KokonoFormat) async -> String? {
+            let error = await #expect(throws: NotifyTask.NotifyError.self) {
+                try await NotifyTask().run(.init(provider: .kokono, status: .success, title: "T", message: "M", kokonoUrl: kokono, kokonoFormat: format))
+            }
+            return error?.errorDescription
+        }
+        try await DefaultNetworkStub.with(router) { _ in
+            let json = await send(.json)
+            let protobuf = await send(.protobuf)
+            #expect(json?.hasSuffix("Invalid webhook") == true)
+            #expect(json == protobuf)
+            // A JSON reply to protobuf means that the request was not understood, whatever the status is.
+            for _ in 0..<2 {
+                let unsupported = await send(.protobuf)
+                #expect(unsupported?.contains("kokono.test does not accept protobuf") == true)
+            }
+            // A page of a proxy says nothing about the format.
+            let page = await send(.protobuf)
+            #expect(page?.contains("503") == true && page?.contains("does not accept") == false)
+        }
     }
 
     @Test("notifyAllConfigured sends to every configured provider and swallows failures")

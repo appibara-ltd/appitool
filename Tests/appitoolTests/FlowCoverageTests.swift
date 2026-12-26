@@ -1,4 +1,5 @@
 import Foundation
+import SwiftProtobuf
 import Testing
 @testable import appitool
 
@@ -264,6 +265,29 @@ struct FlowRunnerCoverageTests {
         #expect(router.log.count == 2)
         let slackBody = router.log.requests.first { $0.url.host == "hooks.slack.test" }?.json()
         #expect((slackBody?["text"] as? String)?.hasSuffix("\nboom") == true)
+    }
+
+    @Test("Success and failure notifications use the KokoNo format of the context")
+    func kokonoFormat() async throws {
+        let dir = try makeDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let router = StubRouter().on("POST", "kokono.test", .protobuf(200, try KokonoPushResponse.with { $0.success = true }.serializedData()))
+        try await DefaultNetworkStub.with(router) { _ in
+            // Without a version no Git tag is created.
+            var succeeded = iosContext(dir: dir, kokonoUrl: "https://kokono.test?token=t")
+            succeeded.kokonoFormat = .protobuf
+            try await StubPreset().postrelease(context: &succeeded)
+
+            var failed = iosContext(dir: dir, kokonoUrl: "https://kokono.test?token=t")
+            failed.kokonoFormat = .protobuf
+            await #expect(throws: BoomError.self) {
+                try await FlowRunner().run(context: &failed, stageHandlers: [.prebuild: AnyFlowStageHandler { _ in throw BoomError() }])
+            }
+        }
+        let messages = try router.log.requests.map { try KokonoPushRequest(serializedBytes: $0.body ?? Data()).messageString }
+        #expect(messages.count == 2)
+        #expect(messages.first?.hasPrefix("Release completed successfully.") == true)
+        #expect(messages.last?.hasPrefix("boom") == true)
     }
 
     @Test("Runner-built context runs handlers and dry-run failures skip notifications")

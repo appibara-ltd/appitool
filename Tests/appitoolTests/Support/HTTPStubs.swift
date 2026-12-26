@@ -111,6 +111,9 @@ struct StubResponse: Sendable {
 
     static func ok(_ json: String = "{}") -> StubResponse { StubResponse(200, json: json) }
     static func status(_ code: Int, _ json: String = "{}") -> StubResponse { StubResponse(code, json: json) }
+    static func protobuf(_ code: Int = 200, _ body: Data) -> StubResponse {
+        StubResponse(code, body, headers: ["Content-Type": "application/x-protobuf"])
+    }
 }
 
 typealias StubHandler = @Sendable (StubRequest) throws -> StubResponse

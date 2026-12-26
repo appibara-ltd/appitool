@@ -40,6 +40,8 @@ let package = Package(
         .package(url: "https://github.com/tuist/XcodeProj.git", from: "9.17.8"),
         .package(url: "https://github.com/swiftlang/swift-subprocess.git", from: "1.0.2"),
         .package(url: "https://github.com/apple/swift-system.git", from: "1.9.0"),
+        // Requests to KokoNo (`--format protobuf`). Already resolved through sigstore-swift.
+        .package(url: "https://github.com/apple/swift-protobuf.git", from: "1.41.0"),
         .package(url: "https://github.com/appibara-ltd/sigstore-swift.git", .upToNextMinor(from: "0.5.0")),
         // Rulebook files and waivers (`compliance check --rulebook`). Already resolved through OpenAPIKit.
         .package(url: "https://github.com/jpsim/Yams.git", from: "6.0.0"),
@@ -252,6 +254,7 @@ let package = Package(
                 .product(name: "XcodeProj", package: "XcodeProj"),
                 .product(name: "Subprocess", package: "swift-subprocess"),
                 .product(name: "SystemPackage", package: "swift-system"),
+                .product(name: "SwiftProtobuf", package: "swift-protobuf"),
                 .product(name: "Sigstore", package: "sigstore-swift"),
             ],
             swiftSettings: defaultSwiftSettings,
@@ -278,6 +281,7 @@ let package = Package(
                 "MarketingRenderer",
                 "Compliance",
                 .product(name: "Sigstore", package: "sigstore-swift"),
+                .product(name: "SwiftProtobuf", package: "swift-protobuf"),
             ],
             resources: [.copy("Fixtures")],
 //            swiftSettings: defaultSwiftSettings

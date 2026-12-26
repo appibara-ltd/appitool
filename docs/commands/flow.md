@@ -43,7 +43,7 @@ Plus shared option groups:
 - [`AppleCredentialsOptions`](/commands/overview#applecredentialsoptions) (`--apple-key-id`, `--apple-issuer-id`, `--apple-key`)
 - [`GoogleCredentialsOptions`](/commands/overview#googlecredentialsoptions) (`-g, --google-key`)
 - [`MatchOptions`](/commands/overview#matchoptions) (`--match-git-url`, `--match-git-branch`, `--match-git-token`, `--match-password`, `--keychain-name`, `--keychain-password`, `--team-id`, `--readonly`)
-- [`NotificationOptions`](/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-public-key`, the Slack and KokoNo [notification templates](#notification-templates))
+- [`NotificationOptions`](/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-public-key`, `--kokono-format`, the Slack and KokoNo [notification templates](#notification-templates))
 - [`ReleaseNotesOptions`](/commands/overview#releasenotesoptions) (`--release-notes`, `--notes-from`, `--notes-locale`)
 
 ### Released version check (`-d appstore`)
@@ -97,7 +97,7 @@ Executes the automated release flow for Android.
 Plus shared option groups:
 - [`GoogleCredentialsOptions`](/commands/overview#googlecredentialsoptions) (`-g, --google-key`)
 - [`MatchStorageOptions`](/commands/overview#matchstorageoptions) (`--match-git-url`, `--match-git-branch`, `--match-git-token`, `--match-password`)
-- [`NotificationOptions`](/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-public-key`, the Slack and KokoNo [notification templates](#notification-templates))
+- [`NotificationOptions`](/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-public-key`, `--kokono-format`, the Slack and KokoNo [notification templates](#notification-templates))
 - [`ReleaseNotesOptions`](/commands/overview#releasenotesoptions) (`--release-notes`, `--notes-from`, `--notes-locale`)
 
 ### Released versionName check (`-d appstore`)
@@ -144,7 +144,7 @@ Flow sends one notification when a release succeeds and one when it fails, to Sl
 | `--kokono-failure-title <text>` | `KOKONO_FAILURE_TITLE` | Appended to the KokoNo failure title. |
 | `--kokono-failure-message <text>` | `KOKONO_FAILURE_MESSAGE` | Replaces the KokoNo failure message (the error text). |
 
-- An unset or empty template keeps the default text. Slack always gets the status color and metadata fields (`Platform`, `Version`, …); KokoNo always gets the metadata lines after the message, within its 250-character limit.
+- An unset or empty template keeps the default text. Slack always gets the status color and metadata fields (`Platform`, `Version`, …); KokoNo always gets the metadata lines after the message, within its 250-character limit (titles are cut to 100).
 - `{{name}}` (spaces inside the braces allowed) is replaced with a variable below. A variable without a value in this run (for example `{{flavor}}` on iOS) becomes empty. An unknown name stays as written and a warning lists it.
 - Slack templates are sent as Slack mrkdwn: `*bold*`, `<!here>`, `<@U012ABC>`, `<https://example.com|links>` work, and variable values are escaped so an error message containing `<` or `&` is shown as written. KokoNo templates are plain text and values are inserted as they are.
 - In `.env`, `\n` inside double quotes is a line break.

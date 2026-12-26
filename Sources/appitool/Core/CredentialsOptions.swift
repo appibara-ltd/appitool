@@ -202,6 +202,23 @@ struct FirebaseCredentialsOptions: ParsableArguments, Sendable {
     }
 }
 
+extension NotifyTask.KokonoFormat: ExpressibleByArgument {
+    /// The option, else `KOKONO_FORMAT`, else JSON.
+    ///
+    /// `KOKONO_FORMAT` belongs to `KOKONO_URL`, so it is ignored for a URL given on the command line, like
+    /// `KOKONO_E2E_PUBLIC_KEY`.
+    static func resolve(
+        option: Self?, hasExplicitUrl: Bool, env: (String) -> String? = { EnvLoader.value(for: $0) }
+    ) throws -> Self {
+        if let option { return option }
+        guard !hasExplicitUrl, let value = env("KOKONO_FORMAT"), !value.isEmpty else { return .json }
+        guard let format = Self(rawValue: value) else {
+            throw ValidationError("KOKONO_FORMAT must be json or protobuf, got \"\(value)\".")
+        }
+        return format
+    }
+}
+
 /// Reusable CLI options and environment resolution for Webhook notifications.
 struct NotificationOptions: ParsableArguments, Sendable {
     @Option(name: .long, help: "Slack incoming webhook URL (defaults to SLACK_URL in .env).")
@@ -212,6 +229,9 @@ struct NotificationOptions: ParsableArguments, Sendable {
 
     @Option(name: .long, help: "Optional KokoNo public key for end-to-end (E2E) encryption (defaults to KOKONO_E2E_PUBLIC_KEY in .env).")
     var kokonoPublicKey: String?
+
+    @Option(name: .long, help: "Format of KokoNo requests (defaults to KOKONO_FORMAT in .env, then json). Only https://notify.kokono.me accepts protobuf.")
+    var kokonoFormat: NotifyTask.KokonoFormat?
 
     @Option(name: .long, help: "Text appended to the Slack success title, with {{variables}} (defaults to SLACK_SUCCESS_TITLE in .env).")
     var slackSuccessTitle: String?
@@ -270,6 +290,11 @@ struct NotificationOptions: ParsableArguments, Sendable {
             failureTitle: resolve(failureTitle, "FAILURE_TITLE"),
             failureMessage: resolve(failureMessage, "FAILURE_MESSAGE")
         )
+    }
+
+    /// Resolves the format of KokoNo requests. Throws if `KOKONO_FORMAT` is unknown.
+    func resolveKokonoFormat(env: (String) -> String? = { EnvLoader.value(for: $0) }) throws -> NotifyTask.KokonoFormat {
+        try .resolve(option: kokonoFormat, hasExplicitUrl: kokonoUrl != nil, env: env)
     }
 
     /// Resolves notification URLs and keys by checking CLI flags first, falling back to environment variables.

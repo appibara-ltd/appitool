@@ -13,6 +13,7 @@ ignore:
   - "Tests/**"
   - "Sources/CHarfBuzz/**"
   - "Sources/CStb/**"
+  - "Sources/appitool/Generated/**"
 
 component_management:
   individual_components:

@@ -94,6 +94,22 @@ struct CredentialsOptionsCoverageTests {
         #expect(none.slackUrl == nil && none.kokonoUrl == nil && none.kokonoPublicKey == nil)
     }
 
+    @Test("The KokoNo format comes from the option, then KOKONO_FORMAT, then JSON; a URL option ignores KOKONO_FORMAT")
+    func kokonoFormat() throws {
+        func resolve(_ args: [String], env: String? = nil) throws -> NotifyTask.KokonoFormat {
+            try NotificationOptions.parse(args).resolveKokonoFormat(env: { $0 == "KOKONO_FORMAT" ? env : nil })
+        }
+        #expect(try resolve([]) == .json)
+        #expect(try resolve([], env: "") == .json)
+        #expect(try resolve([], env: "protobuf") == .protobuf)
+        #expect(try resolve(["--kokono-format", "json"], env: "protobuf") == .json)
+        #expect(try resolve(["--kokono-url", "https://k?token=t"], env: "protobuf") == .json)
+        #expect(try resolve(["--kokono-url", "https://k?token=t"], env: "xml") == .json)
+        #expect(try resolve(["--kokono-url", "https://k?token=t", "--kokono-format", "protobuf"]) == .protobuf)
+        #expect(throws: ValidationError.self) { try resolve([], env: "xml") }
+        #expect(throws: (any Error).self) { try resolve(["--kokono-format", "xml"]) }
+    }
+
     @Test("Match options fall back to default keychain values for empty flags")
     func matchOptions() throws {
         let options = try MatchOptions.parse(["--keychain-name", "", "--keychain-password", "", "--team-id", "", "--match-git-url", "u", "--match-password", "p"])

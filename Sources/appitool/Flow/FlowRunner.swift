@@ -196,7 +196,8 @@ struct FlowRunner: Sendable {
             slackText: slackText.map { ($0.title, $0.message) },
             kokonoUrl: context.kokonoUrl,
             kokonoText: kokonoText.map { ($0.title, $0.message) },
-            kokonoPublicKey: context.kokonoPublicKey
+            kokonoPublicKey: context.kokonoPublicKey,
+            kokonoFormat: context.kokonoFormat
         )
     }
 

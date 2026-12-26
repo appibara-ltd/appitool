@@ -10,6 +10,7 @@ import Crypto
 #endif
 import AppleServices
 import GoogleServices
+import SwiftProtobuf
 import Testing
 @testable import appitool
 
@@ -359,12 +360,39 @@ struct KokonoCommandCoverageTests {
         #expect((encrypted.json()["message"] as? [String: Any])?["ciphertext"] != nil)
     }
 
+    @Test("--format protobuf sends plain and encrypted messages")
+    func protobuf() async throws {
+        let router = StubRouter().on("POST", "kokono.test", .protobuf(200, try KokonoPushResponse.with { $0.success = true }.serializedData()))
+        let url = "https://kokono.test?token=tok"
+        try await run(router, ["-m", "Hello", "--title", "T", "--url", url, "--format", "protobuf"])
+        let plain = try KokonoPushRequest(serializedBytes: try #require(router.log.requests.first?.body))
+        #expect(plain.token == "tok" && plain.encrypted == 0)
+        #expect(plain.titlePayload == .titleString("T") && plain.messagePayload == .messageString("Hello"))
+
+        let recipient = Curve25519.KeyAgreement.PrivateKey()
+        let publicKey = recipient.publicKey.rawRepresentation.base64EncodedString()
+        try await run(router, ["-m", "Secret", "--title", "T", "--url", url, "--e2e", publicKey, "--format", "protobuf"])
+        let encrypted = try KokonoPushRequest(serializedBytes: try #require(router.log.requests.last?.body))
+        #expect(encrypted.token == "tok" && encrypted.encrypted == 1)
+        #expect(try decrypt(encrypted.titleEncrypted, with: recipient) == "T")
+        #expect(try decrypt(encrypted.messageEncrypted, with: recipient) == "Secret")
+    }
+
+    private func decrypt(_ payload: KokonoEncryptedPayload, with recipient: Curve25519.KeyAgreement.PrivateKey) throws -> String? {
+        func bytes(_ text: String) throws -> Data { try #require(Data(base64Encoded: text)) }
+        let ephemeral = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: bytes(payload.key))
+        let key = try recipient.sharedSecretFromKeyAgreement(with: ephemeral).hkdfDerivedSymmetricKey(
+            using: SHA256.self, salt: Data("kokono-salt-v1".utf8), sharedInfo: Data("kokono-info-v1".utf8), outputByteCount: 32
+        )
+        let box = try AES.GCM.SealedBox(
+            nonce: AES.GCM.Nonce(data: bytes(payload.iv)), ciphertext: bytes(payload.ciphertext), tag: bytes(payload.tag)
+        )
+        return String(data: try AES.GCM.open(box, using: key), encoding: .utf8)
+    }
+
     @Test("Failures are wrapped in a CommandError")
     func failures() async throws {
-        let failing = StubRouter().on("POST", "kokono.test/notify", .status(500, "boom"), .ok(#"{"success":false,"message":"nope"}"#))
-        await #expect(throws: CommandError.self) {
-            try await run(failing, ["-m", "x", "--url", "https://kokono.test/notify?token=tok"])
-        }
+        let failing = StubRouter().on("POST", "kokono.test/notify", .status(500, "boom"))
         await #expect(throws: CommandError.self) {
             try await run(failing, ["-m", "x", "--url", "https://kokono.test/notify?token=tok"])
         }

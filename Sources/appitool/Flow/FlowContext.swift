@@ -145,6 +145,7 @@ struct FlowContext: Sendable {
     var slackUrl: String?
     var kokonoUrl: String?
     var kokonoPublicKey: String?
+    var kokonoFormat: NotifyTask.KokonoFormat
     /// Custom title/message templates (`SLACK_SUCCESS_TITLE`, `KOKONO_SUCCESS_TITLE`, ...); unset ones keep the default text.
     var slackTemplates: NotificationTemplates
     var kokonoTemplates: NotificationTemplates
@@ -206,6 +207,7 @@ struct FlowContext: Sendable {
         slackUrl: String? = nil,
         kokonoUrl: String? = nil,
         kokonoPublicKey: String? = nil,
+        kokonoFormat: NotifyTask.KokonoFormat = .json,
         slackTemplates: NotificationTemplates = NotificationTemplates(),
         kokonoTemplates: NotificationTemplates = NotificationTemplates(),
         preset: (any FlowPreset)? = nil,
@@ -251,6 +253,7 @@ struct FlowContext: Sendable {
         self.slackUrl = slackUrl
         self.kokonoUrl = kokonoUrl
         self.kokonoPublicKey = kokonoPublicKey
+        self.kokonoFormat = kokonoFormat
         self.slackTemplates = slackTemplates
         self.kokonoTemplates = kokonoTemplates
         self.preset = preset

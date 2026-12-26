@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+// Requests and replies of KokoNo notifications sent with `--format protobuf`.
+// Field numbers are part of the format and must not change.
+// After a change, run scripts/generate-kokono-proto.sh.
+
+option swift_prefix = "Kokono";
+
+// An encrypted text. All fields are Base64.
+message EncryptedPayload {
+  string key = 1;
+  string iv = 2;
+  string ciphertext = 3;
+  string tag = 4;
+}
+
+message PushRequest {
+  string token = 1;
+  // 1 if title and message are encrypted, else 0.
+  int32 encrypted = 2;
+
+  oneof title_payload {
+    string title_string = 3;
+    EncryptedPayload title_encrypted = 4;
+  }
+
+  oneof message_payload {
+    string message_string = 5;
+    EncryptedPayload message_encrypted = 6;
+  }
+}
+
+message PushResponse {
+  bool success = 1;
+  // Empty on success.
+  string error = 2;
+}

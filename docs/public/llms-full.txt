@@ -298,6 +298,7 @@ Read only with `--send`, for the provider it names. Never passed as a flag or wr
 | `SLACK_FAILURE_MESSAGE` | Slack failure message template | Optional; replaces the error text (the `error` variable holds it) |
 | `KOKONO_URL` | KokoNo webhook URL (`https://kokono.me/notify?token=<token>`) | Used by `kokono` and `flow` |
 | `KOKONO_E2E_PUBLIC_KEY` | Base64 X25519 recipient public key for KokoNo E2E encryption | Optional |
+| `KOKONO_FORMAT` | Format of KokoNo requests: `json` or `protobuf` | Optional; default `json`. Protobuf needs `https://notify.kokono.me?token=<token>` as the URL; see [Request Format](https://appitool.appibara.com/commands/kokono#request-format) |
 | `KOKONO_SUCCESS_TITLE` | Template text appended to the KokoNo success title | Optional; see [Notification templates](https://appitool.appibara.com/commands/flow#notification-templates); also used by `kokono` without `-m` |
 | `KOKONO_SUCCESS_MESSAGE` | KokoNo success message template | Optional |
 | `KOKONO_FAILURE_TITLE` | Template text appended to the KokoNo failure title | Optional |
@@ -996,6 +997,7 @@ Used by `flow ios` and `flow android`.
 | `--slack-url <url>` | `SLACK_URL` | Slack incoming webhook URL |
 | `--kokono-url <url>` | `KOKONO_URL` | KokoNo notification webhook URL |
 | `--kokono-public-key <key>` | `KOKONO_E2E_PUBLIC_KEY` (ignored if `--kokono-url` flag is explicitly passed) | KokoNo E2E encryption public key |
+| `--kokono-format <format>` | `KOKONO_FORMAT` (ignored if `--kokono-url` flag is explicitly passed) | Format of KokoNo requests: `json` (default) or `protobuf`. See [Request Format](https://appitool.appibara.com/commands/kokono#request-format) |
 | `--slack-success-title <text>` | `SLACK_SUCCESS_TITLE` | Template text appended to the Slack success title. See [Notification templates](https://appitool.appibara.com/commands/flow#notification-templates) |
 | `--slack-success-message <text>` | `SLACK_SUCCESS_MESSAGE` | Slack success message template |
 | `--slack-failure-title <text>` | `SLACK_FAILURE_TITLE` | Template text appended to the Slack failure title |
@@ -1072,7 +1074,7 @@ Plus shared option groups:
 - [`AppleCredentialsOptions`](https://appitool.appibara.com/commands/overview#applecredentialsoptions) (`--apple-key-id`, `--apple-issuer-id`, `--apple-key`)
 - [`GoogleCredentialsOptions`](https://appitool.appibara.com/commands/overview#googlecredentialsoptions) (`-g, --google-key`)
 - [`MatchOptions`](https://appitool.appibara.com/commands/overview#matchoptions) (`--match-git-url`, `--match-git-branch`, `--match-git-token`, `--match-password`, `--keychain-name`, `--keychain-password`, `--team-id`, `--readonly`)
-- [`NotificationOptions`](https://appitool.appibara.com/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-public-key`, the Slack and KokoNo [notification templates](#notification-templates))
+- [`NotificationOptions`](https://appitool.appibara.com/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-public-key`, `--kokono-format`, the Slack and KokoNo [notification templates](#notification-templates))
 - [`ReleaseNotesOptions`](https://appitool.appibara.com/commands/overview#releasenotesoptions) (`--release-notes`, `--notes-from`, `--notes-locale`)
 
 ### Released version check (`-d appstore`)
@@ -1126,7 +1128,7 @@ Executes the automated release flow for Android.
 Plus shared option groups:
 - [`GoogleCredentialsOptions`](https://appitool.appibara.com/commands/overview#googlecredentialsoptions) (`-g, --google-key`)
 - [`MatchStorageOptions`](https://appitool.appibara.com/commands/overview#matchstorageoptions) (`--match-git-url`, `--match-git-branch`, `--match-git-token`, `--match-password`)
-- [`NotificationOptions`](https://appitool.appibara.com/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-public-key`, the Slack and KokoNo [notification templates](#notification-templates))
+- [`NotificationOptions`](https://appitool.appibara.com/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-public-key`, `--kokono-format`, the Slack and KokoNo [notification templates](#notification-templates))
 - [`ReleaseNotesOptions`](https://appitool.appibara.com/commands/overview#releasenotesoptions) (`--release-notes`, `--notes-from`, `--notes-locale`)
 
 ### Released versionName check (`-d appstore`)
@@ -1173,7 +1175,7 @@ Flow sends one notification when a release succeeds and one when it fails, to Sl
 | `--kokono-failure-title <text>` | `KOKONO_FAILURE_TITLE` | Appended to the KokoNo failure title. |
 | `--kokono-failure-message <text>` | `KOKONO_FAILURE_MESSAGE` | Replaces the KokoNo failure message (the error text). |
 
-- An unset or empty template keeps the default text. Slack always gets the status color and metadata fields (`Platform`, `Version`, …); KokoNo always gets the metadata lines after the message, within its 250-character limit.
+- An unset or empty template keeps the default text. Slack always gets the status color and metadata fields (`Platform`, `Version`, …); KokoNo always gets the metadata lines after the message, within its 250-character limit (titles are cut to 100).
 - `{{name}}` (spaces inside the braces allowed) is replaced with a variable below. A variable without a value in this run (for example `{{flavor}}` on iOS) becomes empty. An unknown name stays as written and a warning lists it.
 - Slack templates are sent as Slack mrkdwn: `*bold*`, `<!here>`, `<@U012ABC>`, `<https://example.com|links>` work, and variable values are escaped so an error message containing `<` or `&` is shown as written. KokoNo templates are plain text and values are inserted as they are.
 - In `.env`, `\n` inside double quotes is a line break.
@@ -5021,8 +5023,23 @@ Dispatches a push notification to a KokoNo webhook endpoint (`?token=<token>`), 
 ## End-to-End Encryption & Keypair Isolation
 
 - When an E2E public key is resolved (Base64-encoded 32-byte Curve25519 / X25519 public key), `NotifyTask` encrypts both `title` and `message` using an ephemeral X25519 key pair + `HKDF-SHA256` (`salt: "kokono-salt-v1"`, `info: "kokono-info-v1"`) + `AES-256-GCM`.
-- Messages longer than 250 characters are truncated with `...`.
 - **Per-URL Keypair Isolation**: If `--url` is explicitly passed on the command line, `appitool kokono` will **not** fall back to `KOKONO_E2E_PUBLIC_KEY` from `.env`—you must also pass `--e2e` explicitly if you want encryption for that custom URL.
+
+## Request Format
+
+Requests are JSON by default. `--format protobuf` or `KOKONO_FORMAT=protobuf` sends protobuf instead. Both formats carry the same notification, encrypted or not, but not every address accepts protobuf:
+
+| Address | JSON | Protobuf |
+|:---|:---|:---|
+| `https://kokono.me/notify?token=...` | Yes | No |
+| `https://notify.kokono.me?token=...` | Yes | Yes |
+
+- If `--url` is passed on the command line, `KOKONO_FORMAT` from `.env` is ignored, like the public key: also pass `--format protobuf` if that address accepts it.
+- An address that does not accept protobuf makes the command fail with a message that says so.
+
+## Length Limits
+
+Titles longer than 100 and messages longer than 250 characters are truncated with `...`, also when they are encrypted. The limits count UTF-16 units like the KokoNo servers do, so most emoji count as two or more.
 
 ## Templates
 
@@ -5069,6 +5086,7 @@ appitool kokono [-m <message>] [options]
 | `--var <key=value>` | — | Template variable (repeatable); keys use letters, digits and `_`. |
 | `--url <url>` | `KOKONO_URL` | KokoNo notification webhook URL (`https://kokono.me/notify?token=...`). |
 | `--e2e <public-key>` | `KOKONO_E2E_PUBLIC_KEY` (when `--url` is omitted) | Base64 X25519 public key for E2E encryption. |
+| `--format <format>` | `KOKONO_FORMAT` (when `--url` is omitted), then `json` | Request format: `json` or `protobuf`. See [Request Format](#request-format). |
 
 ## Examples
 
@@ -5078,6 +5096,9 @@ appitool kokono -m "Release v0.9.0 deployed to TestFlight."
 
 # Send E2E encrypted notification with explicit title
 appitool kokono --title "CI Alert" -m "Build #128 succeeded." --e2e "<base64_x25519_public_key>"
+
+# Send protobuf instead of JSON
+appitool kokono -m "Build #128 succeeded." --format protobuf --url "https://notify.kokono.me?token=<token>"
 ```
 
 ---

@@ -129,6 +129,7 @@ Used by `flow ios` and `flow android`.
 | `--slack-url <url>` | `SLACK_URL` | Slack incoming webhook URL |
 | `--kokono-url <url>` | `KOKONO_URL` | KokoNo notification webhook URL |
 | `--kokono-public-key <key>` | `KOKONO_E2E_PUBLIC_KEY` (ignored if `--kokono-url` flag is explicitly passed) | KokoNo E2E encryption public key |
+| `--kokono-format <format>` | `KOKONO_FORMAT` (ignored if `--kokono-url` flag is explicitly passed) | Format of KokoNo requests: `json` (default) or `protobuf`. See [Request Format](/commands/kokono#request-format) |
 | `--slack-success-title <text>` | `SLACK_SUCCESS_TITLE` | Template text appended to the Slack success title. See [Notification templates](/commands/flow#notification-templates) |
 | `--slack-success-message <text>` | `SLACK_SUCCESS_MESSAGE` | Slack success message template |
 | `--slack-failure-title <text>` | `SLACK_FAILURE_TITLE` | Template text appended to the Slack failure title |
