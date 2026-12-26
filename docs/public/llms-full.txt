@@ -1,7 +1,7 @@
 # appitool — Complete CLI Documentation
 
 > Unified CLI utility for Apple App Store Connect and Google Play operations.
-> Version: 0.13.5
+> Version: 0.13.6
 > Generated automatically from VitePress Markdown documentation.
 
 ---
@@ -58,7 +58,7 @@ Use [`appibara-ltd/setup-appitool`](https://github.com/appibara-ltd/setup-appito
 ```yaml
 - uses: appibara-ltd/setup-appitool@v1
   with:
-    version: 0.13.5   # or latest
+    version: 0.13.6   # or latest
 
 - run: appitool flow ios ...
 ```
@@ -624,8 +624,8 @@ appitool compliance check \
 
 # Straight from GitHub, pinned to this release
 appitool compliance check \
-  --rulebook https://github.com/appibara-ltd/appitool/tree/v0.13.5/examples/compliance/rulebook \
-  --code-rules https://github.com/appibara-ltd/appitool/tree/v0.13.5/examples/compliance/code-rules
+  --rulebook https://github.com/appibara-ltd/appitool/tree/v0.13.6/examples/compliance/rulebook \
+  --code-rules https://github.com/appibara-ltd/appitool/tree/v0.13.6/examples/compliance/code-rules
 ```
 
 The same values work in `APPITOOL_COMPLIANCE_RULEBOOK` and `APPITOOL_COMPLIANCE_CODE_RULES`, or as `rulebook` and `codeRules` in `.compliance.json`. A URL is cloned for the run and deleted after it.
@@ -1675,8 +1675,8 @@ The repository ships a working rulebook and code rules folder in [`examples/comp
 
 ```bash
 appitool compliance check \
-  --rulebook https://github.com/appibara-ltd/appitool/tree/v0.13.5/examples/compliance/rulebook \
-  --code-rules https://github.com/appibara-ltd/appitool/tree/v0.13.5/examples/compliance/code-rules
+  --rulebook https://github.com/appibara-ltd/appitool/tree/v0.13.6/examples/compliance/rulebook \
+  --code-rules https://github.com/appibara-ltd/appitool/tree/v0.13.6/examples/compliance/code-rules
 ```
 
 Copy them into your own repository to change them; the sections below describe each file's format.
