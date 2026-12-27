@@ -114,15 +114,17 @@ struct MarketingCommandTests {
     @Test("batch parses every option; the manifest is -f/--file, never positional")
     func batchOptions() throws {
         let command = try #require(try appitool.parseAsRoot([
-            "marketing", "batch", "-f", "m.json", "-o", "out", "--locale", "en-US", "--locale", "tr", "-n", "01-hero", "--dry-run",
+            "marketing", "batch", "-f", "m.json", "-o", "out", "--locale", "en-US", "--locale", "tr", "-n", "01-hero",
+            "--target", "iphone", "--target", "ipad", "--dry-run",
         ]) as? MarketingBatchCommand)
         #expect(command.file == "m.json")
         #expect(command.output == "out")
         #expect(command.locale == ["en-US", "tr"])
         #expect(command.name == ["01-hero"])
+        #expect(command.target == ["iphone", "ipad"])
         #expect(command.dryRun)
         let defaults = try #require(try appitool.parseAsRoot(["marketing", "batch", "--file", "m.json"]) as? MarketingBatchCommand)
-        #expect(defaults.output == nil && defaults.locale.isEmpty && defaults.name.isEmpty && !defaults.dryRun)
+        #expect(defaults.output == nil && defaults.locale.isEmpty && defaults.name.isEmpty && defaults.target.isEmpty && !defaults.dryRun)
         #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["marketing", "batch", "m.json"]) }
         #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["marketing", "batch"]) }
     }

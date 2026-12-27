@@ -1,7 +1,7 @@
 # appitool — Complete CLI Documentation
 
 > Unified CLI utility for Apple App Store Connect and Google Play operations.
-> Version: 0.13.7
+> Version: 0.13.8
 > Generated automatically from VitePress Markdown documentation.
 
 ---
@@ -58,7 +58,7 @@ Use [`appibara-ltd/setup-appitool`](https://github.com/appibara-ltd/setup-appito
 ```yaml
 - uses: appibara-ltd/setup-appitool@v1
   with:
-    version: 0.13.7   # or latest
+    version: 0.13.8   # or latest
 
 - run: appitool flow ios ...
 ```
@@ -625,8 +625,8 @@ appitool compliance check \
 
 # Straight from GitHub, pinned to this release
 appitool compliance check \
-  --rulebook https://github.com/appibara-ltd/appitool/tree/v0.13.7/examples/compliance/rulebook \
-  --code-rules https://github.com/appibara-ltd/appitool/tree/v0.13.7/examples/compliance/code-rules
+  --rulebook https://github.com/appibara-ltd/appitool/tree/v0.13.8/examples/compliance/rulebook \
+  --code-rules https://github.com/appibara-ltd/appitool/tree/v0.13.8/examples/compliance/code-rules
 ```
 
 The same values work in `APPITOOL_COMPLIANCE_RULEBOOK` and `APPITOOL_COMPLIANCE_CODE_RULES`, or as `rulebook` and `codeRules` in `.compliance.json`. A URL is cloned for the run and deleted after it.
@@ -1677,8 +1677,8 @@ The repository ships a working rulebook and code rules folder in [`examples/comp
 
 ```bash
 appitool compliance check \
-  --rulebook https://github.com/appibara-ltd/appitool/tree/v0.13.7/examples/compliance/rulebook \
-  --code-rules https://github.com/appibara-ltd/appitool/tree/v0.13.7/examples/compliance/code-rules
+  --rulebook https://github.com/appibara-ltd/appitool/tree/v0.13.8/examples/compliance/rulebook \
+  --code-rules https://github.com/appibara-ltd/appitool/tree/v0.13.8/examples/compliance/code-rules
 ```
 
 Copy them into your own repository to change them; the sections below describe each file's format.
@@ -4305,7 +4305,7 @@ Rendering uses appitool's built-in MarketingRenderer library (HarfBuzz text shap
 
 ```bash
 appitool marketing render --layout <source> --content <path> [options]
-appitool marketing batch -f <manifest> [-o <dir>] [--locale <locale>] [-n <slide>] [--dry-run]
+appitool marketing batch -f <manifest> [-o <dir>] [--locale <locale>] [--target <name>] [-n <slide>] [--dry-run]
 appitool marketing schema [-t layout|content|batch]
 appitool marketing template [-t content|batch] [-o <path>]
 appitool marketing validate --layout <source>
@@ -4338,8 +4338,11 @@ Renders every slide for every locale and target size from one [batch manifest](#
 | `-f, --file <path>` | — (required) | Batch manifest JSON. |
 | `-o, --output <dir>` | The manifest's `output` (relative to the manifest) | Output folder (relative to the current folder). |
 | `--locale <locale>` | All locales | Render only this locale. Repeat for more. Unknown names are an error. |
-| `-n, --name <slide>` | All slides | Render only this slide. Repeat for more. Unknown names are an error. |
+| `--target <name>` | All targets | Render only the target with this `name`, e.g. `--target iphone --target ipad`. Repeat for more. Unknown names are an error; targets without a name can't be picked. |
+| `-n, --name <slide>` | All slides | Render only this slide, by its name in the manifest (without the number a target's `slides` adds). Repeat for more. Unknown names are an error. |
 | `--dry-run` | Off | List the files that would be written (with their sizes) without rendering. |
+
+If the chosen locales, targets and slides have no image in common, the command fails.
 
 Warnings are printed per image with its slide, locale and target, and do not fail the command.
 
@@ -4430,6 +4433,7 @@ The docs site serves example layouts, content files and assets, so they can be u
 | [`examples/custom-layout.json`](https://appitool.appibara.com/marketing/examples/custom-layout.json) | Tags above a black-weight header, packed from the leading edge. |
 | `examples/*.json` | Content files: `basic`, `basic3`, `bg-image`, `long-text`, `empty`, `arabic-rtl` (render with `--rtl`), `two-phones`, `spans` (styled spans, a rounded frameless screenshot). Their image paths are relative to `examples/`. |
 | [`examples/batch-manifest.json`](https://appitool.appibara.com/marketing/examples/batch-manifest.json) | Batch manifest: 2 slides × 2 locales (`en-US`, `tr`) × 2 sizes (App Store, Google Play) with the example files. |
+| [`examples/slides-per-target-manifest.json`](https://appitool.appibara.com/marketing/examples/slides-per-target-manifest.json) | Batch manifest: own slides, order and texts for an iPhone and an iPad target, 2 locales. |
 | `examples/assets/laurel-leading.png`, `laurel-trailing.png` | Placeholder laurel branches for the `laurel` tag style. Use your own PNGs in a real design. |
 | `examples/mist_blue.png` | Example phone frame (bezel). |
 
@@ -4772,7 +4776,7 @@ A manifest lists locales, target sizes and slides; `marketing batch` renders eve
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "output": "store",
   "render": { "font": "fonts/Inter.ttf", "fallback_fonts": [], "text_color": "", "quality": 0.9, "format": "jpeg", "rtl": false },
   "content": { "bg_color": "#0C0A09", "bezel": { "path": "bezel.png" } },
@@ -4781,17 +4785,16 @@ A manifest lists locales, target sizes and slides; `marketing batch` renders eve
     "ar": { "render": { "rtl": true, "fallback_fonts": ["fonts/NotoSansArabic.ttf"] } }
   },
   "targets": [
-    { "path": "apple/{locale}/iphone-67", "width": 1320, "height": 2868 },
-    { "path": "apple/{locale}/iphone-61", "width": 1179, "height": 2556 },
+    { "name": "iphone", "path": "apple/{locale}/iphone-67", "width": 1320, "height": 2868, "slides": ["hero", "clues"] },
     {
       "name": "ipad", "path": "apple/{locale}/ipad-pro-129", "width": 2048, "height": 2732,
-      "layout": "layouts/tablet.json", "render": {}, "content": { "bezel": { "path": "ipad-bezel.png" } }
+      "layout": "layouts/tablet.json", "slides": ["clues", "hero"], "render": {}, "content": { "bezel": { "path": "ipad-bezel.png" } }
     },
-    { "name": "android", "path": "google/{locale}/phone", "width": 1080, "height": 1920 }
+    { "name": "android", "path": "google/{locale}/phone", "width": 1080, "height": 1920, "slides": ["hero"] }
   ],
   "slides": [
     {
-      "name": "01-hero",
+      "name": "hero",
       "layout": "layouts/large-header.json",
       "content": { "images": [{ "path": "screenshots/{locale}/home.png" }] },
       "locales": {
@@ -4799,8 +4802,20 @@ A manifest lists locales, target sizes and slides; `marketing batch` renders eve
         "ar": { "content": { "header": "حل القضية قبل منتصف الليل" } }
       },
       "targets": {
-        "ipad": { "layout": "", "render": {}, "content": { "images": [{ "path": "screenshots/{locale}/ipad-home.png" }] } },
+        "ipad": {
+          "layout": "", "render": {}, "content": { "images": [{ "path": "screenshots/{locale}/ipad-home.png" }] },
+          "locales": { "en-US": { "content": { "header": "Crack the case on the big screen" } } }
+        },
         "android": { "layout": "layouts/android.json" }
+      }
+    },
+    {
+      "name": "clues",
+      "layout": "layouts/large-header.json",
+      "content": { "images": [{ "path": "screenshots/{locale}/clues.png" }] },
+      "locales": {
+        "en-US": { "content": { "header": "Every clue counts" } },
+        "ar": { "content": { "header": "كل دليل مهم" } }
       }
     }
   ]
@@ -4809,20 +4824,38 @@ A manifest lists locales, target sizes and slides; `marketing batch` renders eve
 
 | Key | Description |
 |:---|:---|
-| `version` | Currently `1`. |
+| `version` | `1` or `2`. `2` is needed for [slides per target](#slides-per-target) and texts per target and locale. |
 | `output` | Output folder, relative to the manifest. Optional; default the manifest's folder. `-o` overrides it. |
 | `render` | Optional render settings, all optional: `font`, `fallback_fonts`, `text_color`, `quality` (0–1, default 0.9), `format` (`"jpeg"` or `"png"`, default `"jpeg"`), `rtl` (default false); the same as `render`'s options. Like every render setting, `format` can be set per locale, slide or target, e.g. `{ "path": "apple/{locale}/header", "width": 3840, "height": 1646, "render": { "format": "png" } }` writes that target's files as `.png`. Unknown keys are an error. |
 | `content` | Optional content keys shared by every image (any [content](#content-json) key except `width` / `height`). |
 | `locales` | Locale name → `{ "render": …, "content": … }` (both optional). At least one; rendered in name order. |
-| `targets[]` | `path` (folder under `output`), `width`, `height` (100–8000). At least one. Optional: `name` (unique; lets slides give settings for this target), `layout` (used by every slide for this target, e.g. a tablet layout), `render` and `content` (e.g. the tablet's bezel and screenshots). |
-| `slides[]` | `name` (output file name without extension, unique, no slashes; a prefix such as `01-` keeps the store order), `layout` (file path relative to the manifest, `file://` or http(s) URL), and optional `render`, `content` and `locales` (locale name → `{ "render", "content" }`, e.g. the slide's texts per locale; locales must be in `locales`) and `targets` (target name → `{ "layout", "render", "content" }`: this slide's settings for a named target; names must match a `targets[].name`). |
+| `targets[]` | `path` (folder under `output`), `width`, `height` (100–8000). At least one. Optional: `name` (unique; lets slides give settings for this target), `layout` (used by every slide for this target, e.g. a tablet layout), `slides` ([own slides and order](#slides-per-target)), `render` and `content` (e.g. the tablet's bezel and screenshots). |
+| `slides[]` | `name` (output file name without extension, unique, no slashes; a prefix such as `01-` keeps the store order), `layout` (file path relative to the manifest, `file://` or http(s) URL), and optional `render`, `content` and `locales` (locale name → `{ "render", "content" }`, e.g. the slide's texts per locale; locales must be in `locales`) and `targets` (target name → `{ "layout", "render", "content", "locales" }`: this slide's settings for a named target, with `locales` for its texts per locale there; names must match a `targets[].name`). |
 
-- **Merging:** each image's content is `content`, then `locales.<locale>.content`, then `slides[].content`, then `slides[].locales.<locale>.content`, then `targets[].content`, then `slides[].targets.<name>.content`, then the target's `width` and `height`. Objects merge key by key; strings, numbers and arrays replace (an `images` list is replaced as a whole). `render` settings merge in the same order. The result is read as normal content, so missing keys take their defaults.
+- **Merging:** each image's content is `content`, then `locales.<locale>.content`, then `slides[].content`, then `slides[].locales.<locale>.content`, then `targets[].content`, then `slides[].targets.<name>.content`, then `slides[].targets.<name>.locales.<locale>.content`, then the target's `width` and `height`. Objects merge key by key; strings, numbers and arrays replace (an `images` list is replaced as a whole). `render` settings merge in the same order. The result is read as normal content, so missing keys take their defaults.
 - **Layout per target:** `slides[].targets.<name>.layout`, else the target's `layout`, else the slide's `layout`. A target with a different aspect ratio (an iPad next to iPhones) usually needs its own layout and screenshots: without them the phone layout is only scaled (x and widths by the width, y and heights by the height, fonts and image widths by the smaller factor).
 - **`{locale}`** in any string (paths, texts, target paths, fonts) becomes the locale being rendered.
 - **Paths:** relative image, font, layout and output paths resolve against the manifest's folder.
 - **Output:** `<output>/<target path>/<slide name>.jpg` (`.png` with `render.format` `"png"`). With target paths `apple/{locale}/<slot>` and `google/{locale}/<type>`, the folders are the `<locale>/<type>/` trees [`apple assets upload`](https://appitool.appibara.com/commands/apple) and [`google assets upload`](https://appitool.appibara.com/commands/google) read; use App Store Connect locales (e.g. `en-US`) and Google Play locales (e.g. `en-US`, `tr-TR`) as their store expects, with separate manifests or targets if they differ.
 - Two images writing the same file (e.g. two locales with a target path without `{locale}`) are an error.
+
+### Slides per target
+
+By default every target renders every slide. In a manifest with `"version": 2`, a target with `slides` renders only the slides it names, in that order, so an iPad can have fewer, more or other slides than an iPhone:
+
+```json
+"targets": [
+  { "name": "iphone", "path": "apple/{locale}/iphone-67", "width": 1320, "height": 2868, "slides": ["hero", "clues", "pricing"] },
+  { "name": "ipad", "path": "apple/{locale}/ipad-pro-129", "width": 2048, "height": 2732, "slides": ["board", "hero"] }
+]
+```
+
+- **File names:** the stores order screenshots by file name, so these targets number their files by position: `01-hero.jpg` for the iPhone, `01-board.jpg` and `02-hero.jpg` for the iPad. Give the slides names without a number (`hero`, not `01-hero`). Targets without `slides` write `<slide name>.jpg`.
+- **Filters** don't change the numbers: `-n hero --target ipad` writes `02-hero.jpg`.
+- **Texts per target and locale:** `slides[].targets.<name>.locales.<locale>` has its own `render` and `content`, e.g. another headline on the iPad in one language.
+- An empty list renders nothing for that target, with a warning. An unknown slide name and a slide named twice are errors. A slide that no target uses is not rendered.
+- Files of an earlier run are not deleted. After changing a target's slides, render into an empty output folder before uploading it.
+- `slides` and `locales` under a target need version `2`; in a version `1` manifest they are errors. appitool releases that don't know them refuse version `2`, instead of rendering every slide.
 
 ## Fonts
 

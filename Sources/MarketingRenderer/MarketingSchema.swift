@@ -59,10 +59,10 @@ public enum MarketingSchema {
             return """
             Batch manifest (marketing batch): renders every slide for every locale and target to \
             <output>/<target path>/<slide name>.jpg (.png with render.format "png"). Content is merged from content, locales.<l>.content, \
-            slides[].content, slides[].locales.<l>.content, targets[].content and slides[].targets.<name>.content \
-            (objects merge, other values replace), plus the target's width and height; render settings merge \
+            slides[].content, slides[].locales.<l>.content, targets[].content, slides[].targets.<name>.content \
+            and slides[].targets.<name>.locales.<l>.content (objects merge, other values replace), plus the target's width and height; render settings merge \
             the same way. A slide's layout for a target is slides[].targets.<name>.layout, else targets[].layout, \
-            else slides[].layout. {locale} in any string becomes the locale. Relative paths resolve against the \
+            else slides[].layout. A target with slides renders only those, as 01-<slide name>.jpg and so on. {locale} in any string becomes the locale. Relative paths resolve against the \
             manifest's folder.
             """
         }
@@ -176,7 +176,7 @@ public enum MarketingSchema {
 
     private static let batchFields: [MarketingSchemaField] =
         [
-            MarketingSchemaField("version", "integer", "Must be \(MarketingBatchManifest.currentVersion)."),
+            MarketingSchemaField("version", "integer", "\(MarketingBatchManifest.supportedVersions.lowerBound) or \(MarketingBatchManifest.currentVersion). 2 is needed for targets[].slides and slides[].targets.<name>.locales."),
             MarketingSchemaField("output", "string", "Optional. Output folder; default the manifest's folder. -o overrides it."),
         ]
         + renderSettings("render")
@@ -191,12 +191,13 @@ public enum MarketingSchema {
             MarketingSchemaField("targets[].height", "integer", "\(RenderLimits.minDimension)...\(RenderLimits.maxDimension). Output height."),
             MarketingSchemaField("targets[].name", "string", "Optional, unique. Name used by slides[].targets (e.g. \"ipad\")."),
             MarketingSchemaField("targets[].layout", "string", "Optional. Layout for every slide of this target (e.g. a tablet layout); \"\" keeps each slide's."),
+            MarketingSchemaField("targets[].slides", "array", "Optional. Slide names in store order; files are numbered by position (01-<slide name>). [] renders none (warning). Default: every slide, not numbered. Needs version 2."),
         ]
         + renderSettings("targets[].render")
         + [
             MarketingSchemaField("targets[].content", "object", "Optional content keys for this target (e.g. its bezel and screenshots), over the slide's."),
             MarketingSchemaField("slides", "array", "Images per locale and target; at least one."),
-            MarketingSchemaField("slides[].name", "string", "Output file name without extension (no slashes), unique, e.g. \"01-hero\"."),
+            MarketingSchemaField("slides[].name", "string", "Output file name without extension (no slashes), unique, e.g. \"01-hero\". Without a number (\"hero\") when targets have slides."),
             MarketingSchemaField("slides[].layout", "string", "Layout JSON: file path, file:// or http(s) URL."),
         ]
         + renderSettings("slides[].render")
@@ -209,6 +210,9 @@ public enum MarketingSchema {
             MarketingSchemaField("slides[].targets.<name>.layout", "string", "Optional. Layout of this slide for the target; wins over targets[].layout."),
             MarketingSchemaField("slides[].targets.<name>.render", "object", "Optional render settings."),
             MarketingSchemaField("slides[].targets.<name>.content", "object", "Optional content keys; win over targets[].content."),
+            MarketingSchemaField("slides[].targets.<name>.locales", "object", "Optional. Locale name → entry for this slide and target (e.g. its own headline). Needs version 2."),
+            MarketingSchemaField("slides[].targets.<name>.locales.<locale>.render", "object", "Optional render settings."),
+            MarketingSchemaField("slides[].targets.<name>.locales.<locale>.content", "object", "Optional content keys; win over all others."),
         ]
 
     // MARK: - Content

@@ -101,7 +101,7 @@ private let basic = """
     }
 
     @Test(arguments: [
-        (##""version": 1"##, ##""version": 2"##, "unsupported version 2"),
+        (##""version": 1"##, ##""version": 3"##, "unsupported version 3"),
         (##""name": "02-more""##, ##""name": "01-hero""##, "slide name \"01-hero\" is used twice"),
         (##""text_color": "#000000""##, ##""text_colour": "#000000""##, "render has unknown keys text_colour"),
         (##""tr": { "content": { "header""##, ##""de": { "content": { "header""##, "has texts for \"de\""),
@@ -197,6 +197,143 @@ private let basic = """
         }
     }
 
+    /// Own slides, order and texts per target; `plain` has no `slides` and keeps the slide names.
+    private static let ownSlides = """
+    {
+      "version": 2,
+      "render": { "font": "\(TestFont.roboto.path)", "text_color": "#000000" },
+      "content": { "bg_color": "#FFFFFF" },
+      "locales": { "en": {}, "tr": {} },
+      "targets": [
+        { "name": "phone", "path": "phone/{locale}", "width": 1290, "height": 2796, "slides": ["a", "b"] },
+        { "name": "tablet", "path": "tablet/{locale}", "width": 2048, "height": 2732, "slides": ["c", " a "] },
+        { "name": "plain", "path": "plain/{locale}", "width": 1080, "height": 1920 }
+      ],
+      "slides": [
+        { "name": "a", "layout": "layout.json",
+          "locales": { "en": { "content": { "header": "Hello" } }, "tr": { "content": { "header": "Merhaba" } } },
+          "targets": { "tablet": {
+            "render": { "quality": 0.5 }, "content": { "footer": "Tablet" },
+            "locales": { "tr": { "render": { "quality": 0.7 }, "content": { "header": "Selam" } } }
+          } } },
+        { "name": "b", "layout": "layout.json" },
+        { "name": "c", "layout": "layout.json" }
+      ]
+    }
+    """
+
+    @Test func targetsRenderTheirOwnSlidesInOrder() async throws {
+        let url = try manifest(Self.ownSlides)
+        func files(_ jobs: [MarketingBatchJob]) -> Set<String> { Set(jobs.map { "\($0.target)/\($0.outputURL.lastPathComponent)" }) }
+        let english = try await MarketingBatch.plan(manifest: url.path, locales: ["en"])
+        #expect(english.count == 7)
+        #expect(files(english) == [
+            "phone/en/01-a.jpg", "phone/en/02-b.jpg", "tablet/en/01-c.jpg", "tablet/en/02-a.jpg", "plain/en/a.jpg", "plain/en/b.jpg", "plain/en/c.jpg",
+        ])
+        // Filters pick images but never renumber them.
+        let picked = try await MarketingBatch.plan(manifest: url.path, locales: ["en"], slides: ["a"], targets: ["tablet", "phone"])
+        #expect(files(picked) == ["phone/en/01-a.jpg", "tablet/en/02-a.jpg"])
+        #expect(picked.allSatisfy { $0.slide == "a" })
+    }
+
+    @Test func slideTargetLocalesWinOverEverythingElse() async throws {
+        let jobs = try await MarketingBatch.plan(manifest: try manifest(Self.ownSlides).path, slides: ["a"])
+        func job(_ target: String) throws -> MarketingBatchJob { try #require(jobs.first { $0.target == target }) }
+        let turkish = try job("tablet/tr"), english = try job("tablet/en"), phone = try job("phone/tr")
+        #expect(turkish.content.header.plainText == "Selam" && turkish.content.footer.plainText == "Tablet" && turkish.options.jpegQuality == 0.7)
+        #expect(english.content.header.plainText == "Hello" && english.options.jpegQuality == 0.5)
+        #expect(phone.content.header.plainText == "Merhaba" && phone.content.footer.plainText.isEmpty && phone.options.jpegQuality == 0.9)
+    }
+
+    @Test func slideTargetLocalesNeedVersion2() async throws {
+        let json = basic.replacingOccurrences(of: #""content": { "footer": "More" } }"#, with: #""targets": { "phone": { "locales": { "en": {} } } } }"#)
+            .replacingOccurrences(of: #"{ "path": "google/{locale}/phone""#, with: #"{ "name": "phone", "path": "google/{locale}/phone""#)
+        #expect(json.contains(#""locales": { "en": {} } } } }"#) && json.contains(#""name": "phone""#))
+        let version1 = try manifest(json)
+        await #expect {
+            _ = try await MarketingBatch.plan(manifest: version1.path)
+        } throws: { error in
+            guard case .invalidManifest(let message) = error as? MarketingRenderError else { return false }
+            return message.contains("slide \"02-more\": targets.<name>.locales needs \"version\": 2")
+        }
+        let version2 = try manifest(json.replacingOccurrences(of: #""version": 1"#, with: #""version": 2"#))
+        #expect(try await MarketingBatch.plan(manifest: version2.path).count == 8)
+    }
+
+    @Test func emptySlidesListRendersNothingAndWarns() async throws {
+        let url = try manifest(Self.ownSlides.replacingOccurrences(of: #""slides": ["a", "b"]"#, with: #""slides": []"#))
+        var warnings: [String] = []
+        let jobs = try await MarketingBatch.plan(manifest: url.path, locales: ["en"]) { warnings.append($0) }
+        #expect(Set(jobs.map(\.target)) == ["tablet/en", "plain/en"])
+        #expect(warnings == ["target \"phone\" has an empty slides list; nothing is rendered for it"])
+        // Not chosen: no warning. Only the empty one: nothing to render.
+        warnings = []
+        _ = try await MarketingBatch.plan(manifest: url.path, targets: ["tablet"]) { warnings.append($0) }
+        #expect(warnings.isEmpty)
+        await #expect(throws: MarketingRenderError.self) { _ = try await MarketingBatch.plan(manifest: url.path, targets: ["phone"]) }
+    }
+
+    /// Editors may keep keys of their own in the manifest.
+    @Test func unknownKeysAreIgnored() async throws {
+        let json = Self.ownSlides
+            .replacingOccurrences(of: ##""content": { "bg_color": "#FFFFFF" }"##, with: ##""content": { "bg_color": "#FFFFFF", "panorama": { "x": 1 }, "baked": true, "across": [1] }"##)
+            .replacingOccurrences(of: #""slides": ["a", "b"] }"#, with: #""slides": ["a", "b"], "link": "x", "base": { "content": { "bg_color": 5 }, "render": { "qualty": 1 } } }"#)
+            .replacingOccurrences(of: #"{ "name": "b","#, with: #"{ "name": "b", "row": "r1", "sync": ["header"], "own": { "content": 1, "render": { "qualty": 1 } },"#)
+        for key in ["panorama", "baked", "across", "link", "base", "row", "sync", "own"] { #expect(json.contains("\"\(key)\"")) }
+        let changed = try await MarketingBatch.plan(manifest: try manifest(json).path)
+        let plain = try await MarketingBatch.plan(manifest: try manifest(Self.ownSlides).path)
+        #expect(changed.map(\.target) == plain.map(\.target) && changed.map(\.content) == plain.map(\.content))
+        #expect(changed.map(\.outputURL.lastPathComponent) == plain.map(\.outputURL.lastPathComponent))
+    }
+
+    @Test func numbersKeepTwoDigitsAndUnusedSlidesAreNotLoaded() async throws {
+        let names = (1...10).map { "s\($0)" }
+        let slides = names.map { "{ \"name\": \"\($0)\", \"layout\": \"layout.json\" }" } + ["{ \"name\": \"unused\", \"layout\": \"missing.json\" }"]
+        let list = names.map { "\"\($0)\"" }.joined(separator: ", ")
+        let url = try manifest("""
+        {
+          "version": 2, "render": { "font": "\(TestFont.roboto.path)" }, "content": { "bg_color": "#FFFFFF" }, "locales": { "en": {} },
+          "targets": [{ "path": "phone/{locale}", "width": 1290, "height": 2796, "slides": [\(list)] }],
+          "slides": [\(slides.joined(separator: ", "))]
+        }
+        """)
+        let jobs = try await MarketingBatch.plan(manifest: url.path)
+        #expect(jobs.count == 10)
+        #expect(jobs.first?.outputURL.lastPathComponent == "01-s1.jpg" && jobs.last?.outputURL.lastPathComponent == "10-s10.jpg")
+    }
+
+    @Test(arguments: [
+        (##""version": 2"##, ##""version": 1"##, "target phone/{locale}: slides needs \"version\": 2"),
+        (##""slides": ["a", "b"]"##, ##""slides": ["a", "x"]"##, "slides names \"x\", which is not in the manifest's slides"),
+        (##""slides": ["a", "b"]"##, ##""slides": ["a", "a"]"##, "slides names \"a\" twice"),
+        (##""locales": { "tr": { "render""##, ##""locales": { "de": { "render""##, "has texts for \"de\" in targets.tablet"),
+        (##""quality": 0.7"##, ##""qualty": 0.7"##, "targets.tablet.locales.tr.render has unknown keys qualty"),
+    ])
+    func invalidSlidesPerTargetFailBeforeRendering(_ change: (from: String, to: String, message: String)) async throws {
+        #expect(Self.ownSlides.contains(change.from))
+        let url = try manifest(Self.ownSlides.replacingOccurrences(of: change.from, with: change.to))
+        await #expect {
+            _ = try await MarketingBatch.plan(manifest: url.path)
+        } throws: { error in
+            guard case .invalidManifest(let message) = error as? MarketingRenderError else { return false }
+            return message.contains(change.message)
+        }
+    }
+
+    @Test(arguments: [
+        ([String](), ["watch"], "target \"watch\" is not in the manifest (phone, plain, tablet)"),
+        (["c"], ["phone"], "nothing to render"),
+    ])
+    func targetFilterErrors(_ filter: (slides: [String], targets: [String], message: String)) async throws {
+        let url = try manifest(Self.ownSlides)
+        await #expect {
+            _ = try await MarketingBatch.plan(manifest: url.path, slides: filter.slides, targets: filter.targets)
+        } throws: { error in
+            guard case .invalidManifest(let message) = error as? MarketingRenderError else { return false }
+            return message.contains(filter.message)
+        }
+    }
+
     @Test func unknownFilterNamesAreErrors() async throws {
         let url = try manifest(basic)
         await #expect(throws: MarketingRenderError.self) { _ = try await MarketingBatch.plan(manifest: url.path, locales: ["de"]) }
@@ -207,5 +344,7 @@ private let basic = """
         _ = try MarketingBatchManifest.decode(from: Data(MarketingBatchManifest.template.utf8))
         let jobs = try await MarketingBatch.plan(manifest: marketingExamplesRoot.appendingPathComponent("examples/batch-manifest.json").path)
         #expect(jobs.count == 8)
+        let own = try await MarketingBatch.plan(manifest: marketingExamplesRoot.appendingPathComponent("examples/slides-per-target-manifest.json").path)
+        #expect(own.count == 8)
     }
 }
