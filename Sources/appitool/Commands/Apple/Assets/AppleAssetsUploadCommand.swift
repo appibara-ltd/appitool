@@ -249,7 +249,7 @@ struct AppleAssetsUploadCommand: BaseCommand {
         var existingBySlot: [Int: [AssetLibraryPlacementInfo]] = [:]
         for (index, item) in resolvedBatches.enumerated() {
             let existing = try await service.fetchPlacements(
-                localizationId: item.localization.id,
+                parent: .versionLocalization(item.localization.id),
                 placementTypes: [item.batch.type.placementType],
                 placementGroup: item.batch.type.placementGroup
             )
@@ -284,7 +284,7 @@ struct AppleAssetsUploadCommand: BaseCommand {
                 let placement = try await ScreenshotPlacementOperations.uploadAndPlace(
                     file: file,
                     slot: batch.type,
-                    localizationId: localization.id,
+                    parent: .versionLocalization(localization.id),
                     assetLibraryId: assetLibraryId,
                     waitProcessing: waitProcessing,
                     service: service
@@ -373,7 +373,7 @@ struct AppleAssetsUploadCommand: BaseCommand {
             let directory = slot.file.deletingLastPathComponent()
             let placements: [AssetLibraryPlacementInfo]
             if let localization {
-                placements = try await service.fetchPlacements(localizationId: localization.id, placementTypes: [slot.type.placementType])
+                placements = try await service.fetchPlacements(parent: .versionLocalization(localization.id), placementTypes: [slot.type.placementType])
             } else {
                 placements = []
             }

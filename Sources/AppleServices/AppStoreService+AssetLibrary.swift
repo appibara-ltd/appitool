@@ -26,6 +26,24 @@ package struct AssetLibraryPlacementInfo: Sendable, Equatable {
     package let image: AssetLibraryImageInfo?
 }
 
+/// The localization a placement belongs to.
+package enum PlacementParent: Sendable, Equatable {
+    /// A localization of an App Store version (`appStoreVersionLocalizations`).
+    case versionLocalization(String)
+    /// A localization of a custom product page version (`appCustomProductPageLocalizations`).
+    case productPageLocalization(String)
+
+    var versionLocalizationId: String? {
+        if case .versionLocalization(let id) = self { return id }
+        return nil
+    }
+
+    var productPageLocalizationId: String? {
+        if case .productPageLocalization(let id) = self { return id }
+        return nil
+    }
+}
+
 /// An image spec from `appAssetLibraryRefData`.
 package struct AssetLibraryImageSpec: Sendable, Equatable {
     package let specId: String?
@@ -113,29 +131,49 @@ extension AppStoreService {
         return body.data.id
     }
 
-    /// Lists placements on an App Store version localization in display order (`placementGroupPosition`), including
-    /// their images. Optionally filtered by placement types and one placement group.
+    /// Lists placements on a localization in display order (`placementGroupPosition`), including their images.
+    /// Optionally filtered by placement types and one placement group.
     package func fetchPlacements(
-        localizationId: String,
+        parent: PlacementParent,
         placementTypes: [Components.Schemas.AppAssetLibraryPlacementType],
         placementGroup: String? = nil
     ) async throws -> [AssetLibraryPlacementInfo] {
-        typealias Query = Operations.appStoreVersionLocalizations_placements_getToManyRelated.Input.Query
-        let typeFilter = placementTypes.compactMap { Query.filter_lbrack_placementType_rbrack_PayloadPayload(rawValue: $0.rawValue) }
-
-        let response = try await execute {
-            try await client.appStoreVersionLocalizations_placements_getToManyRelated(
-                path: .init(id: localizationId),
-                query: .init(
-                    filter_lbrack_placementType_rbrack_: typeFilter.isEmpty ? nil : typeFilter,
-                    filter_lbrack_placementGroup_rbrack_: placementGroup.map { [$0] },
-                    sort: [.placementGroupPosition],
-                    limit: 200,
-                    include: [.image]
+        let page: Components.Schemas.AppAssetLibraryPlacementsResponse?
+        switch parent {
+        case .versionLocalization(let id):
+            typealias Query = Operations.appStoreVersionLocalizations_placements_getToManyRelated.Input.Query
+            let typeFilter = placementTypes.compactMap { Query.filter_lbrack_placementType_rbrack_PayloadPayload(rawValue: $0.rawValue) }
+            let response = try await execute {
+                try await client.appStoreVersionLocalizations_placements_getToManyRelated(
+                    path: .init(id: id),
+                    query: .init(
+                        filter_lbrack_placementType_rbrack_: typeFilter.isEmpty ? nil : typeFilter,
+                        filter_lbrack_placementGroup_rbrack_: placementGroup.map { [$0] },
+                        sort: [.placementGroupPosition],
+                        limit: 200,
+                        include: [.image]
+                    )
                 )
-            )
+            }
+            if case .ok(let ok) = response, case .json(let body) = ok.body { page = body } else { page = nil }
+        case .productPageLocalization(let id):
+            typealias Query = Operations.appCustomProductPageLocalizations_placements_getToManyRelated.Input.Query
+            let typeFilter = placementTypes.compactMap { Query.filter_lbrack_placementType_rbrack_PayloadPayload(rawValue: $0.rawValue) }
+            let response = try await execute {
+                try await client.appCustomProductPageLocalizations_placements_getToManyRelated(
+                    path: .init(id: id),
+                    query: .init(
+                        filter_lbrack_placementType_rbrack_: typeFilter.isEmpty ? nil : typeFilter,
+                        filter_lbrack_placementGroup_rbrack_: placementGroup.map { [$0] },
+                        sort: [.placementGroupPosition],
+                        limit: 200,
+                        include: [.image]
+                    )
+                )
+            }
+            if case .ok(let ok) = response, case .json(let body) = ok.body { page = body } else { page = nil }
         }
-        guard case .ok(let ok) = response, case .json(let body) = ok.body else {
+        guard let body = page else {
             return []
         }
 
@@ -254,14 +292,19 @@ extension AppStoreService {
     }
 
     /// Sets the display order of one placement group on a localization (`placementIds` first → shown first).
-    package func orderPlacements(localizationId: String, placementGroup: String, placementIds: [String]) async throws {
+    package func orderPlacements(parent: PlacementParent, placementGroup: String, placementIds: [String]) async throws {
         let payload = Components.Schemas.AppAssetLibraryPlacementOrderingRequestCreateRequest(
             data: .init(
                 _type: .appAssetLibraryPlacementOrderingRequests,
                 attributes: .init(placementGroup: placementGroup),
                 relationships: .init(
                     orderedPlacements: .init(data: placementIds.map { .init(_type: .appAssetLibraryPlacements, id: $0) }),
-                    appStoreVersionLocalization: .init(data: .init(_type: .appStoreVersionLocalizations, id: localizationId))
+                    appStoreVersionLocalization: parent.versionLocalizationId.map {
+                        .init(data: .init(_type: .appStoreVersionLocalizations, id: $0))
+                    },
+                    appCustomProductPageLocalization: parent.productPageLocalizationId.map {
+                        .init(data: .init(_type: .appCustomProductPageLocalizations, id: $0))
+                    }
                 )
             )
         )
@@ -273,11 +316,11 @@ extension AppStoreService {
         }
     }
 
-    /// Places an Asset Library image on an App Store version localization. Screenshot placements need the device
+    /// Places an Asset Library image on a localization. Screenshot placements need the device
     /// slot's `placementGroup` (e.g. `IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE`); header / search placements have none.
     package func createPlacement(
         imageId: String,
-        localizationId: String,
+        parent: PlacementParent,
         placementType: Components.Schemas.AppAssetLibraryPlacementType,
         placementGroup: String? = nil
     ) async throws -> AssetLibraryPlacementInfo {
@@ -287,7 +330,12 @@ extension AppStoreService {
                 attributes: .init(placementType: placementType, placementGroup: placementGroup),
                 relationships: .init(
                     image: .init(data: .init(_type: .appAssetLibraryImages, id: imageId)),
-                    appStoreVersionLocalization: .init(data: .init(_type: .appStoreVersionLocalizations, id: localizationId))
+                    appStoreVersionLocalization: parent.versionLocalizationId.map {
+                        .init(data: .init(_type: .appStoreVersionLocalizations, id: $0))
+                    },
+                    appCustomProductPageLocalization: parent.productPageLocalizationId.map {
+                        .init(data: .init(_type: .appCustomProductPageLocalizations, id: $0))
+                    }
                 )
             )
         )

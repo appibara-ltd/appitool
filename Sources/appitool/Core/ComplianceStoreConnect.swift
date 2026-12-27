@@ -68,7 +68,7 @@ struct ComplianceStoreConnect {
             await Self.attempt { () async throws -> [StoreConnectListing.LocaleScreenshots] in
                 var counts: [StoreConnectListing.LocaleScreenshots] = []
                 for localization in localizations {
-                    let placements = try await service.fetchPlacements(localizationId: localization.id, placementTypes: [.APP_SCREENSHOT])
+                    let placements = try await service.fetchPlacements(parent: .versionLocalization(localization.id), placementTypes: [.APP_SCREENSHOT])
                     counts.append(.init(locale: localization.attributes?.locale ?? localization.id, count: placements.count))
                 }
                 return counts.sorted { $0.locale < $1.locale }

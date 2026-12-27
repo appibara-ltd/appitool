@@ -533,7 +533,7 @@ struct StoreScreenshotsTests {
         let service = try makeAppleService(transport: transport)
 
         _ = try await service.fetchPlacements(
-            localizationId: "loc-1",
+            parent: .versionLocalization("loc-1"),
             placementTypes: [.APP_SCREENSHOT],
             placementGroup: "IPHONE_DUO_PROFILE"
         )
@@ -541,7 +541,7 @@ struct StoreScreenshotsTests {
         #expect(query.contains("sort=placementGroupPosition"))
         #expect(query.contains("filter%5BplacementGroup%5D=IPHONE_DUO_PROFILE") || query.contains("filter[placementGroup]=IPHONE_DUO_PROFILE"))
 
-        try await service.orderPlacements(localizationId: "loc-1", placementGroup: "IPHONE_DUO_PROFILE", placementIds: ["b", "a"])
+        try await service.orderPlacements(parent: .versionLocalization("loc-1"), placementGroup: "IPHONE_DUO_PROFILE", placementIds: ["b", "a"])
         #expect(transport.capturedRequests[1].operationID == "appAssetLibraryPlacementOrderingRequests_createInstance")
         let body = try decodeJSON(transport.capturedRequests[1].bodyData)
         let data = try #require(body["data"] as? [String: Any])

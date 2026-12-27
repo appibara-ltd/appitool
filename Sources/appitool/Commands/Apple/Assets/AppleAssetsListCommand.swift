@@ -69,7 +69,7 @@ struct AppleAssetsListCommand: BaseCommand {
                 let locName = loc.attributes?.locale ?? loc.id
                 let grouped = try await ScreenshotPlacementOperations.grouped(
                     service: service,
-                    localizationId: loc.id,
+                    parent: .versionLocalization(loc.id),
                     slot: slot?.screenshotSlot
                 )
                 for (screenshotSlot, placements) in grouped.slots {
@@ -124,7 +124,7 @@ struct AppleAssetsListCommand: BaseCommand {
         var total = 0
         for loc in localizations {
             let locName = loc.attributes?.locale ?? loc.id
-            let placements = try await service.fetchPlacements(localizationId: loc.id, placementTypes: typeFilter)
+            let placements = try await service.fetchPlacements(parent: .versionLocalization(loc.id), placementTypes: typeFilter)
             Log("\n  [\(locName)] ".cyan.bold + "\(placements.count) placement(s)".dim)
             for placement in placements {
                 total += 1

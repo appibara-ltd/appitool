@@ -224,11 +224,11 @@ enum ScreenshotPlacementOperations {
     /// appitool does not know are returned under `unknownGroups` (by group name).
     static func grouped(
         service: AppStoreService,
-        localizationId: String,
+        parent: PlacementParent,
         slot: AppleScreenshotSlot? = nil
     ) async throws -> (slots: [(slot: AppleScreenshotSlot, placements: [AssetLibraryPlacementInfo])], unknownGroups: [String: Int]) {
         let placements = try await service.fetchPlacements(
-            localizationId: localizationId,
+            parent: parent,
             placementTypes: slot.map { [$0.placementType] } ?? placementTypes,
             placementGroup: slot?.placementGroup
         )
@@ -246,11 +246,11 @@ enum ScreenshotPlacementOperations {
         return (order.map { ($0, bySlot[$0] ?? []) }, unknown)
     }
 
-    /// Uploads `file` into the Asset Library as a screenshot and places it at the end of `slot` on `localizationId`.
+    /// Uploads `file` into the Asset Library as a screenshot and places it at the end of `slot` on `parent`.
     static func uploadAndPlace(
         file: URL,
         slot: AppleScreenshotSlot,
-        localizationId: String,
+        parent: PlacementParent,
         assetLibraryId: String,
         waitProcessing: Bool,
         service: AppStoreService
@@ -263,7 +263,7 @@ enum ScreenshotPlacementOperations {
         )
         return try await service.createPlacement(
             imageId: image.id,
-            localizationId: localizationId,
+            parent: parent,
             placementType: slot.placementType,
             placementGroup: slot.placementGroup
         )
@@ -283,7 +283,7 @@ enum CreativeAssetOperations {
         for localization in localizations {
             let locale = localization.attributes?.locale ?? localization.id
             let placements = try await service.fetchPlacements(
-                localizationId: localization.id,
+                parent: .versionLocalization(localization.id),
                 placementTypes: types.map(\.placementType)
             )
             for placement in placements {
@@ -305,19 +305,19 @@ enum CreativeAssetOperations {
     ) async throws -> AssetLibraryPlacementInfo {
         let locale = localization.attributes?.locale ?? localization.id
         let label = "[\(locale) | \(type.rawValue)]"
-        let existing = try await service.fetchPlacements(localizationId: localization.id, placementTypes: [type.placementType])
+        let existing = try await service.fetchPlacements(parent: .versionLocalization(localization.id), placementTypes: [type.placementType])
             .filter { $0.imageId != image.id }
 
         let placement: AssetLibraryPlacementInfo
         do {
-            placement = try await service.createPlacement(imageId: image.id, localizationId: localization.id, placementType: type.placementType)
+            placement = try await service.createPlacement(imageId: image.id, parent: .versionLocalization(localization.id), placementType: type.placementType)
         } catch {
             guard !existing.isEmpty else { throw error }
             Log("  🟡 \(label) could not add a second placement (\(error.localizedDescription)); replacing the existing one first.".yellow)
             for old in existing {
                 try await service.deletePlacement(id: old.id)
             }
-            let retried = try await service.createPlacement(imageId: image.id, localizationId: localization.id, placementType: type.placementType)
+            let retried = try await service.createPlacement(imageId: image.id, parent: .versionLocalization(localization.id), placementType: type.placementType)
             Log("  ✅ \(label) placed \(image.fileName ?? image.id) [Placement: \(retried.id), State: \(retried.state ?? "-")]".green)
             return retried
         }

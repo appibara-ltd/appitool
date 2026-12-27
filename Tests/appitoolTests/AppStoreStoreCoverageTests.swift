@@ -470,7 +470,7 @@ struct AppStoreServiceAssetLibraryCoverageTests {
                 .ok(ASCStub.list([placement, bare], included: [image, localization])),
                 ASCStub.undocumented)
         let service = try ASCStub.service(router)
-        let result = try await service.fetchPlacements(localizationId: "loc-1", placementTypes: [])
+        let result = try await service.fetchPlacements(parent: .versionLocalization("loc-1"), placementTypes: [])
         #expect(result.count == 2)
         #expect(result[0].imageId == "img1")
         #expect(result[0].image?.templateUrl == "https://cdn/{w}x{h}.{f}")
@@ -480,7 +480,7 @@ struct AppStoreServiceAssetLibraryCoverageTests {
         #expect(result[1].image == nil)
         #expect(result[1].placementType == .PRODUCT_PAGE_HEADER_ASSET)
         #expect(router.log.requests[0].query.contains("placementType") == false)
-        #expect(try await service.fetchPlacements(localizationId: "loc-1", placementTypes: [.APP_SCREENSHOT]).isEmpty)
+        #expect(try await service.fetchPlacements(parent: .versionLocalization("loc-1"), placementTypes: [.APP_SCREENSHOT]).isEmpty)
     }
 
     @Test("fetchAssetLibraryImage decodes one image and rejects unexpected responses")
@@ -604,9 +604,9 @@ struct AppStoreServiceAssetLibraryCoverageTests {
             .on("DELETE", "appAssetLibraryPlacements_deleteInstance", ASCStub.undocumented)
         let service = try ASCStub.service(router)
         await #expect(throws: AppStoreServiceError.self) {
-            try await service.orderPlacements(localizationId: "loc", placementGroup: "G", placementIds: ["a"])
+            try await service.orderPlacements(parent: .versionLocalization("loc"), placementGroup: "G", placementIds: ["a"])
         }
-        let placement = try await service.createPlacement(imageId: "img1", localizationId: "loc", placementType: .APP_SCREENSHOT, placementGroup: "G")
+        let placement = try await service.createPlacement(imageId: "img1", parent: .versionLocalization("loc"), placementType: .APP_SCREENSHOT, placementGroup: "G")
         #expect(placement.id == "pl1")
         #expect(placement.placementType == .APP_SCREENSHOT)
         #expect(placement.placementGroup == "G")
@@ -615,9 +615,42 @@ struct AppStoreServiceAssetLibraryCoverageTests {
         let attrs = ASCStub.dataAttrs(router.log.requests[1])
         #expect(attrs["placementGroup"] as? String == "G")
         await #expect(throws: AppStoreServiceError.self) {
-            _ = try await service.createPlacement(imageId: "img1", localizationId: "loc", placementType: .PRODUCT_PAGE_HEADER_ASSET)
+            _ = try await service.createPlacement(imageId: "img1", parent: .versionLocalization("loc"), placementType: .PRODUCT_PAGE_HEADER_ASSET)
         }
         #expect(try await service.deletePlacement(id: "pl1") == false)
+    }
+
+    @Test("Placements of a custom product page use its localization, never the App Store version's")
+    func productPagePlacements() async throws {
+        let placement = ASCStub.res(
+            "appAssetLibraryPlacements", "pl1", #"{"placementType":"APP_SCREENSHOT","placementGroup":"G"}"#,
+            rel: #"{"image":{"data":{"type":"appAssetLibraryImages","id":"img1"}}}"#
+        )
+        let router = StubRouter()
+            .on("GET", "appCustomProductPageLocalizations_placements_getToManyRelated",
+                .ok(ASCStub.list([placement], included: [imageJSON("img1", state: "COMPLETE")])),
+                ASCStub.undocumented)
+            .on("POST", "appAssetLibraryPlacements_createInstance", ASCStub.created(ASCStub.single(placement)))
+            .on("POST", "appAssetLibraryPlacementOrderingRequests_createInstance",
+                ASCStub.created(ASCStub.single(ASCStub.res("appAssetLibraryPlacementOrderingRequests", "ord1", "{}"))))
+        let service = try ASCStub.service(router)
+        let parent = PlacementParent.productPageLocalization("page-loc")
+
+        let listed = try await service.fetchPlacements(parent: parent, placementTypes: [.APP_SCREENSHOT], placementGroup: "G")
+        #expect(listed.map(\.id) == ["pl1"] && listed.first?.image?.id == "img1")
+        #expect(router.log.requests[0].path.contains("/v1/appCustomProductPageLocalizations/page-loc/placements"))
+        #expect(router.log.requests[0].query.contains("sort=placementGroupPosition"))
+        #expect(try await service.fetchPlacements(parent: parent, placementTypes: []).isEmpty)
+
+        _ = try await service.createPlacement(imageId: "img1", parent: parent, placementType: .APP_SCREENSHOT, placementGroup: "G")
+        try await service.orderPlacements(parent: parent, placementGroup: "G", placementIds: ["pl1"])
+        let posts = router.log.requests.filter { $0.method == "POST" }
+        #expect(posts.count == 2)
+        for request in posts {
+            let body = request.bodyString
+            #expect(body.contains("appCustomProductPageLocalization") && body.contains("page-loc"))
+            #expect(!body.contains("appStoreVersionLocalization"))
+        }
     }
 
     @Test("fetchAssetLibraryImageSpecs and fetchAssetLibraryReference flatten ref data")

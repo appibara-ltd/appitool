@@ -90,7 +90,7 @@ struct AppleScreenshotSyncTask {
             let remoteIds: [String]
             if let localization = target.localization {
                 remoteIds = try await service.fetchPlacements(
-                    localizationId: localization.id,
+                    parent: .versionLocalization(localization.id),
                     placementTypes: [slot.placementType],
                     placementGroup: slot.placementGroup
                 ).map(\.id)
@@ -192,7 +192,7 @@ struct AppleScreenshotSyncTask {
             return try await ScreenshotPlacementOperations.uploadAndPlace(
                 file: file,
                 slot: slot,
-                localizationId: localizationId,
+                parent: .versionLocalization(localizationId),
                 assetLibraryId: assetLibraryId,
                 waitProcessing: waitProcessing,
                 service: service
@@ -240,13 +240,13 @@ struct AppleScreenshotSyncTask {
         // 3. Apply file-name order (untracked remote screenshots stay at the end).
         let desiredOrder = finalIds + set.plan.unmanagedRemoteIds
         let currentOrder = try await service.fetchPlacements(
-            localizationId: localizationId,
+            parent: .versionLocalization(localizationId),
             placementTypes: [slot.placementType],
             placementGroup: slot.placementGroup
         ).map(\.id)
         if currentOrder != desiredOrder {
             try await service.orderPlacements(
-                localizationId: localizationId,
+                parent: .versionLocalization(localizationId),
                 placementGroup: slot.placementGroup,
                 placementIds: desiredOrder
             )

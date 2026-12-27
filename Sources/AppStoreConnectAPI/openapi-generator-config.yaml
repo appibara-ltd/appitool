@@ -50,6 +50,7 @@ filter:
     - /v1/appAssetLibraryPlacements/{id}
     - /v1/appAssetLibraryPlacementOrderingRequests
     - /v1/appStoreVersionLocalizations/{id}/placements
+    - /v1/appCustomProductPageLocalizations/{id}/placements
     - /v1/appAssetLibraryRefData
     - /v1/apps/{id}/inAppPurchasesV2
     - /v1/apps/{id}/subscriptionGroups

@@ -85,7 +85,7 @@ struct AppleAssetsDownloadCommand: BaseCommand {
         var items: [DownloadItem] = []
         for loc in localizations where includeScreenshots {
             let locName = loc.attributes?.locale ?? loc.id
-            let grouped = try await ScreenshotPlacementOperations.grouped(service: service, localizationId: loc.id, slot: screenshotSlot)
+            let grouped = try await ScreenshotPlacementOperations.grouped(service: service, parent: .versionLocalization(loc.id), slot: screenshotSlot)
             for (group, count) in grouped.unknownGroups {
                 Log("  🟡 Skipped \(count) screenshot(s) in \(locName)/\(group): device slot not supported by appitool yet.".yellow)
             }

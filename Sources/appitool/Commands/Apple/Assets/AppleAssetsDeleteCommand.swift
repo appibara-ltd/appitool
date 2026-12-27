@@ -80,7 +80,7 @@ struct AppleAssetsDeleteCommand: DestructiveCommand {
         if includeScreenshots {
             let grouped = try await ScreenshotPlacementOperations.grouped(
                 service: service,
-                localizationId: localization.id,
+                parent: .versionLocalization(localization.id),
                 slot: slot?.screenshotSlot
             )
             for (screenshotSlot, placements) in grouped.slots {
