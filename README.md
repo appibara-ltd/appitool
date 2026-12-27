@@ -21,7 +21,7 @@ Full documentation: **[appitool.appibara.com](https://appitool.appibara.com/)** 
 - **Release pipeline (`flow`):** a 7-stage pipeline (`setup` ➔ `prebuild` ➔ `build` ➔ `postbuild` ➔ `prerelease` ➔ `release` ➔ `postrelease`) for iOS and Android, with automatic build number increments, optional `--app-version` / `--build-number` overrides, and a check that stops App Store releases of an already released version.
 - **Distribution:** TestFlight / App Store Connect, the Google Play internal track, and Firebase App Distribution.
 - **Git-backed code signing (`match`):** encrypted sync of iOS certificates and profiles and Android keystores through a private Git repository (Fastlane Match V1/V2 compatible), plus Android keystore creation without `keytool`.
-- **Store and Firebase management:** App Store Connect apps, versions, identifiers, capabilities, profiles, certificates, devices, users, invitations, store assets, and listing metadata; Google Play store assets, listing text, users, and invitations; Firebase apps, App Distribution releases and groups, Auth users, and Cloud Firestore.
+- **Store and Firebase management:** App Store Connect apps, versions, identifiers, capabilities, profiles, certificates, devices, users, invitations, store assets, custom product pages, and listing metadata; Google Play store assets, listing text, users, and invitations; Firebase apps, App Distribution releases and groups, Auth users, and Cloud Firestore.
 - **Build provenance:** `flow --attest` signs SLSA provenance for the built artifact with Sigstore (keyless in GitHub Actions, or with your own key), and `attestation verify` checks it.
 - **Marketing images (`marketing`):** renders store screenshots with headlines (styled spans: mixed fonts, sizes, weights, colors, opacity), tags, laurels, phone frames, drop shadows, color emoji, and right-to-left text from a layout JSON and a content JSON, one at a time or in batches straight into the store upload folders, with the same output on macOS and Linux.
 - **Notifications:** Slack (webhook or bot token) and KokoNo, with optional end-to-end encryption.
@@ -151,7 +151,7 @@ Run `appitool -h` or `appitool <command> [<subcommand> ...] -h` for the live opt
 | `firebase` | `apps`, `fingerprints`, `releases`, `groups`, `users`, `firestore` | Manages Firebase apps, App Distribution, Auth users, and Cloud Firestore. |
 | `inspect` | — | Shows local iOS and Android identifiers, versions, build numbers, and flavors (`--json` available). |
 | `fonts` | — | Shows the names inside font files (family, style, PostScript name, React Native `fontFamily`), flags fonts Apple designs and, with `apple-fonts.yaml`, shows where iOS, macOS and tvOS offer each font (`--json` available). |
-| `marketing` | `render`, `batch`, `schema`, `template`, `validate` | Renders store marketing images from a layout JSON and a content JSON, one at a time or as a batch (slides × locales × sizes). |
+| `marketing` | `render`, `batch`, `schema`, `template`, `validate` | Renders store marketing images from a layout JSON and a content JSON, one at a time or as a batch (slides × locales × sizes, with own slides per size). |
 | `clean` | — | Removes cached builds, Xcode DerivedData, and downloaded store assets under `~/.appitool`. |
 | `notes` | — | Generates release notes from Git conventional commits. |
 | `slack` | — | Sends a Slack message through a webhook or a bot token. |
@@ -219,6 +219,8 @@ See [Code signing (Match)](https://appitool.appibara.com/guide/code-signing-matc
 ```bash
 appitool apple apps list -b com.example.app
 appitool apple assets upload -b com.example.app --locale en-US -t iphone-67 -f ./screenshots/ios/en-US/
+appitool apple product-pages create -b com.example.app -n "Winter" --deep-link "myapp://winter"
+appitool apple assets upload -b com.example.app --product-page "Winter" --replace -f ./store/apple
 appitool google assets upload --package-name com.example.app --locale en-US -t phone -f ./screenshots/android/en-US/
 appitool firebase releases list -p ios -l 10
 appitool firebase firestore query --path users -w 'status == active'
@@ -229,6 +231,7 @@ appitool firebase firestore query --path users -w 'status == active'
 ```bash
 appitool inspect -p ios -c Release --json
 appitool marketing render --layout layout.json --content promo.json --font Roboto.ttf -o promo.jpg
+appitool marketing batch -f marketing.json -o ./store
 appitool clean --derived-data --dry-run
 appitool notes --from v0.8.0 --to v0.9.0 -o CHANGELOG_DRAFT.md
 appitool slack -m "Build completed successfully."

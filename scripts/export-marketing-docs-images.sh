@@ -26,7 +26,7 @@ done
 for target in iphone-69 iphone-61 ipad-pro-129 android-phone; do
   IMAGES+=("sets/inkwell/en-US/$target/01-hero.jpg|targets-$target.jpg")
 done
-for name in 03-hero 04-classic-every-key 07-span-colors-opacity 14-two-phones-per-image-bezel \
+for name in 03-hero 04-classic-every-key 07-span-colors-opacity 47-named-fonts 14-two-phones-per-image-bezel 46-angled-frames \
   15-three-phones-mixed-frames 16-frameless-corners 31-bleed-tilted 21-arabic-rtl 24-cjk 20-emoji \
   40-gradient-linear 41-gradient-radial 42-gradient-scrim-above-image 44-gradient-hard-stops \
   29-tablet 30-landscape; do

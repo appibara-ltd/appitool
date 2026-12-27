@@ -3,7 +3,7 @@
 Renders store marketing images (App Store / Google Play screenshots with a headline, tags, a phone frame and a footer) as JPEG or PNG. Two JSON files describe an image:
 
 - **Layout** (`--layout`): where everything goes: the reference canvas, the header, tags, image and footer slots, font sizes and weights. Reusable across apps and languages.
-- **Content** (`--content`): what goes there: output size, texts (plain or styled spans), screenshots, background, phone frames and laurel images.
+- **Content** (`--content`): what goes there: output size, texts (plain, or styled spans with their own font, size, weight and color), screenshots, background, phone frames and laurel images.
 
 `marketing batch` renders many images at once (slides × locales × sizes) from one manifest, straight into the `<locale>/<type>/` folders `apple assets upload` and `google assets upload` read.
 
@@ -209,14 +209,16 @@ Batch manifests in `examples/marketing/sets/`, 5 slides each, rendered per local
 
 ### Layouts and content
 
-Phones and frames: a centered hero with laurel tags and a drop shadow; every content key; span colors and opacity; two tilted phones with a per-image bezel; a fan of three (default bezel, per-image bezel, frameless); frameless screenshots with `corner_radius`; tilted phones bleeding off the canvas.
+Phones and frames: a centered hero with laurel tags and a drop shadow; every content key; span colors and opacity; a [named font](#named-fonts) for single words and the footer, with a larger number (`scale`); two tilted phones with a per-image bezel; two phones seen at an angle; a fan of three (default bezel, per-image bezel, frameless); frameless screenshots with `corner_radius`; tilted phones bleeding off the canvas.
 
 <div class="marketing-strip">
 
 ![Hero](/marketing/gallery/case-03-hero.jpg)
 ![Every key](/marketing/gallery/case-04-classic-every-key.jpg)
 ![Span colors and opacity](/marketing/gallery/case-07-span-colors-opacity.jpg)
+![Named fonts](/marketing/gallery/case-47-named-fonts.jpg)
 ![Two phones](/marketing/gallery/case-14-two-phones-per-image-bezel.jpg)
+![Angled phones](/marketing/gallery/case-46-angled-frames.jpg)
 ![Three phones](/marketing/gallery/case-15-three-phones-mixed-frames.jpg)
 ![Frameless corners](/marketing/gallery/case-16-frameless-corners.jpg)
 ![Bleed](/marketing/gallery/case-31-bleed-tilted.jpg)
@@ -466,7 +468,6 @@ The easiest start is copying one of the [example layouts](#example-files). All v
 | `tags` | `frame`, `font` (`size`, `weight`, and optional `name`: a [named font](#named-fonts) for every tag), `style` (`laurel` or `plain`, the tags' default), `max_lines` (default lines per tag, at least 1), `min_gap`, `distribution`: `space_between` (edge to edge, equal gaps), `leading` (packed from the start with `min_gap` between tags) or `center` (packed in the middle with `min_gap` between tags). |
 | `images` | Image slots (may be empty). Each has `width`, `anchor`, `x`, `y`, `rotation`. The image's `anchor` point is placed at (`x`, `y`); `anchor` takes the same nine values as `bg_image.position`. Horizontally `left` puts the left edge, `center` the middle and `right` the right edge at `x`; vertically `top` puts the top edge at `y` (the image bleeds off the bottom), `center` the middle and `bottom` the bottom edge (it bleeds off the top). The height follows the image's aspect ratio, and the image may run past any canvas edge. With a bezel, the slot is the frame's screen area. The content's `offset_x` / `offset_y` are added to this position. `x` must be within the canvas width and `y` within its height. |
 | `images[].rotation` | `anchor` and `degree`. The screenshot and bezel turn together as one device by `degree` around their `anchor` point. `degree` is a whole number from -360 to 360: positive turns clockwise, negative counter-clockwise, `0` not at all. `anchor` takes the same nine values, relative to the device's bounds (the bezel's outer edges, or the screenshot without a bezel). Position and offsets apply first, then the rotation. |
-
 | `images[].shadow` | Optional drop shadow of the device's shape (screenshot and frame, rotated, rounded corners included), drawn just before the device, so later devices shadow earlier ones. Every key is optional: `color` (default `#000000`), `opacity` (0–1, default `0` = no shadow; multiplied by the content image's opacity), `blur` (0–1000, blur radius as in CSS `box-shadow`, default `0` = hard edge), `offset_x`, `offset_y` (-10000–10000, positive moves right / down, default `0`). `blur` and the offsets are layout pixels and scale like the image width. |
 
 `weight`: `regular`, `medium`, `semibold`, `bold`, `heavy`, `black`.
@@ -483,7 +484,7 @@ The easiest start is copying one of the [example layouts](#example-files). All v
 
 The shadow is the device's alpha, blurred with three box blurs per axis (indistinguishable from a Gaussian, at the same cost for any radius), filled with `color`.
 
-Every key is required except `header.alignment`, `footer.alignment` and `images[].shadow`. Layouts are validated when read: a missing key, an unknown value, a frame outside the canvas or `min_size > max_size` fails with a message naming the key.
+Every key is required except `header.alignment`, `footer.alignment`, `font.name` and `images[].shadow`. Layouts are validated when read: a missing key, an unknown value, a frame outside the canvas or `min_size > max_size` fails with a message naming the key.
 
 ## Batch manifest
 

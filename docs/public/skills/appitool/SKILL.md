@@ -1,6 +1,6 @@
 ---
 name: appitool
-description: Use when a task involves the appitool CLI (alias aptl) - building, code signing (match), or releasing (flow) iOS and Android apps, managing App Store Connect, Google Play Console, or Firebase resources such as apps, versions, profiles, certificates, devices, users, screenshots, store metadata, App Distribution, Auth, and Firestore, checking an iOS project or built app against the App Store Review Guidelines before submission (compliance), inspecting a local iOS or Android project, rendering store marketing images, writing release notes from git, sending Slack or KokoNo push notifications, or signing and verifying build provenance.
+description: Use when a task involves the appitool CLI (alias aptl) - building, code signing (match), or releasing (flow) iOS and Android apps, managing App Store Connect, Google Play Console, or Firebase resources such as apps, versions, profiles, certificates, devices, users, screenshots, custom product pages, store metadata, App Distribution, Auth, and Firestore, checking an iOS project or built app against the App Store Review Guidelines before submission (compliance), inspecting a local iOS or Android project, rendering store marketing images (App Store and Google Play screenshots with text), writing release notes from git, sending Slack or KokoNo push notifications, or signing and verifying build provenance.
 ---
 
 # appitool
@@ -14,7 +14,7 @@ appitool is a Swift CLI for iOS and Android builds, code signing, and releases, 
    - Index of all pages: https://appitool.appibara.com/llms.txt
    - Everything in one plain-text file: https://appitool.appibara.com/llms-full.txt
    - All commands and shared options: https://appitool.appibara.com/commands/overview
-   - One command: https://appitool.appibara.com/commands/<command>, where `<command>` is one of flow, build, check (latest store and distribution build info), compliance (App Store review rejection risks: `compliance check` scans a project, a built app or a simulator run, `compliance review` prepares the semantic review), match, apple, google, firebase, inspect (local project metadata), marketing (render store marketing images from a layout and a content JSON; `appitool marketing schema` lists every JSON key with its type), clean, notes (release notes from git), kokono (KokoNo push notifications), slack, self-update, attestation (sign any file, verify build provenance, manage signing keys), skills
+   - One command: https://appitool.appibara.com/commands/<command>, where `<command>` is one of flow, build, check (latest store and distribution build info), compliance (App Store review rejection risks: `compliance check` scans a project, a built app or a simulator run, `compliance review` prepares the semantic review), match, apple, google, firebase, inspect (local project metadata), marketing (render store marketing images from a layout and a content JSON, or many from one batch manifest; `appitool marketing schema` lists every JSON key with its type), clean, notes (release notes from git), kokono (KokoNo push notifications), slack, self-update, attestation (sign any file, verify build provenance, manage signing keys), skills
    - Environment variables and `.env`: https://appitool.appibara.com/guide/configuration
 
 ## Conventions
@@ -23,6 +23,17 @@ appitool is a Swift CLI for iOS and Android builds, code signing, and releases, 
 - Values are always options, never positional: `appitool apple metadata upload -f ./store/apple`, not `appitool apple metadata upload ./store/apple`, and `appitool firebase firestore get --path users/alice`.
 - Single-letter options mean the same thing in every command: `-d` distribution, `-p` platform, `-b` bundle-id, `-t` type, `-s` scheme, `-c` configuration, `-l` limit, `-o` output, `-e` email, `-f` file, `-r` roles, `-m` message, `-n` name, `-g` google-key, `-k` keystore, `-w` where (a Firestore query filter such as `-w 'status == active'`). Every other option is long-only, such as `--locale`, `--app-version`, `--package-name`, and `--dry-run`.
 - Credentials and defaults come from environment variables or a `.env` file in the current directory, for example `APPLE_KEY_ID`, `APPLE_ISSUER_ID`, `APPLE_KEY`, `APPLE_BUNDLE_ID`, `GOOGLE_KEY`, `GOOGLE_PACKAGE_NAME`, and `MATCH_PASSWORD`. The configuration page lists them all.
+
+## Store images and custom product pages
+
+- For more than one image (languages, sizes, slides), write one batch manifest instead of many `marketing render` calls: `appitool marketing template -t batch` prints a starting file, `appitool marketing batch -f marketing.json --dry-run` lists the images. Its output folders are what `apple assets upload` and `google assets upload` read.
+- iPhone and iPad can have their own slides, order, and texts in the same manifest (`"version": 2` with `targets[].slides`); `--target <name>` renders one of them.
+- For another font on single words or a whole text, name it in the manifest's `render.fonts` (or `marketing render --named-font accent=<file>`). Then use `"font": "accent"` on a text span, or `font.name` in the layout. `"scale": 1.5` on a span makes words larger. For characters the main font lacks (Arabic, CJK, emoji), use `fallback_fonts` / `--fallback-font` instead.
+- Read the warnings `marketing` prints (cut text, dropped tags, low contrast, missing characters): the command still succeeds, but the image is probably not what was wanted. Look at the rendered images before uploading them.
+- A custom product page is an extra App Store page with its own link, managed with `appitool apple product-pages list|check|create|update|delete`. `apple assets` and `apple metadata upload` work on it only with `--product-page <id|name>`; without that option they change the app's own App Store version.
+- To make sure a page can be edited, creating it (or its next version) when needed: `appitool apple product-pages check -n "Winter" --status editable || appitool apple product-pages create -n "Winter"`.
+- To make a page's screenshots match a folder: `appitool apple assets upload --product-page "Winter" --replace --prune -f ./store/apple --dry-run`, then the same without `--dry-run`. `--prune` removes the page's screenshots that have no folder.
+- A page only takes iPhone and iPad images, languages the app already has, and one text, the promotional text. appitool never submits a page for review; that is done in App Store Connect.
 
 ## Safety
 
