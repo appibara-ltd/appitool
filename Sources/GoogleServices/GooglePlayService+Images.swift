@@ -608,6 +608,9 @@ extension GooglePlayService {
         switch response {
         case .ok:
             return
+        // Google answers 204 (No Content), which its API definition doesn't list.
+        case .undocumented(let status, _) where (200..<300).contains(status):
+            return
         case .undocumented(let status, let undocumented):
             let msg = await Self.readGoogleError(from: undocumented.body) ?? "HTTP \(status) while deleting image '\(imageId)'."
             throw GooglePlayImageError.apiError(status: status, message: msg)
@@ -641,6 +644,8 @@ extension GooglePlayService {
                 return []
             }
             return (payload.deleted ?? []).compactMap(GooglePlayImage.init)
+        case .undocumented(let status, _) where (200..<300).contains(status):
+            return []
         case .undocumented(let status, let undocumented):
             let msg = await Self.readGoogleError(from: undocumented.body) ?? "HTTP \(status) while deleting images."
             throw GooglePlayImageError.apiError(status: status, message: msg)

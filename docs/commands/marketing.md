@@ -670,17 +670,18 @@ Loading the module sets `globalThis.appitoolMarketing`:
 
 | Function | Returns |
 |:---|:---|
-| `render(layout, content, options?)` | `Promise<{ image: Uint8Array, format: "jpeg" \| "png", jpeg?: Uint8Array, warnings: string[], textColors: Record<string, string>, timings: { stage: string, ms: number }[] }>` |
+| `render(layout, content, options?)` | `Promise<{ image: Uint8Array, format: "jpeg" \| "png" \| "rgba", width: number, height: number, jpeg?: Uint8Array, warnings: string[], textColors: Record<string, string>, timings: { stage: string, ms: number }[] }>` |
 | `schema(type?)` | `{ document, path, type, description }[]` for `"layout"`, `"content"`, `"batch"` or all (the same fields as `appitool marketing schema`) |
-| `clearCache()` | Drops the decoded images and fonts kept between renders |
+| `clearCache()` | Drops the images, finished parts and fonts kept between renders |
 
 - `layout` and `content` are JSON strings, the same formats as the files above (spans, alignment, shadows and per-image bezels included). Batch rendering is CLI-only.
 - `options.font` (required, since there is no system font) and `options.fallbackFonts` take a `Uint8Array`, a `data:` URL or base64. Add a color emoji font to `fallbackFonts` for emoji. `options.fonts` maps names to fonts (same types) for [named fonts](#named-fonts).
 - `options.files` maps image paths in the content (screenshots, `images[].bezel`, background, bezel, laurels) to `Uint8Array`s. Images can also be `data:` URLs or base64 in the content itself. The module has no network or file access, so URLs and plain paths can't be loaded.
 - `options.textColor`, `options.quality` (0–1, default 0.9), `options.format` (`"jpeg"` or `"png"`, default `"jpeg"`) and `options.rightToLeft` work like `--text-color`, `--quality`, `--format` and `--rtl`.
+- `options.rawPixels: true` returns the pixels instead of a file, for showing the image right away: `format` is then `"rgba"` and `image` has 4 bytes per pixel (straight alpha, rows from the top), ready for `new ImageData(new Uint8ClampedArray(image.buffer), width, height)`. `options.format` still decides whether the background may be transparent (only `"png"`).
 - `image` holds the encoded bytes in `format`. `jpeg` is the same bytes, set only for JPEG output (kept for existing callers).
-- `timings` lists the time spent per render stage (loading, background, screenshots and frames, downscaling, shadows, text, JPEG or PNG encoding), in the order the stages first ran. Each stage counts only its own time, so they add up to the whole render.
-- The module keeps decoded images (and their versions shrunk to slot size), frame analyses, blurred shadows and loaded fonts between renders, keyed by their bytes (shadows also by where the device is drawn): rendering the same files again (an editor re-rendering on every change) skips decoding them, and a file replaced under the same name is decoded again. Decoded images are kept up to 256 MB (least recently used dropped first). `clearCache()` frees them; WebAssembly memory doesn't shrink, but freed memory is reused.
+- `timings` lists the time spent per render stage (loading, background, screenshots and frames, downscaling, shadows, text, JPEG or PNG encoding or copying the pixels), in the order the stages first ran. Each stage counts only its own time, so they add up to the whole render.
+- The module keeps decoded images (and their versions shrunk to slot size), frame analyses, blurred shadows and loaded fonts between renders, keyed by their bytes (shadows also by where the device is drawn): rendering the same files again (an editor re-rendering on every change) skips decoding them, and a file replaced under the same name is decoded again. Decoded images are kept up to 256 MB (least recently used dropped first). It also keeps finished parts (up to 96 MB): the picture below the texts, so a render that only changes texts draws just those, and each device with a shadow or opacity, so changing the background or another device doesn't draw it again. The image is the same as without them. `clearCache()` frees them; WebAssembly memory doesn't shrink, but freed memory is reused.
 
 ```js
 import { init } from "./appitool-marketing/index.js";
@@ -696,14 +697,14 @@ In Node.js, import `instantiate` from `appitool-marketing/instantiate.js` and `d
 
 ### Building it
 
-The package is the `MarketingRendererWeb` target, built with [JavaScriptKit](https://github.com/swiftwasm/JavaScriptKit)'s PackageToJS plugin. It needs the swift.org toolchain (Xcode's Swift can't target WebAssembly), the Swift SDK for WebAssembly of exactly the same version, and [`wasm-opt`](https://github.com/WebAssembly/binaryen) (binaryen), which strips debug info and optimizes for size:
+The package is the `MarketingRendererWeb` target, built with [JavaScriptKit](https://github.com/swiftwasm/JavaScriptKit)'s PackageToJS plugin. It needs the swift.org toolchain (Xcode's Swift can't target WebAssembly), the Swift SDK for WebAssembly of exactly the same version, and [`wasm-opt`](https://github.com/WebAssembly/binaryen) (binaryen), which strips debug info and optimizes for speed:
 
 ```bash
 swift sdk install https://download.swift.org/swift-6.4.3-release/wasm-sdk/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE_wasm.artifactbundle.tar.gz --checksum 5f24408dc9737ce4cb23b7e3ed4306cabfa02cc02f22ab260b14579b955d4b12
 bash scripts/build-marketing-wasm.sh <version>
 ```
 
-The script writes `.build/marketing-wasm/appitool-marketing` and `appitool-marketing-wasm.tar.gz`, the same as the release. `mise run marketing-wasm` runs it with the current CLI version. The Docker image's `wasm` command runs it on Linux. On WebAssembly the renderer uses FoundationEssentials instead of Foundation, which leaves out ICU and keeps the module tens of MB smaller. The renderer, stb and HarfBuzz are compiled with WebAssembly SIMD (`-msimd128`), so the module needs a runtime that supports it: every current browser and Node.js 16.4+.
+The script writes `.build/marketing-wasm/appitool-marketing` and `appitool-marketing-wasm.tar.gz`, the same as the release. `mise run marketing-wasm` runs it with the current CLI version. The Docker image's `wasm` command runs it on Linux. On WebAssembly the renderer uses FoundationEssentials instead of Foundation, which leaves out ICU and keeps the module tens of MB smaller. The renderer, stb and HarfBuzz are compiled with WebAssembly SIMD (`-msimd128`), so the module needs a runtime that supports it: every current browser and Node.js 16.4+. The renderer is compiled for speed (`-O`), the rest of appitool for size.
 
 ## Vendored libraries
 

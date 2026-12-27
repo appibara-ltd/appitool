@@ -45,6 +45,13 @@ async function render(layoutName, contentName, change = (content) => content, op
 
   const started = performance.now();
   const result = await api.render(layout, contentText, { font, files, ...options });
+  if (options.rawPixels) {
+    console.log(`render ${contentName} as pixels: ${Math.round(performance.now() - started)} ms`);
+    if (result.format !== "rgba" || result.width !== content.width || result.height !== content.height || result.image.length !== content.width * content.height * 4) {
+      throw new Error(`render() did not return the pixels of ${contentName}`);
+    }
+    return { result, contentText };
+  }
   console.log(`render ${contentName}: ${Math.round(performance.now() - started)} ms, JPEG ${result.jpeg.length} bytes`);
   console.log("warnings:", result.warnings);
   if (result.jpeg[0] !== 0xff || result.jpeg[1] !== 0xd8 || result.jpeg.length < 10_000) {
@@ -56,6 +63,9 @@ async function render(layoutName, contentName, change = (content) => content, op
 const { result, contentText } = await render("large-header.json", "basic.json");
 if (output) await writeFile(output, result.jpeg);
 await render("centered-shadow.json", "spans.json");
+
+// The same image as pixels.
+await render("large-header.json", "basic.json", undefined, { rawPixels: true });
 
 // A named font (the same file under another name), and a name that doesn't exist.
 const named = (content) => ({ ...content, header: [{ text: "Named " }, { text: "font", font: "accent", scale: 1.5 }] });

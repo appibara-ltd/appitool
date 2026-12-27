@@ -38,6 +38,10 @@ public struct RenderOptions: Sendable {
     /// Keeps decoded images and loaded fonts for the next render with the same `cache`.
     /// nil decodes everything on every render.
     public var cache: RenderCache?
+    /// Gives the pixels instead of a file: `RenderResult.imageData` is then straight RGBA, 4
+    /// bytes per pixel, rows from the top, in the content's size. For showing the image right
+    /// away; `format` still decides whether the background may be transparent.
+    public var rawPixels: Bool
 
     public init(
         font: String? = nil,
@@ -49,7 +53,8 @@ public struct RenderOptions: Sendable {
         baseDirectory: URL? = nil,
         rightToLeft: Bool = false,
         files: [String: Data] = [:],
-        cache: RenderCache? = nil
+        cache: RenderCache? = nil,
+        rawPixels: Bool = false
     ) {
         self.font = font
         self.fallbackFonts = fallbackFonts
@@ -61,6 +66,7 @@ public struct RenderOptions: Sendable {
         self.rightToLeft = rightToLeft
         self.files = files
         self.cache = cache
+        self.rawPixels = rawPixels
     }
 }
 
@@ -106,7 +112,7 @@ public enum RenderWarning: Equatable, Sendable, CustomStringConvertible {
 }
 
 public struct RenderResult: Sendable {
-    /// The encoded image, in `format`.
+    /// The encoded image, in `format` (or its pixels, see `RenderOptions.rawPixels`).
     public let imageData: Data
     public let format: MarketingImageFormat
     public let warnings: [RenderWarning]
@@ -222,6 +228,7 @@ struct PreparedRender {
     let fixedTextColor: RGBColor?
     let jpegQuality: Double
     let format: MarketingImageFormat
+    let rawPixels: Bool
     let rightToLeft: Bool
     /// Keeps blurred shadows between renders (see `RenderOptions.cache`).
     let cache: RenderCache?
@@ -299,6 +306,7 @@ struct PreparedRender {
         }
         jpegQuality = min(1, max(0, options.jpegQuality))
         format = options.format
+        rawPixels = options.rawPixels
         rightToLeft = options.rightToLeft
         cache = options.cache
         self.layout = layout
@@ -312,8 +320,6 @@ struct PreparedRender {
         fonts: FontProvider, background: RasterImage?, screenshots: [RasterImage?],
         bezels: [String: BezelGeometry] = [:], laurel: LaurelArt? = nil
     ) throws -> RenderResult {
-        let canvas = Canvas(width: content.width, height: content.height)
-
         var warnings: [RenderWarning] = []
         if !(0.85...1.75).contains(metrics.aspectDeviation) {
             warnings.append(.unusualAspectRatio(width: content.width, height: content.height))
@@ -322,31 +328,15 @@ struct PreparedRender {
             warnings.append(.imagesDropped(slots: layout.images.count, total: content.images.count))
         }
 
-        // 1. Background color, 2. gradient (below_image), 3. background image (blended by
-        //    its opacity), 4. gradient (above_image)
-        // An opaque gradient below the image covers the background color completely.
-        let gradientHidesColor = GradientFill.opaqueShortcuts && gradient.map { $0.layer == .belowImage && $0.isOpaque } == true
-        if !gradientHidesColor { timed("background color") { canvas.fill(bgColor, alpha: bgAlpha) } }
-        if let gradient, gradient.layer == .belowImage { timed("gradient") { gradient.draw(on: canvas) } }
-        if let background, content.bgImage.opacity > 0 {
-            timed("background image") {
-                canvas.draw(
-                    background,
-                    transform: .mapping(size: background.size, to: backgroundRect(for: background)),
-                    opacity: content.bgImage.opacity
-                )
-            }
-        }
-        if let gradient, gradient.layer == .aboveImage { timed("gradient") { gradient.draw(on: canvas) } }
-        // 5. Screenshots in list order (later ones on top), each after its shadow. With a
-        //    bezel: screenshot clipped to the bezel's screen area, then the bezel over it,
-        //    faded together by the opacity.
-        for (index, screenshot) in screenshots.enumerated() {
-            guard let screenshot, index < layout.images.count else { continue }
-            let item = content.images[index]
-            guard item.opacity > 0 else { continue }
-            let bezel = bezelSources.indices.contains(index) ? bezelSources[index].flatMap { bezels[$0] } : nil
-            try drawDevice(screenshot, bezel: bezel, slot: layout.images[index], item: item, on: canvas)
+        // 1.–5. What is below the texts, or the one kept from a render that differs only in texts.
+        let canvas: Canvas
+        let key = backdropKey(background: background, screenshots: screenshots, bezels: bezels)
+        if let key, let backdrop = cache?.picture(for: .backdrop(key)) {
+            canvas = Canvas(backdrop)
+        } else {
+            canvas = Canvas(width: content.width, height: content.height)
+            try drawBackdrop(background: background, screenshots: screenshots, bezels: bezels, on: canvas)
+            if let key { cache?.storePicture(canvas.image, for: .backdrop(key)) }
         }
 
         // 6. Texts: lay out all of them first, then pick colors from the pixels behind
@@ -402,6 +392,9 @@ struct PreparedRender {
             }
         }
 
+        if rawPixels {
+            return RenderResult(imageData: timed("copying pixels") { ImageCodec.straightPixels(canvas.image) }, format: format, warnings: warnings, textColors: colors)
+        }
         let data: Data
         switch format {
         case .jpeg:
@@ -414,6 +407,61 @@ struct PreparedRender {
             }
         }
         return RenderResult(imageData: data, format: format, warnings: warnings, textColors: colors)
+    }
+
+    /// The background and the devices: everything below the texts.
+    private func drawBackdrop(
+        background: RasterImage?, screenshots: [RasterImage?], bezels: [String: BezelGeometry], on canvas: Canvas
+    ) throws {
+        // 1. Background color, 2. gradient (below_image), 3. background image (blended by
+        //    its opacity), 4. gradient (above_image)
+        // An opaque gradient below the image covers the background color completely.
+        let gradientHidesColor = GradientFill.opaqueShortcuts && gradient.map { $0.layer == .belowImage && $0.isOpaque } == true
+        if !gradientHidesColor { timed("background color") { canvas.fill(bgColor, alpha: bgAlpha) } }
+        if let gradient, gradient.layer == .belowImage { timed("gradient") { gradient.draw(on: canvas) } }
+        if let background, content.bgImage.opacity > 0 {
+            timed("background image") {
+                canvas.draw(
+                    background,
+                    transform: .mapping(size: background.size, to: backgroundRect(for: background)),
+                    opacity: content.bgImage.opacity
+                )
+            }
+        }
+        if let gradient, gradient.layer == .aboveImage { timed("gradient") { gradient.draw(on: canvas) } }
+        // 5. Screenshots in list order (later ones on top), each after its shadow. With a
+        //    bezel: screenshot clipped to the bezel's screen area, then the bezel over it,
+        //    faded together by the opacity.
+        for (index, screenshot) in screenshots.enumerated() {
+            guard let screenshot, index < layout.images.count else { continue }
+            let item = content.images[index]
+            guard item.opacity > 0 else { continue }
+            let bezel = bezelSources.indices.contains(index) ? bezelSources[index].flatMap { bezels[$0] } : nil
+            try drawDevice(screenshot, bezel: bezel, slot: layout.images[index], item: item, on: canvas)
+        }
+    }
+
+    /// Identifies what `drawBackdrop` draws; nil unless every image is a cached one.
+    private func backdropKey(background: RasterImage?, screenshots: [RasterImage?], bezels: [String: BezelGeometry]) -> RenderCache.BackdropKey? {
+        guard cache != nil else { return nil }
+        var isComplete = true
+        func id(_ image: RasterImage?) -> Int? {
+            guard let image else { return nil }
+            let id = image.validCacheTag?.id
+            if id == nil { isComplete = false }
+            return id
+        }
+        var content = content
+        content.header = ""
+        content.footer = ""
+        content.tags = []
+        content.laurel = LaurelImages()
+        let key = RenderCache.BackdropKey(
+            content: content, layoutSize: layout.canvas, slots: layout.images,
+            images: ([background] + screenshots).map(id),
+            bezels: bezelSources.map { source in id(source.flatMap { bezels[$0]?.image }) }
+        )
+        return isComplete ? key : nil
     }
 
     /// Static fonts can't follow the layout weights; characters no font has are reported per field.
@@ -514,17 +562,24 @@ struct PreparedRender {
         guard !pixels.overflow, pixels.partialValue <= RenderLimits.maxLayerPixels else {
             throw MarketingRenderError.renderFailed("an image slot is too large to draw (\(Int(area.width))x\(Int(area.height)) pixels)")
         }
-        let layer = Canvas(width: Int(area.width), height: Int(area.height))
-        timed("screenshots and frames") { draw(on: layer, .translation(-area.minX, -area.minY)) }
+        // The device's own pixels depend only on the images and where they are: a render that
+        // changes anything else (e.g. the background, or another device) reuses them.
+        let padding = Int(reach)
+        let key = cache.flatMap { _ in
+            shadowKey(screenshot: screenshot, bezel: bezel, phone: phone, plainRect: plainRect, rotation: rotation,
+                      cornerRadius: item.cornerRadius, area: area, padding: padding, sigma: sigma)
+        }
+        let layer: Canvas
+        if let key, let device = cache?.picture(for: .device(key)) {
+            layer = Canvas(device)
+        } else {
+            layer = Canvas(width: Int(area.width), height: Int(area.height))
+            timed("screenshots and frames") { draw(on: layer, .translation(-area.minX, -area.minY)) }
+            if let key { cache?.storePicture(layer.image, for: .device(key)) }
+        }
 
         if hasShadow {
-            let padding = Int(reach)
-            // The blurred alpha depends only on what was drawn on the layer (images and
-            // geometry) and the blur: a render that changes neither (e.g. a text edit) reuses it.
-            let key = cache.flatMap { _ in
-                shadowKey(screenshot: screenshot, bezel: bezel, phone: phone, plainRect: plainRect, rotation: rotation,
-                          cornerRadius: item.cornerRadius, area: area, padding: padding, sigma: sigma)
-            }
+            // So does its blurred alpha.
             let blurred: (width: Int, height: Int, values: [Float])
             if let key, let cached = cache?.shadow(for: key) {
                 blurred = cached
@@ -541,7 +596,7 @@ struct PreparedRender {
             let shadowColor = try RGBColor(hex: shadow.color)
             timed("shadow fill") { canvas.fill(coverage, color: shadowColor, opacity: shadow.opacity * item.opacity) }
         }
-        timed("layer compositing") { canvas.composite(layer, x: Int(area.minX), y: Int(area.minY), opacity: item.opacity) }
+        timed("layer compositing") { canvas.composite(layer.image, x: Int(area.minX), y: Int(area.minY), opacity: item.opacity) }
     }
 
     /// Identifies a blurred shadow: the images drawn (by their cache tags, so only cached

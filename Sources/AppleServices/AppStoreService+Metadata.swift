@@ -245,6 +245,9 @@ extension AppStoreService {
     // MARK: - Version Localization (description, keywords, promotional text, what's new, URLs)
 
     /// Creates an App Store version localization (`POST /v1/appStoreVersionLocalizations`) for the given locale.
+    ///
+    /// Creating the app info localization of a new locale makes App Store Connect add the version localization by itself,
+    /// so this request can be answered with HTTP 409. The localization that is there then gets `changes` instead.
     package func createVersionLocalization(
         versionId: String,
         locale: String,
@@ -265,8 +268,22 @@ extension AppStoreService {
                 relationships: .init(appStoreVersion: .init(data: .init(_type: .appStoreVersions, id: versionId)))
             )
         )
-        let response = try await execute {
-            try await client.appStoreVersionLocalizations_createInstance(body: .json(payload))
+        let response: Operations.appStoreVersionLocalizations_createInstance.Output
+        do {
+            response = try await execute {
+                try await client.appStoreVersionLocalizations_createInstance(body: .json(payload))
+            }
+        } catch let error as AppStoreServiceError {
+            // Other conflicts (e.g. a version that isn't editable) keep Apple's error.
+            guard case .apiError(status: 409, _) = error,
+                  let existing = try? await fetchAppStoreVersionLocalizations(versionId: versionId)
+                      .first(where: { $0.attributes?.locale?.caseInsensitiveCompare(locale) == .orderedSame }) else {
+                throw error
+            }
+            if !changes.isEmpty {
+                try await updateVersionLocalization(id: existing.id, changes: changes)
+            }
+            return existing
         }
         guard case .created(let created) = response, case .json(let body) = created.body else {
             throw AppStoreServiceError.invalidResponse("Unexpected response when creating version localization '\(locale)'.")

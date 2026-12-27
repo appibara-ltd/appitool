@@ -17,19 +17,50 @@ enum ShadowBlur {
         for size in boxSizes(sigma: sigma) {
             let radius = (size - 1) / 2
             guard radius > 0 else { continue }
-            boxPass(from: values, into: &scratch, count: height, length: width, stride: 1, lineStride: width, radius: radius)
             if columnsInRowOrder {
+                horizontalBoxPass(from: values, into: &scratch, width: width, height: height, radius: radius)
                 verticalBoxPass(from: scratch, into: &values, width: width, height: height, radius: radius)
             } else {
+                boxPass(from: values, into: &scratch, count: height, length: width, stride: 1, lineStride: width, radius: radius)
                 boxPass(from: scratch, into: &values, count: width, length: height, stride: width, lineStride: 1, radius: radius)
             }
         }
     }
 
     /// Runs the vertical pass row by row (all columns at once) instead of column by column,
-    /// which reads memory in order. Each column gets exactly the same additions in the same
-    /// order, so the result is identical; off only to compare against `boxPass` in tests.
+    /// which reads memory in order, and the horizontal one eight rows at a time. Each line gets
+    /// exactly the same additions in the same order, so the result is identical; off only to
+    /// compare against `boxPass` in tests.
     @TaskLocal static var columnsInRowOrder = true
+
+    /// `boxPass` along every row of a `width` x `height` grid, eight rows at a time.
+    private static func horizontalBoxPass(from source: [Float], into target: inout [Float], width: Int, height: Int, radius: Int) {
+        let together = height / 8 * 8
+        let scale = 1 / Float(2 * radius + 1)
+        source.withUnsafeBufferPointer { src in
+            target.withUnsafeMutableBufferPointer { dst in
+                @inline(__always) func column(_ base: Int, _ x: Int) -> SIMD8<Float> {
+                    let at = base + x
+                    return SIMD8(src[at], src[at + width], src[at + 2 * width], src[at + 3 * width],
+                                 src[at + 4 * width], src[at + 5 * width], src[at + 6 * width], src[at + 7 * width])
+                }
+                for row in stride(from: 0, to: together, by: 8) {
+                    let base = row * width
+                    var sum = SIMD8<Float>()
+                    for x in 0..<min(radius, width) { sum += column(base, x) }
+                    for x in 0..<width {
+                        if x + radius < width { sum += column(base, x + radius) }
+                        if x - radius - 1 >= 0 { sum -= column(base, x - radius - 1) }
+                        let value = sum * scale
+                        for line in 0..<8 { dst[base + line * width + x] = max(0, value[line]) }
+                    }
+                }
+            }
+        }
+        if together < height {
+            boxPass(from: source, into: &target, count: height - together, length: width, stride: 1, lineStride: width, radius: radius, first: together)
+        }
+    }
 
     /// `boxPass` down every column of a `width` x `height` grid, one row at a time.
     private static func verticalBoxPass(from source: [Float], into target: inout [Float], width: Int, height: Int, radius: Int) {
@@ -76,12 +107,12 @@ enum ShadowBlur {
 
     /// One box blur along `count` lines of `length` samples (`stride` apart; lines `lineStride` apart).
     private static func boxPass(
-        from source: [Float], into target: inout [Float], count: Int, length: Int, stride: Int, lineStride: Int, radius: Int
+        from source: [Float], into target: inout [Float], count: Int, length: Int, stride: Int, lineStride: Int, radius: Int, first: Int = 0
     ) {
         let scale = 1 / Float(2 * radius + 1)
         source.withUnsafeBufferPointer { src in
             target.withUnsafeMutableBufferPointer { dst in
-                for line in 0..<count {
+                for line in first..<(first + count) {
                     let base = line * lineStride
                     var sum: Float = 0
                     // Window [i - radius, i + radius], samples outside the line are 0.

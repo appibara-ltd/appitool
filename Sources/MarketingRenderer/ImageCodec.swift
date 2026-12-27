@@ -141,19 +141,27 @@ enum ImageCodec {
 
     /// PNG data (straight alpha).
     static func encodePNG(_ image: RasterImage) throws -> Data {
-        var straight = image.pixels
-        for index in stride(from: 0, to: straight.count, by: 4) {
-            let alpha = Int(straight[index + 3])
-            guard alpha > 0 && alpha < 255 else { continue }
-            for channel in 0..<3 {
-                straight[index + channel] = UInt8(min(255, (Int(straight[index + channel]) * 255 + alpha / 2) / alpha))
-            }
-        }
+        let straight = straightPixels(image)
         return try write { context in
-            straight.withUnsafeBufferPointer { buffer in
+            straight.withUnsafeBytes { buffer in
                 stbi_write_png_to_func(appendOutput, context, Int32(image.width), Int32(image.height), 4, buffer.baseAddress, image.width * 4)
             }
         }
+    }
+
+    /// The image's RGBA pixels with straight (not premultiplied) alpha.
+    static func straightPixels(_ image: RasterImage) -> Data {
+        var straight = Data(image.pixels)
+        straight.withUnsafeMutableBytes { straight in
+            for index in stride(from: 0, to: straight.count, by: 4) {
+                let alpha = Int(straight[index + 3])
+                guard alpha > 0 && alpha < 255 else { continue }
+                for channel in 0..<3 {
+                    straight[index + channel] = UInt8(min(255, (Int(straight[index + channel]) * 255 + alpha / 2) / alpha))
+                }
+            }
+        }
+        return straight
     }
 
     // MARK: - Helpers

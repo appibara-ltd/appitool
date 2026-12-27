@@ -33,6 +33,10 @@ public final class RenderCache: @unchecked Sendable {
     private var shadows: [ShadowKey: (width: Int, height: Int, values: [Float], lastUse: Int)] = [:]
     /// Blurred shadows kept at most (one per device; each can be tens of MB).
     static let maxShadows = 6
+    private var pictures: [PictureKey: ImageEntry] = [:]
+    private var pictureBytes = 0
+    /// Finished parts of images kept at most (RGBA bytes).
+    static let maxPictureBytes = 96 << 20
 
     private struct ImageEntry {
         let image: RasterImage
@@ -61,6 +65,33 @@ public final class RenderCache: @unchecked Sendable {
         var geometry: [Double]
     }
 
+    /// Everything that is drawn below the texts: a render that only changes texts starts from
+    /// that picture (see `PreparedRender.backdropKey`).
+    struct BackdropKey: Hashable {
+        /// Without its texts.
+        var content: MarketingContent
+        var layoutSize: MarketingLayout.Size
+        var slots: [MarketingLayout.ImageSlot]
+        /// The background image and the screenshots, by their cache tags.
+        var images: [Int?]
+        /// The frame of each screenshot.
+        var bezels: [Int?]
+
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(content.width)
+            hasher.combine(content.height)
+            hasher.combine(images)
+            hasher.combine(bezels)
+        }
+    }
+
+    /// A finished part of an image.
+    enum PictureKey: Hashable {
+        case backdrop(BackdropKey)
+        /// One device, without its shadow. The key is the shadow's: it has all that places the device.
+        case device(ShadowKey)
+    }
+
     struct FontSetKey: Hashable {
         var main: Data?
         var fallbacks: [Data]
@@ -84,6 +115,40 @@ public final class RenderCache: @unchecked Sendable {
         faces.removeAll()
         providers.removeAll()
         shadows.removeAll()
+        pictures.removeAll()
+        pictureBytes = 0
+    }
+
+    func picture(for key: PictureKey) -> RasterImage? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard var entry = pictures[key] else { return nil }
+        clock += 1
+        entry.lastUse = clock
+        pictures[key] = entry
+        return entry.image
+    }
+
+    /// Keeps `image` for `key`, dropping the least recently used ones past `maxPictureBytes`.
+    func storePicture(_ image: RasterImage, for key: PictureKey) {
+        let size = image.pixels.count
+        lock.lock()
+        defer { lock.unlock() }
+        guard size <= Self.maxPictureBytes, pictures[key] == nil else { return }
+        while pictureBytes + size > Self.maxPictureBytes, let oldest = pictures.min(by: { $0.value.lastUse < $1.value.lastUse }) {
+            pictureBytes -= oldest.value.image.pixels.count
+            pictures[oldest.key] = nil
+        }
+        clock += 1
+        pictures[key] = ImageEntry(image: image, lastUse: clock)
+        pictureBytes += size
+    }
+
+    /// Number of finished parts kept (for tests).
+    var pictureCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return pictures.count
     }
 
     /// Number of blurred shadows kept (for tests).

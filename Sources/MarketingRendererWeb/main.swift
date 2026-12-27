@@ -10,7 +10,7 @@ import MarketingRenderer
 JavaScriptEventLoop.installGlobalExecutor()
 
 /// `globalThis.appitoolMarketing`:
-/// - `render(layout, content, options?) -> Promise<{ image: Uint8Array, format: "jpeg" | "png", jpeg?: Uint8Array, warnings: string[], textColors: Record<string, string>, timings: { stage, ms }[] }>`
+/// - `render(layout, content, options?) -> Promise<{ image: Uint8Array, format: "jpeg" | "png" | "rgba", width: number, height: number, jpeg?: Uint8Array, warnings: string[], textColors: Record<string, string>, timings: { stage, ms }[] }>`
 ///   (`jpeg` is the same bytes as `image`, set only for JPEG output)
 /// - `schema(type?) -> { path, type, description }[]` (`type`: "layout" or "content"; both when omitted)
 /// - `clearCache()`: drops the decoded images and fonts kept between renders
@@ -45,6 +45,7 @@ enum MarketingWeb {
     /// required, there is no system font), `fonts` (name → font, for spans and layouts that
     /// name one), `files` (name → Uint8Array), `textColor` (hex),
     /// `quality` (0...1, default 0.9), `format` ("jpeg" or "png", default "jpeg"),
+    /// `rawPixels` (boolean: `image` is then straight RGBA pixels, for showing it right away),
     /// `rightToLeft` (boolean).
     static func render(_ arguments: [JSValue]) async throws -> JSValue {
         guard arguments.count >= 2, let layoutJSON = arguments[0].string, let contentJSON = arguments[1].string else {
@@ -62,6 +63,7 @@ enum MarketingWeb {
         guard let format = MarketingImageFormat(rawValue: formatName.lowercased()) else {
             throw JSException(message: "render: options.format must be \"jpeg\" or \"png\", got \"\(formatName)\"")
         }
+        let isRaw = options?.rawPixels.boolean ?? false
         var font: String?
         if let options { font = try fontSource(options.font, name: "font", files: &files) }
         let fallbacks = try fallbackFonts(options?.fallbackFonts, files: &files)
@@ -75,15 +77,18 @@ enum MarketingWeb {
             format: format,
             rightToLeft: options?.rightToLeft.boolean ?? false,
             files: files,
-            cache: cache
+            cache: cache,
+            rawPixels: isRaw
         )
         let result = try await renderMarketingImage(layout: layout, content: content, options: renderOptions)
 
         let response = JSObject()
-        let image = JSTypedArray<UInt8>(Array(result.imageData)).jsValue
+        let image = result.imageData.withUnsafeBytes { JSTypedArray<UInt8>(buffer: $0.bindMemory(to: UInt8.self)).jsValue }
         response["image"] = image
-        response["format"] = result.format.rawValue.jsValue
-        if result.format == .jpeg { response["jpeg"] = image }
+        response["format"] = (isRaw ? "rgba" : result.format.rawValue).jsValue
+        response["width"] = content.width.jsValue
+        response["height"] = content.height.jsValue
+        if result.format == .jpeg, !isRaw { response["jpeg"] = image }
         response["warnings"] = result.warnings.map(\.description).jsValue
         let colors = JSObject()
         for (field, color) in result.textColors { colors[field] = color.description.jsValue }

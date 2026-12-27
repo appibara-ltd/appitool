@@ -294,6 +294,19 @@ struct GooglePlayServiceCoverageTests {
         #expect(router.log.first { $0.operationID == "androidpublisher.edits.images.delete" }?.path.hasSuffix("/listings/en-US/icon/i1") == true)
     }
 
+    @Test("Deletes answered with 204 No Content succeed")
+    func deletesWithoutContent() async throws {
+        let router = StubRouter()
+        router.fallback = StubResponse(204, Data(), headers: [:])
+        try await withPlay(router) { service in
+            try await service.deleteImage(packageName: pkg, editId: "e", language: "en-US", imageType: .icon, imageId: "i1")
+            let deleted = try await service.deleteAllImages(packageName: pkg, editId: "e", language: "en-US", imageType: .icon)
+            #expect(deleted.isEmpty)
+            try await service.deleteListing(packageName: pkg, editId: "e", language: "tr-TR")
+        }
+        #expect(router.log.requests.filter { $0.method == "DELETE" }.count == 3)
+    }
+
     @Test("Image operations map undocumented responses to API errors")
     func imageFailures() async throws {
         let router = StubRouter()

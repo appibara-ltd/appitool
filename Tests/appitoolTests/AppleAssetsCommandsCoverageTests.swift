@@ -8,6 +8,11 @@ import AppleServices
 // MARK: - Asset Library JSON + router helpers
 
 enum AssetStub {
+    /// Apple's answer when a localization is created that is already there.
+    static func duplicateLocale(_ locale: String) -> StubResponse {
+        .status(409, #"{"errors":[{"status":"409","code":"ENTITY_ERROR.ATTRIBUTE.INVALID.DUPLICATE","title":"The provided entity includes an attribute with a value that has already been used","detail":"Entity with locale: \#(locale) already exists."}]}"#)
+    }
+
     static let group67 = "IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE"
 
     static func image(_ id: String, fileName: String = "s.png", template: String? = "https://cdn.example/{w}x{h}bb.{f}", state: String = "COMPLETE") -> String {
@@ -317,6 +322,23 @@ struct AppleAssetsCommandsCoverageTests {
         #expect(infoCreateIdx != nil && versionCreateIdx != nil && infoCreateIdx! < versionCreateIdx!)
         #expect(CmdStub.count(autoCreate, "POST", "/v1/appAssetLibraryPlacements") == 1)
 
+        // Apple adds the version localization itself once the app info one exists: the upload goes on with it.
+        let addedByApple = StubRouter()
+            .on("GET", "/appStoreVersionLocalizations?",
+                .ok(ASCStub.list([AppleJSON.localization("loc1")])),
+                .ok(ASCStub.list([AppleJSON.localization("loc1"), AppleJSON.localization("loc-apple", locale: "fr-FR")])))
+            .on("POST", "/v1/appStoreVersionLocalizations", AssetStub.duplicateLocale("fr-FR"))
+            .on("GET", "/apps/123/appInfos", .ok(ASCStub.list([ASCStub.res("appInfos", "ai1", #"{"state":"PREPARE_FOR_SUBMISSION"}"#)])))
+            .on("GET", "/appInfoLocalizations", .ok(ASCStub.list([ASCStub.res("appInfoLocalizations", "il1", #"{"locale":"en-US","name":"App"}"#)])))
+            .on("POST", "/v1/appInfoLocalizations", ASCStub.created(ASCStub.single(ASCStub.res("appInfoLocalizations", "il-fr", #"{"locale":"fr-FR","name":"App"}"#))))
+        _ = AssetStub.uploads(AssetStub.base(addedByApple))
+        _ = AssetStub.screenshots(addedByApple, [.ok(ASCStub.list([]))])
+        try await CmdStub.apple(addedByApple, ["apple", "assets", "upload", "--locale", "fr-FR", "-t", "iphone-67", "--no-wait-processing", "-f", file] + app, as: AppleAssetsUploadCommand.self)
+        #expect(CmdStub.count(addedByApple, "POST", "/v1/appStoreVersionLocalizations") == 1)
+        let placed = addedByApple.log.requests.filter { $0.method == "POST" && $0.path.hasSuffix("/v1/appAssetLibraryPlacements") }
+        #expect(placed.count == 1)
+        #expect(placed.allSatisfy { $0.bodyString.contains("loc-apple") })
+
         // Missing locale on a live version is refused.
         let liveRouter = AssetStub.base(versions: [AppleJSON.version(state: "READY_FOR_DISTRIBUTION")])
         await #expect(throws: CommandError.self) {
@@ -496,11 +518,17 @@ struct AppleScreenshotSyncTaskCoverageTests {
 struct AppleMetadataCommandsCoverageTests {
     private let app = ["--app-id", "123"]
 
-    private func router(versionState: String = "PREPARE_FOR_SUBMISSION", appInfoState: String = "PREPARE_FOR_SUBMISSION", review: Bool = true) -> StubRouter {
+    /// Routes already on `base` win over the ones added here.
+    private func router(
+        _ base: StubRouter = StubRouter(),
+        versionState: String = "PREPARE_FOR_SUBMISSION",
+        appInfoState: String = "PREPARE_FOR_SUBMISSION",
+        review: Bool = true
+    ) -> StubRouter {
         let versionLoc = ASCStub.res("appStoreVersionLocalizations", "loc1", #"{"locale":"en-US","description":"Old description","keywords":"a,b","supportUrl":"https://s"}"#)
         let infoLoc = ASCStub.res("appInfoLocalizations", "il1", #"{"locale":"en-US","name":"App","subtitle":"Sub"}"#)
         let infoOnly = ASCStub.res("appInfoLocalizations", "il2", #"{"locale":"tr","name":"Uygulama"}"#)
-        let r = StubRouter()
+        let r = base
             .on("GET", "/apps/123/appStoreVersions", .ok(ASCStub.list([ASCStub.res("appStoreVersions", "v1", #"{"versionString":"1.0","appVersionState":"\#(versionState)","copyright":"2025 X"}"#)])))
             .on("GET", "/appStoreVersionLocalizations?", .ok(ASCStub.list([versionLoc])))
             .on("GET", "/apps/123/appInfos", .ok(ASCStub.list([ASCStub.res("appInfos", "ai1", #"{"state":"\#(appInfoState)"}"#)])))
@@ -588,6 +616,69 @@ struct AppleMetadataCommandsCoverageTests {
         await #expect(throws: CommandError.self) {
             try await CmdStub.apple(router(versionState: "READY_FOR_DISTRIBUTION", appInfoState: "READY_FOR_DISTRIBUTION"), ["apple", "metadata", "upload", "--locale", "en-US", "-f", dir.path] + app, as: AppleMetadataUploadCommand.self)
         }
+    }
+
+    /// Apple adds the `de-DE` version localization itself, so creating it is a conflict. It is listed from then on.
+    private func routerWhereAppleAddsGerman() -> StubRouter {
+        let english = ASCStub.res("appStoreVersionLocalizations", "loc1", #"{"locale":"en-US","description":"Old description"}"#)
+        let german = ASCStub.res("appStoreVersionLocalizations", "loc-apple", #"{"locale":"de-DE"}"#)
+        return router(StubRouter()
+            .on("GET", "/appStoreVersionLocalizations?", .ok(ASCStub.list([english])), .ok(ASCStub.list([english, german])))
+            .on("POST", "/v1/appStoreVersionLocalizations", AssetStub.duplicateLocale("de-DE")))
+    }
+
+    private func write(_ text: String, _ path: String, in dir: URL) throws {
+        let file = dir.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try text.write(to: file, atomically: true, encoding: .utf8)
+    }
+
+    @Test("metadata upload of a new language that Apple adds to the version itself fills it in and goes on")
+    func uploadLanguageAddedByApple() async throws {
+        let dir = try TestFiles.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try write("Mein Name", "de-DE/metadata/name.txt", in: dir)
+        try write("Hallo", "de-DE/metadata/description.txt", in: dir)
+        try write("eins,zwei", "de-DE/metadata/keywords.txt", in: dir)
+        try write("New description", "en-US/metadata/description.txt", in: dir)
+
+        let r = routerWhereAppleAddsGerman()
+        try await CmdStub.apple(r, ["apple", "metadata", "upload", "-f", dir.path] + app, as: AppleMetadataUploadCommand.self)
+
+        #expect(CmdStub.count(r, "POST", "/v1/appInfoLocalizations") == 1)
+        #expect(CmdStub.count(r, "POST", "/v1/appStoreVersionLocalizations") == 1)
+        let german = try #require(r.log.first { $0.method == "PATCH" && $0.path.hasSuffix("/v1/appStoreVersionLocalizations/loc-apple") })
+        #expect(german.bodyString.contains("Hallo") && german.bodyString.contains("eins,zwei"))
+        // The languages after it are uploaded too.
+        #expect(CmdStub.has(r, "PATCH", "/v1/appStoreVersionLocalizations/loc1"))
+    }
+
+    @Test("metadata upload keeps Apple's error when the language still isn't on the version")
+    func uploadLanguageOtherConflict() async throws {
+        let dir = try TestFiles.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try write("Hallo", "de-DE/metadata/description.txt", in: dir)
+        for status in [409, 403] {
+            let r = router(StubRouter().on("POST", "/v1/appStoreVersionLocalizations", .status(
+                status, #"{"errors":[{"status":"\#(status)","code":"STATE_ERROR","title":"Refused","detail":"Not now."}]}"#
+            )))
+            let error = await #expect(throws: AppStoreServiceError.self) {
+                try await CmdStub.apple(r, ["apple", "metadata", "upload", "-f", dir.path] + app, as: AppleMetadataUploadCommand.self)
+            }
+            #expect(error?.localizedDescription.contains("HTTP \(status)") == true)
+            #expect(error?.localizedDescription.contains("Not now.") == true)
+            #expect(!CmdStub.has(r, "PATCH", "/v1/appStoreVersionLocalizations/"))
+        }
+    }
+
+    @Test("locales create succeeds when Apple adds the version localization itself")
+    func createLocaleAddedByApple() async throws {
+        let r = routerWhereAppleAddsGerman()
+        try await CmdStub.apple(r, ["apple", "locales", "create", "--locale", "de-DE", "-n", "Mein Name"] + app, as: AppleLocalesCreateCommand.self)
+        #expect(CmdStub.count(r, "POST", "/v1/appInfoLocalizations") == 1)
+        #expect(CmdStub.count(r, "POST", "/v1/appStoreVersionLocalizations") == 1)
+        // Nothing to fill in, so it isn't updated.
+        #expect(!CmdStub.has(r, "PATCH", "/v1/appStoreVersionLocalizations/"))
     }
 
     @Test("metadata upload of app-level fields: copyright, categories, review details, and app values")

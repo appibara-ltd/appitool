@@ -269,11 +269,12 @@ struct GoogleAssetsCommandsCoverageTests {
         let images = #"{"images":[\#(PlayStub.image("i1", sha: "s1"))]}"#
         let r = PlayStub.phoneImages(PlayStub.edits(), [.ok(images)])
             .on("DELETE", where: { $0.path.hasSuffix("/phoneScreenshots") }, [.ok(#"{"deleted":[{"id":"i1"}]}"#)])
-            .on("DELETE", where: { $0.path.contains("/phoneScreenshots/") }, [StubResponse(200, Data())])
+            .on("DELETE", where: { $0.path.contains("/phoneScreenshots/") }, [PlayStub.noContent])
         try await CmdStub.google(r, ["google", "assets", "delete", "--locale", "en-US", "-t", "phone", "--all", "--dry-run"] + pkg, as: GoogleAssetsDeleteCommand.self)
         try await CmdStub.google(r, ["google", "assets", "delete", "--locale", "en-US", "-t", "phone", "--id", "nope", "--dry-run"] + pkg, as: GoogleAssetsDeleteCommand.self)
         try await CmdStub.google(r, ["google", "assets", "delete", "--locale", "en-US", "-t", "phone", "--id", "i1", "--changes-not-sent-for-review"] + pkg, as: GoogleAssetsDeleteCommand.self)
         try await CmdStub.google(r, ["google", "assets", "delete", "--locale", "en-US", "-t", "phone", "--all"] + pkg, as: GoogleAssetsDeleteCommand.self)
+        #expect(CmdStub.has(r, "DELETE", "/phoneScreenshots/i1"))
         #expect(CmdStub.count(r, "POST", ":commit") == 2)
     }
 
@@ -323,7 +324,7 @@ struct GoogleAssetsCommandsCoverageTests {
             PlayStub.phoneImages(PlayStub.listings(PlayStub.edits()), remote)
                 .on("GET", where: { $0.path.hasSuffix("/details") }, [.ok(#"{"defaultLanguage":"en-US"}"#)])
                 .on("PUT", "/listings/", .ok(#"{"language":"tr-TR","title":"T","shortDescription":"S","fullDescription":"F"}"#))
-                .on("DELETE", where: { $0.path.contains("/phoneScreenshots/") }, [StubResponse(200, Data())])
+                .on("DELETE", where: { $0.path.contains("/phoneScreenshots/") }, [PlayStub.noContent])
                 .on("POST", "/upload/androidpublisher", .ok(#"{"image":{"id":"n1","sha256":"a1"}}"#), .ok(#"{"image":{"id":"n2","sha256":"a2"}}"#))
         }
         // Dry run (bootstrap on empty slot).
@@ -351,6 +352,26 @@ struct GoogleAssetsCommandsCoverageTests {
         try await CmdStub.google(edited, ["google", "assets", "upload", "--sync", "--validate-only", "--changes-not-sent-for-review", "-f", dir.path] + pkg, as: GoogleAssetsUploadCommand.self)
         #expect(CmdStub.has(edited, "POST", ":validate"))
         #expect(CmdStub.count(edited, "POST", "/upload/androidpublisher") >= 1)
+
+        // The same edit committed: the old image is deleted (Google answers 204), then the new one uploaded.
+        let committed = router([.ok(remote)])
+        try await CmdStub.google(committed, ["google", "assets", "upload", "--sync", "-f", dir.path] + pkg, as: GoogleAssetsUploadCommand.self)
+        #expect(CmdStub.count(committed, "DELETE", "/phoneScreenshots/") == 1)
+        #expect(CmdStub.has(committed, "DELETE", "/phoneScreenshots/n2"))
+        #expect(CmdStub.count(committed, "POST", "/upload/androidpublisher") == 1)
+        #expect(CmdStub.has(committed, "POST", ":commit"))
+
+        // A refused delete still stops the sync before anything is uploaded or committed.
+        try Data("changed again".utf8).write(to: phoneDir.appendingPathComponent("2.png"))
+        let refused = PlayStub.phoneImages(PlayStub.listings(PlayStub.edits()), [.ok(#"{"images":[{"id":"n1","sha256":"a1"},{"id":"n1","sha256":"a1"}]}"#)])
+            .on("GET", where: { $0.path.hasSuffix("/details") }, [.ok(#"{"defaultLanguage":"en-US"}"#)])
+            .on("DELETE", where: { $0.path.contains("/phoneScreenshots/") }, [.status(403, #"{"error":{"code":403,"message":"denied"}}"#)])
+        let refusedError = await #expect(throws: GooglePlayImageError.self) {
+            try await CmdStub.google(refused, ["google", "assets", "upload", "--sync", "-f", dir.path] + pkg, as: GoogleAssetsUploadCommand.self)
+        }
+        #expect(refusedError == .apiError(status: 403, message: "denied"))
+        #expect(!CmdStub.has(refused, "POST", "/upload/androidpublisher"))
+        #expect(!CmdStub.has(refused, "POST", ":commit"))
 
         // Too few phone screenshots → planning error.
         try FileManager.default.removeItem(at: phoneDir.appendingPathComponent("2.png"))
@@ -468,7 +489,7 @@ struct GoogleAssetsCommandsCoverageTests {
             )
             .on("GET", where: { $0.path.hasSuffix("/details") }, [.ok(#"{"defaultLanguage":"en-US"}"#)])
             .on("PUT", "/listings/de-DE", .ok(#"{"language":"de-DE","title":"App","shortDescription":"Short","fullDescription":"Full"}"#))
-            .on("DELETE", "/listings/tr-TR", .ok(""))
+            .on("DELETE", "/listings/tr-TR", PlayStub.noContent)
         }
 
         try await CmdStub.google(router(), ["google", "locales", "list"] + pkg, as: GoogleLocalesListCommand.self)

@@ -3,7 +3,7 @@ import Testing
 @testable import MarketingRenderer
 
 /// The speed shortcuts (skipping transparent samples, the row-order vertical blur, opaque
-/// gradient pixels, cached shadows and downscales) must not change a single byte: each case
+/// gradient pixels, samples worked out per column, cached backdrops, devices, shadows and downscales) must not change a single byte: each case
 /// is rendered with them (twice, the second time from the cache) and with all of them off.
 @Suite struct ExactShortcutTests {
     static let assets = repoRoot.appendingPathComponent("examples/marketing/assets")
@@ -50,9 +50,10 @@ import Testing
         ]
     }
 
-    private func render(_ testCase: Case, cache: RenderCache?) async throws -> Data {
+    private func render(_ testCase: Case, cache: RenderCache?, change: (inout MarketingContent) -> Void = { _ in }) async throws -> Data {
         let layout = try MarketingLayout.decode(from: Data(contentsOf: repoRoot.appendingPathComponent("examples/marketing/layouts/\(testCase.layout).json")))
-        let content = try MarketingContent.decode(from: Data(testCase.content.utf8))
+        var content = try MarketingContent.decode(from: Data(testCase.content.utf8))
+        change(&content)
         let options = RenderOptions(font: TestFont.roboto.path, files: try Self.files(), cache: cache)
         return try await renderMarketingImage(layout: layout, content: content, options: options).imageData
     }
@@ -62,16 +63,54 @@ import Testing
         let cache = RenderCache()
         let fast = try await render(testCase, cache: cache)
         let cached = try await render(testCase, cache: cache)
-        let plain = try await Canvas.$skipsTransparentSamples.withValue(false) {
-            try await ShadowBlur.$columnsInRowOrder.withValue(false) {
-                try await GradientFill.$opaqueShortcuts.withValue(false) {
-                    try await render(testCase, cache: nil)
-                }
-            }
-        }
+        let plain = try await withoutShortcuts { try await render(testCase, cache: nil) }
         #expect(fast == plain)
         #expect(cached == plain)
         #expect(cache.shadowCount > 0)
+    }
+
+    private func withoutShortcuts(_ body: () async throws -> Data) async throws -> Data {
+        try await Canvas.$skipsTransparentSamples.withValue(false) {
+            try await Canvas.$reusesColumns.withValue(false) {
+                try await ShadowBlur.$columnsInRowOrder.withValue(false) {
+                    try await GradientFill.$opaqueShortcuts.withValue(false) { try await body() }
+                }
+            }
+        }
+    }
+
+    /// What an editor does: each change is rendered with what the renders before it left in the cache.
+    @Test(arguments: cases)
+    func changesAfterACachedRenderGiveIdenticalBytes(_ testCase: Case) async throws {
+        let cache = RenderCache()
+        _ = try await render(testCase, cache: cache)
+        let changes: [(name: String, drawsAgain: Bool, change: (inout MarketingContent) -> Void)] = [
+            ("text", false, { $0.header = "Another text"; $0.footer = ""; $0.tags = [Tag(text: "New", style: .plain)] }),
+            ("background", true, { $0.bgGradient = BackgroundGradient(); $0.bgColor = "#335577" }),
+            ("one device", true, { $0.images[0].offsetX = 13.5 }),
+            ("opacity", true, { $0.images[1].opacity = 0.5 }),
+            ("screenshot", true, { $0.images[0].path = "shot-b" }),
+            ("frame", true, { $0.bezel.path = "frame-b" }),
+            ("size", true, { $0.width = 645; $0.height = 1398 }),
+        ]
+        for (name, drawsAgain, change) in changes {
+            let before = cache.pictureCount
+            let fast = try await render(testCase, cache: cache, change: change)
+            if !drawsAgain { #expect(cache.pictureCount == before) }
+            #expect(try await withoutShortcuts { try await render(testCase, cache: nil, change: change) } == fast, "\(name)")
+        }
+    }
+
+    /// At its own size and place an image is copied exactly, transparent pixels included.
+    @Test func anImageAtItsOwnSizeKeepsItsPixels() {
+        let pixels = (0..<(40 * 30)).flatMap { i -> [UInt8] in
+            let alpha = [0, 128, 255][i % 3]
+            return [UInt8(i * 7 % 256 * alpha / 255), UInt8(i * 13 % 256 * alpha / 255), UInt8(i * 29 % 256 * alpha / 255), UInt8(alpha)]
+        }
+        let image = RasterImage(width: 40, height: 30, pixels: pixels)
+        let canvas = Canvas(width: 40, height: 30)
+        canvas.draw(image, transform: .identity)
+        #expect(canvas.pixels == pixels)
     }
 
     @Test func rowOrderBlurMatchesColumnOrder() {

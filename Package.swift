@@ -12,6 +12,16 @@ let defaultSwiftSettings: [SwiftSetting] = [
 /// on WASI; every current browser and Node.js supports it.
 let wasmSIMDSwift: SwiftSetting = .unsafeFlags(["-Xcc", "-msimd128"], .when(platforms: [.wasi]))
 
+/// The marketing renderer is compiled for speed: it spends its time in pixel loops, and an
+/// editor renders with it on every key press. In debug builds too: without it `swift test`
+/// takes many times longer.
+let rendererSwiftSettings: [SwiftSetting] = [
+    .enableUpcomingFeature("ApproachableConcurrency"),
+    .unsafeFlags(["-O"]),
+    .unsafeFlags(["-gnone"], .when(configuration: .release)),
+    wasmSIMDSwift,
+]
+
 let apiSwiftSettings: [SwiftSetting] = [
     .enableUpcomingFeature("ApproachableConcurrency"),
     .unsafeFlags(["-Osize", "-gnone"], .when(configuration: .release)),
@@ -180,8 +190,8 @@ let package = Package(
         // Marketing image renderer: layout + content JSON → JPEG, the same on macOS and Linux.
         .target(
             name: "MarketingRenderer",
-            dependencies: ["CHarfBuzz", "CStb"],
-            swiftSettings: defaultSwiftSettings + [wasmSIMDSwift]
+            dependencies: ["CHarfBuzz", "CPixels", "CStb"],
+            swiftSettings: rendererSwiftSettings
         ),
         // Text shaping, font variations and glyph outlines (vendored HarfBuzz amalgamation, C++).
         .target(
@@ -206,7 +216,7 @@ let package = Package(
                 .product(name: "JavaScriptKit", package: "JavaScriptKit", condition: .when(platforms: [.wasi])),
                 .product(name: "JavaScriptEventLoop", package: "JavaScriptKit", condition: .when(platforms: [.wasi])),
             ],
-            swiftSettings: defaultSwiftSettings
+            swiftSettings: rendererSwiftSettings
         ),
         // App Store review compliance scanner
         .target(
@@ -220,6 +230,8 @@ let package = Package(
             ],
             swiftSettings: defaultSwiftSettings
         ),
+        // Pixels as SIMD vectors (header only), for the renderer's inner loops.
+        .target(name: "CPixels"),
         // PNG/JPEG decoding and JPEG/PNG encoding (vendored stb, C).
         .target(
             name: "CStb",

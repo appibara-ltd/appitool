@@ -107,6 +107,42 @@ private func near(_ pixel: (r: Int, g: Int, b: Int), _ r: Int, _ g: Int, _ b: In
         #expect(uncached !== first)
     }
 
+    @Test func rawPixelsAreThoseOfThePNG() async throws {
+        let files = ["shot": solidPNG(width: 1000, height: 1000, red: 1, green: 0, blue: 0), "frame": BezelTests.bezelPNG]
+        for color in ["#336699", "#33669980"] {
+            var content = content()
+            (content.width, content.height, content.bgColor) = (645, 1398, color)
+            var options = options(files: files, cache: nil)
+            options.format = .png
+            let png = try await renderMarketingImage(layout: Self.layout, content: content, options: options)
+            options.rawPixels = true
+            let raw = try await renderMarketingImage(layout: Self.layout, content: content, options: options)
+            #expect(raw.imageData.count == 645 * 1398 * 4)
+            let decoded = try ImageLoader.decode(png.imageData, from: "png")
+            let same = ImageCodec.premultipliedAndOriented(
+                UnsafeMutablePointer(mutating: (raw.imageData as NSData).bytes.assumingMemoryBound(to: UInt8.self)), width: 645, height: 1398, orientation: 1
+            )
+            #expect(decoded.pixels == same.pixels)
+        }
+    }
+
+    @Test func finishedPartsAreDroppedPastTheLimit() {
+        let cache = RenderCache()
+        func key(_ width: Int) -> RenderCache.PictureKey {
+            .backdrop(.init(content: MarketingContent(width: width), layoutSize: .init(width: 1, height: 1), slots: [], images: [], bezels: []))
+        }
+        // Four of these fill the 96 MB.
+        let picture = RasterImage(width: 3072, height: 2048)
+        for width in 1...4 { cache.storePicture(picture, for: key(width)) }
+        #expect(cache.picture(for: key(1)) != nil) // now 2 is the oldest
+        cache.storePicture(picture, for: key(5))
+        #expect(cache.pictureCount == 4)
+        #expect(cache.picture(for: key(2)) == nil)
+        #expect(cache.picture(for: key(1)) != nil)
+        cache.removeAll()
+        #expect(cache.pictureCount == 0)
+    }
+
     @Test func removeAllEmptiesTheCache() async throws {
         let cache = RenderCache()
         _ = try cache.image(for: BezelTests.bezelPNG) { try ImageLoader.decode(BezelTests.bezelPNG, from: "test") }

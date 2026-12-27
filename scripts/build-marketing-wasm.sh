@@ -5,7 +5,7 @@
 #   scripts/build-marketing-wasm.sh <version> [output dir] [scratch path]
 #
 # Needs the Swift SDK for WebAssembly of the toolchain's exact version (override the id with
-# SWIFT_WASM_SDK) and wasm-opt (binaryen), which strips debug info and optimizes for size.
+# SWIFT_WASM_SDK) and wasm-opt (binaryen), which strips debug info and optimizes for speed.
 set -euo pipefail
 
 VERSION="${1:?usage: build-marketing-wasm.sh <version> [output dir] [scratch path]}"
@@ -24,12 +24,14 @@ if ! command -v wasm-opt > /dev/null; then
 fi
 
 swift package --scratch-path "$SCRATCH" --swift-sdk "$SDK" \
-  js --product MarketingRendererWeb -c release --package-name appitool-marketing
+  js --product MarketingRendererWeb -c release --package-name appitool-marketing --no-optimize
 
 PACKAGE="$SCRATCH/plugins/PackageToJS/outputs/Package"
 mkdir -p "$OUT"
 rm -rf "${OUT:?}/appitool-marketing"
 cp -R "$PACKAGE" "$OUT/appitool-marketing"
+# PackageToJS only optimizes for size (-Os): optimize for speed here instead.
+wasm-opt -O3 --strip-debug "$PACKAGE/MarketingRendererWeb.wasm" -o "$OUT/appitool-marketing/MarketingRendererWeb.wasm"
 # PackageToJS writes version 0.0.0; use the release version.
 sed "s/\"version\": \"0.0.0\"/\"version\": \"${VERSION}\"/" "$PACKAGE/package.json" > "$OUT/appitool-marketing/package.json"
 tar -cf - -C "$OUT" appitool-marketing | gzip -9 > "$OUT/appitool-marketing-wasm.tar.gz"

@@ -168,6 +168,9 @@ extension GooglePlayService {
         switch response {
         case .ok:
             return
+        // As for images, an empty success answer (204) isn't in Google's API definition.
+        case .undocumented(let status, _) where (200..<300).contains(status):
+            return
         case .undocumented(let status, let undocumented):
             let msg = await Self.readGoogleError(from: undocumented.body) ?? "HTTP \(status) while deleting listing '\(language)'."
             throw GooglePlayImageError.apiError(status: status, message: msg)
