@@ -12,16 +12,27 @@ struct AppleMetadataUploadCommand: BaseCommand {
     @OptionGroup
     var app: AppleAssetAppOptions
 
+    @OptionGroup
+    var page: AppleAssetPageOptions
+
     @Option(name: .long, help: "Upload only this App Store locale (e.g. en-US); app-level fields are skipped. Omit to upload every locale plus app-level fields.")
     var locale: String?
 
     @Flag(name: .long, help: "Show the per-field changes without sending them.")
     var dryRun: Bool = false
 
-    @Option(name: [.customShort("f"), .customLong("file")], help: "Metadata root directory containing <locale>/metadata/ folders (defaults to $STORE_ASSETS_PATH/apple/, or ~/.appitool/assets/<project>/apple/ when unset).")
+    @Option(name: [.customShort("f"), .customLong("file")], help: "Metadata root directory containing <locale>/metadata/ folders (defaults to $STORE_ASSETS_PATH/apple/, or ~/.appitool/assets/<project>/apple/ when unset; apple-product-pages/<page id>/ with --product-page).")
     var path: String?
 
+    func validate() throws {
+        try page.validate(with: app)
+    }
+
     func execute() async throws {
+        if page.value != nil {
+            try await uploadToProductPage()
+            return
+        }
         Log("🔍 Resolving App Store version and app info...".dim)
         let context = try await AppleMetadataContext.resolve(app: app)
         let root = CLIValues.trimmedNonEmpty(path).map(ScreenshotFileResolver.expandPath) ?? context.defaultStoreRoot()
@@ -180,6 +191,104 @@ struct AppleMetadataUploadCommand: BaseCommand {
         }
         let createdSummary = createdCount > 0 ? ", \(createdCount) localization(s) created" : ""
         Log("\n🟢 Metadata upload completed: \(plan.changes.count) field(s) in \(updated) request(s)\(createdSummary).".green.bold + "\n")
+    }
+}
+
+// MARK: - Custom product pages
+
+extension AppleMetadataUploadCommand {
+    /// A product page has only one text of its own: the promotional text.
+    private func uploadToProductPage() async throws {
+        let service = try app.requireService()
+        let candidate = await app.resolveBundleIdOrAppId()
+        let appId = try await AppleAssetAppOptions.resolveAppId(candidate, service: service)
+        let target = try await page.resolveTarget(app: app, service: service, appId: appId, requireEditable: true)
+        guard let productPage = target.productPage else { return }
+
+        let root = CLIValues.trimmedNonEmpty(path).map(ScreenshotFileResolver.expandPath)
+            ?? AppitoolPaths.productPageAssetsDirectory(project: candidate.bundleId ?? appId, pageId: productPage.id)
+        let texts = try Self.promotionalTexts(root: root, localeFilter: CLIValues.trimmedNonEmpty(locale))
+        let languages = try await service.fetchProductPageLocalizations(versionId: target.id)
+
+        let changes = texts.compactMap { item -> (locale: String, existing: ProductPageLocalizationInfo?, change: StoreMetadataChange)? in
+            let existing = languages.first { $0.locale.caseInsensitiveCompare(item.locale) == .orderedSame }
+            let field = AppleMetadataField.promotionalText.field
+            return StoreMetadataFiles.diff(
+                locale: item.locale, fields: [field], local: [field.key: item.text], remote: [field.key: existing?.promotionalText]
+            ).first.map { (item.locale, existing, $0) }
+        }
+
+        Log("\n🔄 Metadata changes for version \(target.label):".bold)
+        if changes.isEmpty {
+            Log("  No changes — App Store Connect already matches the local files.".dim + "\n")
+            return
+        }
+        for item in changes {
+            if item.existing == nil { Log("  [\(item.locale)] ".cyan + "+ add language".green) }
+            Log("  [\(item.locale)] ".cyan + StoreMetadataFiles.describe(item.change))
+        }
+        if dryRun {
+            Log("\n🟡 [Dry Run] No changes were made.".yellow.bold + "\n")
+            return
+        }
+
+        for item in changes {
+            do {
+                if let existing = item.existing {
+                    try await service.updateProductPageLocalization(id: existing.id, promotionalText: item.change.local)
+                } else {
+                    _ = try await service.createProductPageLocalization(versionId: target.id, locale: item.locale, promotionalText: item.change.local)
+                }
+            } catch let error as AppStoreServiceError {
+                throw CommandError(
+                    "App Store Connect rejected the promotional text for '\(item.locale)' on version \(target.label): \(error.localizedDescription)",
+                    hint: AppleProductPageSupport.hint(for: error)
+                        ?? (item.existing == nil ? AppleProductPageSupport.missingLanguageHint(locale: item.locale) : nil)
+                )
+            }
+            Log("  ✅ [\(item.locale)] updated promotional text".green)
+        }
+        Log("\n🟢 Metadata upload completed: promotional text in \(changes.count) language(s).".green.bold)
+        if productPage.versions.count > 1 {
+            await AppleProductPageSupport.warnAboutLostPromotionalText(
+                service: service, previous: productPage.versions[1], current: productPage.versions[0]
+            )
+        }
+        Log("")
+    }
+
+    /// The promotional text per language folder. Any other field, and a text that is too long, is an error.
+    static func promotionalTexts(root: URL, localeFilter: String?) throws -> [(locale: String, text: String)] {
+        let field = AppleMetadataField.promotionalText.field
+        var texts: [(locale: String, text: String)] = []
+        var errors: [String] = []
+        for locale in StoreMetadataFiles.locales(storeRoot: root, localeFilter: localeFilter) {
+            var values = try StoreMetadataFiles.read(
+                directory: StoreMetadataFiles.directory(storeRoot: root, locale: locale), fields: AppleMetadataField.allCases.map(\.field)
+            )
+            let text = values.removeValue(forKey: field.key)
+            errors += values.keys.sorted().map { "\(locale)/metadata/\($0).txt" + " can't be set on a product page." }
+            guard let text else { continue }
+            errors += StoreMetadataFiles.lengthErrors(locale: locale, fields: [field], local: [field.key: text])
+            texts.append((locale, text))
+        }
+        if localeFilter == nil {
+            let appLevel = try StoreMetadataFiles.read(directory: StoreMetadataFiles.storeDirectory(storeRoot: root), fields: AppleStoreField.fileFields)
+            errors += appLevel.keys.sorted().map { "metadata/\($0).txt" + " can't be set on a product page." }
+        }
+        guard errors.isEmpty else {
+            throw CommandError(
+                "Metadata upload aborted before making changes:\n" + errors.map { "  • \($0)" }.joined(separator: "\n"),
+                hint: "Custom product pages take only <locale>/metadata/\(field.key).txt."
+            )
+        }
+        guard !texts.isEmpty else {
+            throw CommandError(
+                "No promotional text found under \(root.path)\(localeFilter.map { " for '\($0)'" } ?? "").",
+                hint: "Write it to <locale>/metadata/\(field.key).txt in that folder."
+            )
+        }
+        return texts
     }
 }
 

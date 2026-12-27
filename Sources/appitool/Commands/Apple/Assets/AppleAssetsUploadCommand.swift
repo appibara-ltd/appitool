@@ -430,7 +430,7 @@ struct AppleAssetsUploadCommand: BaseCommand {
                 throw CommandError(
                     "App Store Connect rejected language '\(locale)' on version \(target.label): \(error.localizedDescription)",
                     hint: AppleProductPageSupport.hint(for: error)
-                        ?? "A product page can only have languages the app has. Add it to the app first: 'appitool apple locales create --locale \(locale)'."
+                        ?? AppleProductPageSupport.missingLanguageHint(locale: locale)
                 )
             }
             Log("  ✅ Added language '\(locale)'".green)

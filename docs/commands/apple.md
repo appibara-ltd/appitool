@@ -643,7 +643,7 @@ appitool apple assets specs -t header
 
 ## Product Pages (`appitool apple product-pages`)
 
-Manages [custom product pages](https://developer.apple.com/app-store/custom-product-pages/): extra versions of an app's App Store page, each with its own link, screenshots, promotional text, and optional deep link. Their images are managed with [`apple assets --product-page`](#custom-product-pages). They exist for iPhone and iPad only, so there is no `--platform`. Submitting a page for review stays in App Store Connect.
+Manages [custom product pages](https://developer.apple.com/app-store/custom-product-pages/): extra versions of an app's App Store page, each with its own link, screenshots, promotional text, and optional deep link. Their images are managed with [`apple assets --product-page`](#custom-product-pages), and their promotional text with [`apple metadata upload --product-page`](#product-page-text). They exist for iPhone and iPad only, so there is no `--platform`. Submitting a page for review stays in App Store Connect.
 
 App Store Connect edits a page through **versions**: an approved version can't be changed, so the next change needs a new version. Apple assigns the version numbers. The newest version decides the page's status:
 
@@ -807,6 +807,7 @@ Reads `<locale>/metadata/*.txt` and `metadata/*.txt`, compares each file with th
 | Option / Flag / Argument | Default | Description |
 |:---|:---|:---|
 | `--locale <locale>` | — | Upload only this locale (app-level fields are skipped). |
+| `--product-page <id\|name>` | — | Upload the promotional text of a [custom product page](#product-page-text) instead of the app's metadata. |
 | `--dry-run` | `false` | Print the per-field changes without sending them. |
 | `-f, --file <dir>` | `$STORE_ASSETS_PATH/apple/` or `~/.appitool/assets/<project>/apple/` | Metadata root containing `<locale>/metadata/` folders. |
 
@@ -815,6 +816,20 @@ appitool apple metadata download
 # edit ~/.appitool/assets/<bundle-id>/apple/en-US/metadata/whats_new.txt
 appitool apple metadata upload --dry-run
 appitool apple metadata upload
+```
+
+#### Product page text
+
+A [custom product page](#product-pages-appitool-apple-product-pages) has one text of its own, the promotional text (at most 170 characters). With `--product-page <id|name>`, `upload` reads only `<locale>/metadata/promotional_text.txt`, by default from `~/.appitool/assets/<project>/apple-product-pages/<page id>/` (`<STORE_ASSETS_PATH>/apple-product-pages/<page id>/` when set), and sends the texts that differ.
+
+- The page needs an editable version; otherwise nothing is changed and the command to run is named.
+- Any other metadata file with content is an error, before anything is changed.
+- A missing localization is added to the page if the app has it.
+- Cannot be combined with `--app-version` or a `--platform` other than `ios`. `--dry-run` reads from App Store Connect.
+
+```bash
+appitool apple metadata upload --product-page "Winter" --dry-run
+appitool apple metadata upload --product-page "Winter"
 ```
 
 ### `appitool apple categories list`

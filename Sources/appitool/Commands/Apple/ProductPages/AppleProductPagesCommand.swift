@@ -161,7 +161,7 @@ enum AppleProductPageSupport {
             let after = try await service.fetchProductPageLocalizations(versionId: current.id)
             let lost = localesWithLostPromotionalText(previous: before, current: after)
             guard !lost.isEmpty else { return }
-            Log("🟡 Version \(current.number ?? "-") has no promotional text for \(lost.joined(separator: ", ")), but the previous one had. Add it in App Store Connect.".yellow)
+            Log("🟡 Version \(current.number ?? "-") has no promotional text for \(lost.joined(separator: ", ")), but the previous one had. Add it with 'apple metadata upload --product-page'.".yellow)
         } catch {
             Log("🟡 Could not compare the promotional texts with the previous version: \(error.localizedDescription)".yellow)
         }
@@ -177,6 +177,10 @@ enum AppleProductPageSupport {
             .filter { CLIValues.trimmedNonEmpty($0.promotionalText) != nil && !kept.contains($0.locale) }
             .map(\.locale)
             .sorted()
+    }
+
+    static func missingLanguageHint(locale: String) -> String {
+        "A product page can only have languages the app has. Add it to the app first: 'appitool apple locales create --locale \(locale)'."
     }
 
     /// Likely causes for App Store Connect refusing a change.

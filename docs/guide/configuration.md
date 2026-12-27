@@ -210,7 +210,7 @@ Read only with `--send`, for the provider it names. Never passed as a flag or wr
 │       ├── apple/<locale>/<type>/    # apple assets download / upload: screenshot types (01_<name>.png) and header|search (one image), .appitool-manifest.json for upload --sync
 │       ├── apple/<locale>/metadata/  # apple metadata download / upload: <field>.txt (name, subtitle, description, keywords, …)
 │       ├── apple/metadata/           # app-level: copyright, categories, App Review details, content rights, accessibility URL
-│       ├── apple-product-pages/<page id>/<locale>/<type>/ # apple assets download / upload --product-page
+│       ├── apple-product-pages/<page id>/<locale>/<type>/ # apple assets download / upload --product-page; promotional text in <locale>/metadata/ for apple metadata upload --product-page
 │       ├── google/<locale>/<type>/   # Used by both download and default bulk upload (01.png, .appitool-manifest.json for upload --sync)
 │       ├── google/<locale>/metadata/ # google metadata download / upload: title, short_description, full_description, video
 │       └── google/metadata/          # app-level: contact_email, contact_phone, contact_website, default_language

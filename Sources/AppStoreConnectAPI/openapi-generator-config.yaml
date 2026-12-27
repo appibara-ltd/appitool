@@ -51,6 +51,7 @@ filter:
     - /v1/appAssetLibraryPlacementOrderingRequests
     - /v1/appStoreVersionLocalizations/{id}/placements
     - /v1/appCustomProductPageLocalizations
+    - /v1/appCustomProductPageLocalizations/{id}
     - /v1/appCustomProductPageLocalizations/{id}/placements
     - /v1/apps/{id}/appCustomProductPages
     - /v1/appCustomProductPages

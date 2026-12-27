@@ -193,11 +193,11 @@ extension AppStoreService {
     }
 
     /// Adds a language to an editable page version.
-    package func createProductPageLocalization(versionId: String, locale: String) async throws -> ProductPageLocalizationInfo {
+    package func createProductPageLocalization(versionId: String, locale: String, promotionalText: String? = nil) async throws -> ProductPageLocalizationInfo {
         let payload = Components.Schemas.AppCustomProductPageLocalizationCreateRequest(
             data: .init(
                 _type: .appCustomProductPageLocalizations,
-                attributes: .init(locale: locale),
+                attributes: .init(locale: locale, promotionalText: promotionalText),
                 relationships: .init(appCustomProductPageVersion: .init(data: .init(_type: .appCustomProductPageVersions, id: versionId)))
             )
         )
@@ -210,6 +210,19 @@ extension AppStoreService {
         return ProductPageLocalizationInfo(
             id: body.data.id, locale: body.data.attributes?.locale ?? locale, promotionalText: body.data.attributes?.promotionalText
         )
+    }
+
+    /// Sets the promotional text of one language of an editable page version.
+    package func updateProductPageLocalization(id: String, promotionalText: String) async throws {
+        let payload = Components.Schemas.AppCustomProductPageLocalizationUpdateRequest(
+            data: .init(_type: .appCustomProductPageLocalizations, id: id, attributes: .init(promotionalText: promotionalText))
+        )
+        let response = try await execute {
+            try await client.appCustomProductPageLocalizations_updateInstance(path: .init(id: id), body: .json(payload))
+        }
+        guard case .ok = response else {
+            throw AppStoreServiceError.invalidResponse("Unexpected response when updating product page language '\(id)'.")
+        }
     }
 
     /// Creates a page with its first version and one language, and returns the page's ID. App Store Connect refuses a

@@ -491,3 +491,80 @@ struct ProductPageAssetsTests {
         #expect(CmdStub.has(editable, "DELETE", "/v1/appAssetLibraryPlacements/h1"))
     }
 }
+
+// MARK: - apple metadata upload --product-page
+
+@Suite("Custom Product Page Metadata", .serialized)
+struct ProductPageMetadataTests {
+    private func router(state: String = "PREPARE_FOR_SUBMISSION", text: String? = "Old") -> StubRouter {
+        StubRouter()
+            .on("GET", "/v1/appCustomProductPageVersions/v1/", .ok(ASCStub.list([PageStub.localization("en-US", text: text)])))
+            .on("GET", "/v1/appCustomProductPages/p1/", .ok(ASCStub.list([PageStub.version(state: state)])))
+            .on("GET", "/v1/apps/123/appCustomProductPages", .ok(ASCStub.list([PageStub.page()])))
+            .on("PATCH", "/v1/appCustomProductPageLocalizations/", .ok(ASCStub.single(PageStub.localization("en-US", text: "New"))))
+            .on("POST", "/v1/appCustomProductPageLocalizations", ASCStub.created(ASCStub.single(PageStub.localization("tr", text: "Yeni"))))
+    }
+
+    private func upload(_ router: StubRouter, files: [String: String], _ extra: [String] = []) async throws {
+        let root = try TestFiles.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: root) }
+        for (path, content) in files {
+            let url = root.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(content.utf8).write(to: url)
+        }
+        try await CmdStub.apple(
+            router, ["apple", "metadata", "upload", "--app-id", "123", "--product-page", "Winter", "-f", root.path] + extra,
+            as: AppleMetadataUploadCommand.self
+        )
+    }
+
+    private let english = "en-US/metadata/promotional_text.txt"
+
+    @Test("Changed texts are sent to the page's languages, and a missing language is added with its text")
+    func sends() async throws {
+        let router = router()
+        try await upload(router, files: [english: "New\n", "tr/metadata/promotional_text.txt": "Yeni"])
+        #expect(PageStub.changedPaths(router) == ["/v1/appCustomProductPageLocalizations/loc-en-US", "/v1/appCustomProductPageLocalizations"])
+        let bodies = PageStub.changes(router).map(\.bodyString)
+        #expect(bodies[0].contains("\"New\""))
+        #expect(bodies[1].contains("\"tr\"") && bodies[1].contains("\"Yeni\"") && bodies[1].contains("\"v1\""))
+        #expect(!CmdStub.has(router, "GET", "/appStoreVersions"))
+    }
+
+    @Test("Equal texts, dry runs, and other languages with --locale send nothing")
+    func sendsNothing() async throws {
+        let same = router()
+        try await upload(same, files: [english: "Old"])
+        let dry = router()
+        try await upload(dry, files: [english: "New", "tr/metadata/promotional_text.txt": "Yeni"], ["--dry-run"])
+        let filtered = router()
+        try await upload(filtered, files: [english: "Old", "tr/metadata/promotional_text.txt": "Yeni"], ["--locale", "en-US"])
+        #expect((PageStub.changes(same) + PageStub.changes(dry) + PageStub.changes(filtered)).isEmpty)
+    }
+
+    @Test("Other fields, long texts, no text, and a page that can't be edited are errors before any change")
+    func errors() async throws {
+        let bad: [[String: String]] = [
+            [english: "New", "en-US/metadata/description.txt": "x"],
+            [english: "New", "metadata/copyright.txt": "x"],
+            [english: String(repeating: "a", count: 171)],
+            [english: "  "],
+            [:],
+        ]
+        for files in bad {
+            let router = router()
+            await #expect(throws: CommandError.self) { try await upload(router, files: files) }
+            #expect(PageStub.changes(router).isEmpty)
+        }
+        let limit = router()
+        try await upload(limit, files: [english: String(repeating: "a", count: 170)])
+        #expect(PageStub.changes(limit).count == 1)
+        for state in ["APPROVED", "IN_REVIEW"] {
+            let router = router(state: state)
+            await #expect(throws: CommandError.self) { try await upload(router, files: [english: "New"]) }
+            #expect(PageStub.changes(router).isEmpty)
+        }
+        #expect(throws: (any Error).self) { _ = try appitool.parseAsRoot(["apple", "metadata", "upload", "--product-page", "p1", "--app-version", "1.0"]) }
+    }
+}
