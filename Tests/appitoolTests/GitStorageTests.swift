@@ -16,12 +16,12 @@ struct GitStorageTests {
 
     @Test("Identifies SSH vs HTTPS and local Git repository URLs")
     func isSSHGitUrlDetection() {
-        #expect(GitStorage.isSSHGitUrl("git@github.com:appibara-ltd/fastlane-match.git"))
+        #expect(GitStorage.isSSHGitUrl("git@github.com:example/certificates.git"))
         #expect(GitStorage.isSSHGitUrl("ssh://git@github.com/org/repo.git"))
         #expect(GitStorage.isSSHGitUrl("deploy@gitlab.com:group/repo.git"))
 
-        #expect(!GitStorage.isSSHGitUrl("https://github.com/appibara-ltd/fastlane-match.git"))
-        #expect(!GitStorage.isSSHGitUrl("http://github.com/appibara-ltd/fastlane-match.git"))
+        #expect(!GitStorage.isSSHGitUrl("https://github.com/example/certificates.git"))
+        #expect(!GitStorage.isSSHGitUrl("http://github.com/example/certificates.git"))
         #expect(!GitStorage.isSSHGitUrl("file:///tmp/repo.git"))
         #expect(!GitStorage.isSSHGitUrl("/tmp/repo.git"))
         #expect(!GitStorage.isSSHGitUrl("./repo.git"))
@@ -70,7 +70,7 @@ struct GitStorageTests {
     @Test("Prepares temporary 0600 SSH key outside working directory and cleans it up")
     func sshKeyLifecycleAndEnvironment() throws {
         let base64Key = Data(Self.samplePEM.utf8).base64EncodedString()
-        let sshUrl = "git@github.com:appibara-ltd/fastlane-match.git"
+        let sshUrl = "git@github.com:example/certificates.git"
         let storage = GitStorage(gitUrl: sshUrl, gitBranch: "master", gitToken: base64Key)
         defer { storage.cleanup() }
 
@@ -105,27 +105,27 @@ struct GitStorageTests {
     @Test("Keeps PAT HTTPS injection intact and isolates SSH URLs with PAT or HTTPS URLs with SSH keys")
     func tokenAndUrlIsolationAndQuoting() {
         let sshWithPat = GitStorage(
-            gitUrl: "git@github.com:appibara-ltd/fastlane-match.git",
+            gitUrl: "git@github.com:example/certificates.git",
             gitToken: "ghp_1234567890"
         )
         #expect(sshWithPat.sshKeyPath == nil)
         #expect(sshWithPat.gitEnvironment()["GIT_TERMINAL_PROMPT"] == "0")
         #expect(sshWithPat.gitEnvironment()["GIT_SSH_COMMAND"] == nil)
-        #expect(sshWithPat.resolveAuthenticatedGitUrl() == "git@github.com:appibara-ltd/fastlane-match.git")
+        #expect(sshWithPat.resolveAuthenticatedGitUrl() == "git@github.com:example/certificates.git")
 
         let httpsWithPat = GitStorage(
-            gitUrl: "https://github.com/appibara-ltd/fastlane-match.git",
+            gitUrl: "https://github.com/example/certificates.git",
             gitToken: "ghp_1234567890"
         )
         #expect(httpsWithPat.sshKeyPath == nil)
-        #expect(httpsWithPat.resolveAuthenticatedGitUrl() == "https://x-access-token:ghp_1234567890@github.com/appibara-ltd/fastlane-match.git")
+        #expect(httpsWithPat.resolveAuthenticatedGitUrl() == "https://x-access-token:ghp_1234567890@github.com/example/certificates.git")
 
         let httpsWithSSHKey = GitStorage(
-            gitUrl: "https://github.com/appibara-ltd/fastlane-match.git",
+            gitUrl: "https://github.com/example/certificates.git",
             gitToken: Data(Self.samplePEM.utf8).base64EncodedString()
         )
         #expect(httpsWithSSHKey.sshKeyPath == nil)
-        #expect(httpsWithSSHKey.resolveAuthenticatedGitUrl() == "https://github.com/appibara-ltd/fastlane-match.git")
+        #expect(httpsWithSSHKey.resolveAuthenticatedGitUrl() == "https://github.com/example/certificates.git")
 
         #expect(GitStorage.shellSingleQuote("/tmp/o'hara/key") == "'/tmp/o'\\''hara/key'")
     }
