@@ -16,6 +16,9 @@ public struct RenderOptions: Sendable {
     /// When empty, the system's color emoji font (Apple Color Emoji on macOS, Noto Color
     /// Emoji on Linux) is the fallback, if installed.
     public var fallbackFonts: [String]
+    /// Extra fonts by name (same sources as `font`), used by text spans (`font`) and layout
+    /// slots (`font.name`). "main" is reserved for the main font.
+    public var fonts: [String: String]
     /// Text color as hex for every text. nil picks dark gray or white per text from the
     /// pixels behind it (background color, background image and screenshot).
     public var textColor: String?
@@ -39,6 +42,7 @@ public struct RenderOptions: Sendable {
     public init(
         font: String? = nil,
         fallbackFonts: [String] = [],
+        fonts: [String: String] = [:],
         textColor: String? = nil,
         jpegQuality: Double = 0.9,
         format: MarketingImageFormat = .jpeg,
@@ -49,6 +53,7 @@ public struct RenderOptions: Sendable {
     ) {
         self.font = font
         self.fallbackFonts = fallbackFonts
+        self.fonts = fonts
         self.textColor = textColor
         self.jpegQuality = jpegQuality
         self.format = format
@@ -72,6 +77,8 @@ public enum RenderWarning: Equatable, Sendable, CustomStringConvertible {
     case imagesDropped(slots: Int, total: Int)
     /// The font is static (no `wght` axis), so the layout's weights could not be applied.
     case fontWeightUnsupported(weights: [String])
+    /// A named font is static, so these weights could not be applied to the text using it.
+    case namedFontWeightUnsupported(font: String, weights: [String])
     /// None of the fonts has these characters; they were drawn as the font's missing-glyph box.
     case missingGlyphs(field: String, characters: String)
 
@@ -90,6 +97,8 @@ public enum RenderWarning: Equatable, Sendable, CustomStringConvertible {
             return "The content has \(total) images but the layout has only \(slots) image slots; the rest were not drawn."
         case .fontWeightUnsupported(let weights):
             return "The font has no weight axis, so the layout weights (\(weights.joined(separator: ", "))) are not applied. Use a variable font to get them."
+        case .namedFontWeightUnsupported(let font, let weights):
+            return "The font \"\(font)\" has no weight axis, so its text keeps the font's own weight (\(weights.joined(separator: ", ")) not applied). Use a variable font to get other weights."
         case .missingGlyphs(let field, let characters):
             return "\(field) has characters the font can't draw: \(characters). Add a font that has them with --fallback-font."
         }
@@ -177,7 +186,7 @@ private func render(
 private func fontsForRender(_ fonts: FontProvider?, options: RenderOptions) async throws -> FontProvider {
     if let fonts { return fonts }
     return try await FontProvider.load(
-        options.font, fallbacks: options.fallbackFonts, baseDirectory: options.baseDirectory, files: options.files, cache: options.cache
+        options.font, fallbacks: options.fallbackFonts, named: options.fonts, baseDirectory: options.baseDirectory, files: options.files, cache: options.cache
     )
 }
 
@@ -257,9 +266,16 @@ struct PreparedRender {
                 throw MarketingRenderError.invalidContent("images[\(index)].corner_radius must be a number >= 0, got \(image.cornerRadius)")
             }
         }
-        try content.header.validate(field: "header")
-        try content.footer.validate(field: "footer")
-        for (index, tag) in content.tags.enumerated() { try tag.text.validate(field: "tags[\(index)].text") }
+        try NamedFonts.validate(options.fonts)
+        let fontNames = Set(options.fonts.keys)
+        for (slot, name) in [("header", layout.header.font.name), ("tags", layout.tags.font.name), ("footer", layout.footer.font.name)] {
+            if let name = NamedFonts.name(name), !NamedFonts.isKnown(name, in: fontNames) {
+                throw MarketingRenderError.invalidLayout(NamedFonts.unknown(name, field: "\(slot).font.name", known: fontNames))
+            }
+        }
+        try content.header.validate(field: "header", fonts: fontNames)
+        try content.footer.validate(field: "footer", fonts: fontNames)
+        for (index, tag) in content.tags.enumerated() { try tag.text.validate(field: "tags[\(index)].text", fonts: fontNames) }
         bezelSources = content.images.prefix(layout.images.count).map { image in
             image.path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : image.bezelSource(default: content.bezel.path)
         }
@@ -403,15 +419,23 @@ struct PreparedRender {
     /// Static fonts can't follow the layout weights; characters no font has are reported per field.
     private func fontWarnings(fonts: FontProvider, missing: [(String, Set<Character>)]) -> [RenderWarning] {
         var warnings: [RenderWarning] = []
-        if !fonts.supportsWeight {
-            var weights: [FontWeight] = []
-            if !content.header.isBlank { weights += StyledText(content.header, weight: layout.header.font.weight).weights }
-            for tag in tags { weights += StyledText(tag.text, weight: layout.tags.font.weight).weights }
-            if !content.footer.isBlank { weights += StyledText(content.footer, weight: layout.footer.font.weight).weights }
+        var styles: [TextStyle] = []
+        if !content.header.isBlank { styles += StyledText(content.header, weight: layout.header.font.weight, font: layout.header.font.name).usedStyles }
+        for tag in tags { styles += StyledText(tag.text, weight: layout.tags.font.weight, font: layout.tags.font.name).usedStyles }
+        if !content.footer.isBlank { styles += StyledText(content.footer, weight: layout.footer.font.weight, font: layout.footer.font.name).usedStyles }
+        // The main font (nil) first, then the named fonts.
+        for name in [nil] + fonts.named.keys.sorted() where fonts.faces[fonts.face(named: name)].weightAxis == nil {
+            let used = styles.filter { $0.font == name }
             var seen = Set<Int>()
-            let distinct = weights.filter { seen.insert($0.axisValue).inserted }
-            // A single weight may simply be the static font's own weight.
-            if distinct.count > 1 { warnings.append(.fontWeightUnsupported(weights: distinct.map(\.rawValue))) }
+            let distinct = used.map(\.weight).filter { seen.insert($0.axisValue).inserted }
+            // A single weight may simply be the static font's own weight. For a named font, a
+            // weight asked for by a span is reported too.
+            if let name {
+                guard distinct.count > 1 || used.contains(where: \.setsWeight) else { continue }
+                warnings.append(.namedFontWeightUnsupported(font: name, weights: distinct.map(\.rawValue)))
+            } else if distinct.count > 1 {
+                warnings.append(.fontWeightUnsupported(weights: distinct.map(\.rawValue)))
+            }
         }
         for (field, characters) in missing where !characters.isEmpty {
             warnings.append(.missingGlyphs(field: field, characters: String(characters.sorted())))
@@ -617,7 +641,7 @@ struct PreparedRender {
     private func layoutText(_ text: RichText, slot: MarketingLayout.TextSlot, fonts: FontProvider) -> (block: TextBlock, box: CGRect)? {
         let box = metrics.rect(slot.frame)
         guard let block = TextLayout.fit(
-            StyledText(text, weight: slot.font.weight),
+            StyledText(text, weight: slot.font.weight, font: slot.font.name),
             in: box,
             maxSize: slot.font.maxSize * metrics.uniformScale,
             minSize: slot.font.minSize * metrics.uniformScale,
@@ -638,7 +662,7 @@ struct PreparedRender {
         let box = metrics.rect(slot.frame)
         let badges = tags.compactMap { tag in
             TagBadge.measure(
-                text: StyledText(tag.text, weight: slot.font.weight), style: tag.style, maxLines: tag.maxLines, maxHeight: box.height,
+                text: StyledText(tag.text, weight: slot.font.weight, font: slot.font.name), style: tag.style, maxLines: tag.maxLines, maxHeight: box.height,
                 fontSize: slot.font.size * metrics.uniformScale, weight: slot.font.weight,
                 fonts: fonts, laurel: laurel, rightToLeft: rightToLeft
             )

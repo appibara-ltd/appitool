@@ -27,6 +27,7 @@ struct MarketingCommandTests {
         let command = try #require(try appitool.parseAsRoot([
             "marketing", "render", "--layout", "layout.json", "--content", "content.json", "-o", "out.jpg",
             "--font", "Roboto.ttf", "--fallback-font", "Arabic.ttf", "--fallback-font", "Emoji.ttf",
+            "--named-font", "accent=Playfair.ttf", "--named-font", "script=https://example.com/f?v=1",
             "--text-color", "#333333", "--quality", "0.8", "--format", "png", "--rtl",
         ]) as? MarketingRenderCommand)
         #expect(command.layout == "layout.json")
@@ -34,10 +35,21 @@ struct MarketingCommandTests {
         #expect(command.output == "out.jpg")
         #expect(command.font == "Roboto.ttf")
         #expect(command.fallbackFont == ["Arabic.ttf", "Emoji.ttf"])
+        #expect(try MarketingRenderCommand.namedFonts(command.namedFont) == ["accent": "Playfair.ttf", "script": "https://example.com/f?v=1"])
         #expect(command.textColor == "#333333")
         #expect(command.quality == 0.8)
         #expect(command.format == .png)
         #expect(command.rtl)
+    }
+
+    @Test("render rejects malformed, reserved and repeated --named-font values", arguments: [
+        ["accent"], ["=a.ttf"], ["accent="], ["main=a.ttf"], ["a=1.ttf", "a=2.ttf"],
+    ])
+    func renderRejectsNamedFonts(_ values: [String]) {
+        let options = values.flatMap { ["--named-font", $0] }
+        #expect(throws: (any Error).self) {
+            _ = try appitool.parseAsRoot(["marketing", "render", "--layout", "l.json", "--content", "c.json"] + options)
+        }
     }
 
     @Test("render defaults: quality 0.9, left-to-right, no font or output")

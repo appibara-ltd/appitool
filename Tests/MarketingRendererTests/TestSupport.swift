@@ -25,6 +25,10 @@ enum TestFont: CaseIterable {
     case roboto
     /// Noto Naskh Arabic UI, variable (`wght`), OFL.
     case arabic
+    /// Playfair Display Italic, variable (`wght`), OFL.
+    case playfairItalic
+    /// Great Vibes, a static script font, OFL.
+    case greatVibes
     /// Noto Color Emoji as COLRv1 vectors, OFL.
     case emojiCOLRv1
     /// Noto Color Emoji as CBDT bitmaps, OFL.
@@ -36,6 +40,10 @@ enum TestFont: CaseIterable {
             return URL(string: "https://raw.githubusercontent.com/google/fonts/6183fc0d26361f6ddfd6f6b7a736e1467c6d8a43/ofl/roboto/Roboto%5Bwdth,wght%5D.ttf")!
         case .arabic:
             return URL(string: "https://raw.githubusercontent.com/google/fonts/066680e8c55ada1a8f9e8ec43970907db2595b7c/ofl/notonaskharabicui/NotoNaskhArabicUI%5Bwght%5D.ttf")!
+        case .playfairItalic:
+            return URL(string: "https://raw.githubusercontent.com/google/fonts/6183fc0d26361f6ddfd6f6b7a736e1467c6d8a43/ofl/playfairdisplay/PlayfairDisplay-Italic%5Bwght%5D.ttf")!
+        case .greatVibes:
+            return URL(string: "https://raw.githubusercontent.com/google/fonts/6183fc0d26361f6ddfd6f6b7a736e1467c6d8a43/ofl/greatvibes/GreatVibes-Regular.ttf")!
         case .emojiCOLRv1:
             return URL(string: "https://raw.githubusercontent.com/googlefonts/noto-emoji/1ffdd21391dd1f25c081fa93a9dea0c7c029442b/2D/fonts/Noto-COLRv1.ttf")!
         case .emojiCBDT:
@@ -48,6 +56,8 @@ enum TestFont: CaseIterable {
         switch self {
         case .roboto: return robotoFontPath
         case .arabic: return arabicFontPath
+        case .playfairItalic: return playfairItalicFontPath
+        case .greatVibes: return greatVibesFontPath
         case .emojiCOLRv1: return emojiCOLRv1FontPath
         case .emojiCBDT: return emojiCBDTFontPath
         }
@@ -58,6 +68,8 @@ enum TestFont: CaseIterable {
 // at most once per test run, even with tests running in parallel.
 private let robotoFontPath = download(.roboto)
 private let arabicFontPath = download(.arabic)
+private let playfairItalicFontPath = download(.playfairItalic)
+private let greatVibesFontPath = download(.greatVibes)
 private let emojiCOLRv1FontPath = download(.emojiCOLRv1)
 private let emojiCBDTFontPath = download(.emojiCBDT)
 

@@ -227,8 +227,12 @@ nonisolated(unsafe) private let outlineDrawFuncs: OpaquePointer = {
 ///
 /// Sendable: `faces` is immutable and the instance cache is guarded by `lock`.
 final class FontProvider: @unchecked Sendable {
-    /// Main font first, then the fallbacks in order.
+    /// Main font first, then the fallbacks in order, then the named fonts.
     let faces: [FontFace]
+    /// Index in `faces` of each named font.
+    let named: [String: Int]
+    /// The main font and the fallbacks: `faces` without the named fonts.
+    let defaultFaceCount: Int
     private var instances: [Key: FontInstance] = [:]
     /// Caches are filled lazily; the lock keeps a provider safe to share between threads.
     private let lock = NSLock()
@@ -239,9 +243,15 @@ final class FontProvider: @unchecked Sendable {
         var opticalSize: Int
     }
 
-    init(main: FontFace, fallbacks: [FontFace] = []) {
-        faces = [main] + fallbacks
+    init(main: FontFace, fallbacks: [FontFace] = [], named: [String: FontFace] = [:]) {
+        let names = named.keys.sorted()
+        defaultFaceCount = 1 + fallbacks.count
+        faces = [main] + fallbacks + names.map { named[$0]! }
+        self.named = Dictionary(uniqueKeysWithValues: names.enumerated().map { ($1, 1 + fallbacks.count + $0) })
     }
+
+    /// The face a named font asks for; the main font for nil.
+    func face(named name: String?) -> Int { name.flatMap { named[$0] } ?? 0 }
 
     /// Loads the main font and the fallbacks (file path, `file://` or http(s) URL, `data:` URL or base64).
     /// Without a main font (nil or blank), the system font is used; without fallbacks, the
@@ -249,7 +259,7 @@ final class FontProvider: @unchecked Sendable {
     /// A source that names a `files` entry uses those bytes. With a `cache`, a font set loaded
     /// before (same bytes) is reused with its font instances.
     static func load(
-        _ source: String?, fallbacks: [String] = [], baseDirectory: URL? = nil,
+        _ source: String?, fallbacks: [String] = [], named: [String: String] = [:], baseDirectory: URL? = nil,
         files: [String: Data] = [:], cache: RenderCache? = nil,
         systemFont: FontFace? = systemFontFace, systemEmoji: FontFace? = systemEmojiFace
     ) async throws -> FontProvider {
@@ -261,7 +271,12 @@ final class FontProvider: @unchecked Sendable {
         for fallback in givenFallbacks {
             fallbackData.append(try await fontData(fallback, baseDirectory: baseDirectory, files: files))
         }
+        var namedData: [String: Data] = [:]
+        for (name, source) in named.sorted(by: { $0.key < $1.key }) {
+            namedData[name] = try await fontData(source.trimmingCharacters(in: .whitespacesAndNewlines), baseDirectory: baseDirectory, files: files)
+        }
         let main = try await mainData
+        let loadedNamedData = namedData
         let fallbackSources = givenFallbacks
         let emoji = givenFallbacks.isEmpty ? systemEmoji : nil
 
@@ -273,11 +288,13 @@ final class FontProvider: @unchecked Sendable {
             var loadedFallbacks = try zip(fallbackData, fallbackSources).map { try face($0, $1) }
             if let emoji { loadedFallbacks.append(emoji) }
             guard let mainFace = try main.map({ try face($0, trimmed) }) ?? systemFont else { throw MarketingRenderError.fontRequired }
-            return FontProvider(main: mainFace, fallbacks: loadedFallbacks)
+            var namedFaces: [String: FontFace] = [:]
+            for (name, data) in loadedNamedData { namedFaces[name] = try face(data, named[name] ?? name) }
+            return FontProvider(main: mainFace, fallbacks: loadedFallbacks, named: namedFaces)
         }
         guard let cache else { return try build() }
         // System faces are process-wide, so only whether they take part goes in the key.
-        let key = RenderCache.FontSetKey(main: main, fallbacks: fallbackData, usesSystemEmoji: emoji != nil)
+        let key = RenderCache.FontSetKey(main: main, fallbacks: fallbackData, named: loadedNamedData, usesSystemEmoji: emoji != nil)
         return try cache.provider(for: key, build: build)
     }
 
@@ -326,9 +343,6 @@ final class FontProvider: @unchecked Sendable {
         return nil
     }
 
-    /// Whether the main font can change its weight (has a `wght` axis).
-    var supportsWeight: Bool { faces[0].weightAxis != nil }
-
     func font(size: Double, weight: FontWeight) -> Font {
         Font(provider: self, size: size, weight: weight)
     }
@@ -357,12 +371,12 @@ struct Font {
         provider.instance(face: face, size: size, weight: weight)
     }
 
-    /// Pixels per font unit of `face`.
-    /// The same font at another weight.
-    func withWeight(_ weight: FontWeight) -> Font {
-        Font(provider: provider, size: size, weight: weight)
+    /// The same font at another weight, and at its size times `scale`.
+    func with(weight: FontWeight, scale: Double = 1) -> Font {
+        weight == self.weight && scale == 1 ? self : Font(provider: provider, size: size * scale, weight: weight)
     }
 
+    /// Pixels per font unit of `face`.
     func scale(_ face: Int) -> Double {
         size / provider.faces[face].unitsPerEm
     }

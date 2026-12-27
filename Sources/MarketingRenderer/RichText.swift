@@ -17,15 +17,27 @@ public struct TextSpan: Codable, Equatable, Sendable {
     public var color: String?
     /// 0 (invisible) ... 1 (opaque); nil means 1.
     public var opacity: Double?
+    /// Name of a font in `RenderOptions.fonts`, or "main" for the main font; nil (or empty)
+    /// uses the slot's font from the layout.
+    public var font: String?
+    /// Size relative to the text around it (`scaleRange`); nil means 1.
+    public var scale: Double?
 
-    public init(text: String, weight: FontWeight? = nil, color: String? = nil, opacity: Double? = nil) {
+    /// Allowed values of `scale`.
+    public static let scaleRange = 0.5...3.0
+
+    public init(
+        text: String, weight: FontWeight? = nil, color: String? = nil, opacity: Double? = nil, font: String? = nil, scale: Double? = nil
+    ) {
         self.text = text
         self.weight = weight
         self.color = color
         self.opacity = opacity
+        self.font = font
+        self.scale = scale
     }
 
-    enum CodingKeys: String, CodingKey { case text, weight, color, opacity }
+    enum CodingKeys: String, CodingKey { case text, weight, color, opacity, font, scale }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -34,6 +46,8 @@ public struct TextSpan: Codable, Equatable, Sendable {
         let color = try container.decodeIfPresent(String.self, forKey: .color)?.trimmingCharacters(in: .whitespacesAndNewlines)
         self.color = color?.isEmpty == false ? color : nil
         opacity = try container.decodeIfPresent(Double.self, forKey: .opacity)
+        font = NamedFonts.name(try container.decodeIfPresent(String.self, forKey: .font))
+        scale = try container.decodeIfPresent(Double.self, forKey: .scale)
     }
 
     /// Writes only the keys that are set.
@@ -43,9 +57,11 @@ public struct TextSpan: Codable, Equatable, Sendable {
         try container.encodeIfPresent(weight, forKey: .weight)
         try container.encodeIfPresent(color, forKey: .color)
         try container.encodeIfPresent(opacity, forKey: .opacity)
+        try container.encodeIfPresent(font, forKey: .font)
+        try container.encodeIfPresent(scale, forKey: .scale)
     }
 
-    var isPlain: Bool { weight == nil && color == nil && opacity == nil }
+    var isPlain: Bool { weight == nil && color == nil && opacity == nil && font == nil && scale == nil }
 }
 
 /// Text for the header, footer or a tag: a JSON string, or an array of spans that are
@@ -106,12 +122,19 @@ public struct RichText: Codable, Equatable, Sendable, ExpressibleByStringLiteral
         }
     }
 
-    /// Checks span colors and opacities; `field` names the JSON key in errors.
-    func validate(field: String) throws {
+    /// Checks span colors, opacities, scales and font names (`fonts` are the known ones);
+    /// `field` names the JSON key in errors.
+    func validate(field: String, fonts: Set<String> = []) throws {
         for (index, span) in spans.enumerated() {
             let name = spans.count == 1 && span.isPlain ? field : "\(field)[\(index)]"
             if let opacity = span.opacity, !(0...1).contains(opacity) {
                 throw MarketingRenderError.invalidContent("\(name).opacity must be between 0 and 1, got \(opacity)")
+            }
+            if let scale = span.scale, !TextSpan.scaleRange.contains(scale) {
+                throw MarketingRenderError.invalidContent("\(name).scale must be between 0.5 and 3, got \(scale)")
+            }
+            if let font = NamedFonts.name(span.font), !NamedFonts.isKnown(font, in: fonts) {
+                throw MarketingRenderError.invalidContent(NamedFonts.unknown(font, field: "\(name).font", known: fonts))
             }
             if let color = span.color {
                 do {
@@ -124,6 +147,42 @@ public struct RichText: Codable, Equatable, Sendable, ExpressibleByStringLiteral
     }
 }
 
+// MARK: - Named fonts
+
+/// Rules for the names under `render.fonts`, used by spans and layouts.
+enum NamedFonts {
+    /// Always the main font, e.g. for a word in a slot whose layout uses a named font.
+    static let main = "main"
+
+    /// A font name as written in JSON, trimmed; nil when missing or blank.
+    static func name(_ value: String?) -> String? {
+        let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    static func isKnown(_ name: String, in fonts: Set<String>) -> Bool { name == main || fonts.contains(name) }
+
+    static func unknown(_ name: String, field: String, known: Set<String>) -> String {
+        let names = ([main] + known.sorted()).map { "\"\($0)\"" }.joined(separator: ", ")
+        return "\(field) \"\(name)\" is not a named font (known: \(names)). Add it to render.fonts in the manifest or with --named-font."
+    }
+
+    /// Checks the names and that each has a source.
+    static func validate(_ fonts: [String: String]) throws {
+        for (name, source) in fonts.sorted(by: { $0.key < $1.key }) {
+            guard name != main else {
+                throw MarketingRenderError.invalidContent("fonts: \"main\" is reserved for the main font; use another name")
+            }
+            guard !name.isEmpty, name == Self.name(name) else {
+                throw MarketingRenderError.invalidContent("fonts: a font name must not be empty or start or end with a space, got \"\(name)\"")
+            }
+            guard Self.name(source) != nil else {
+                throw MarketingRenderError.invalidContent("fonts: \"\(name)\" has no font file")
+            }
+        }
+    }
+}
+
 // MARK: - Styled characters (layout)
 
 /// How a run of characters is drawn. `color` nil uses the slot's text color.
@@ -131,14 +190,24 @@ struct TextStyle: Equatable {
     var weight: FontWeight
     var color: RGBColor?
     var opacity: Double
+    /// Named font; nil is the main font.
+    var font: String?
+    /// Size relative to the font size of the text.
+    var scale = 1.0
+    /// Whether the span itself asks for its weight.
+    var setsWeight = false
 
-    /// The style of each span, with the slot's weight for spans that don't set one.
-    static func styles(of text: RichText, weight: FontWeight) -> [TextStyle] {
+    /// The style of each span, with the slot's weight and font for spans that don't set one.
+    static func styles(of text: RichText, weight: FontWeight, font: String?) -> [TextStyle] {
         text.spans.map { span in
-            TextStyle(
+            let name = NamedFonts.name(span.font) ?? NamedFonts.name(font)
+            return TextStyle(
                 weight: span.weight ?? weight,
                 color: span.color.flatMap { try? RGBColor(hex: $0) },
-                opacity: span.opacity ?? 1
+                opacity: span.opacity ?? 1,
+                font: name == NamedFonts.main ? nil : name,
+                scale: span.scale ?? 1,
+                setsWeight: span.weight != nil
             )
         }
     }
@@ -164,7 +233,7 @@ struct StyledText {
         styles = [style]
     }
 
-    init(_ text: RichText, weight: FontWeight) {
+    init(_ text: RichText, weight: FontWeight, font: String? = nil) {
         var characters: [Character] = []
         var indices: [Int] = []
         // Characters are collected from the joined text, so a character made of scalars
@@ -184,7 +253,7 @@ struct StyledText {
             indices.append(span)
             scalarOffset += character.unicodeScalars.count
         }
-        self.init(characters: characters, styleIndices: indices, styles: TextStyle.styles(of: text, weight: weight))
+        self.init(characters: characters, styleIndices: indices, styles: TextStyle.styles(of: text, weight: weight, font: font))
     }
 
     var count: Int { characters.count }
@@ -268,10 +337,13 @@ struct StyledText {
         return result
     }
 
+    /// The styles that some character has.
+    var usedStyles: [TextStyle] { Set(styleIndices).sorted().map { styles[$0] } }
+
     /// The distinct weights used.
     var weights: [FontWeight] {
         var seen: [FontWeight] = []
-        for index in Set(styleIndices).sorted() where !seen.contains(styles[index].weight) { seen.append(styles[index].weight) }
+        for style in usedStyles where !seen.contains(style.weight) { seen.append(style.weight) }
         return seen
     }
 }

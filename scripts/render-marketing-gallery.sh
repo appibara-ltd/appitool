@@ -8,7 +8,7 @@
 # Then writes rendered/results.js, read by rendered/index.html (copied from gallery.html), and
 # rendered/log.txt with every command's full output.
 #
-# Fonts: Roboto (variable) and Noto Naskh Arabic are downloaded once into .build/marketing-fonts/.
+# Fonts: Roboto (variable), Playfair Display Italic and Noto Naskh Arabic are downloaded once into .build/marketing-fonts/.
 # The system's color emoji font and a CJK font are added as fallbacks when installed.
 # Usage: scripts/render-marketing-gallery.sh [filter]   (case names, set names, "sets", "batch", "invalid")
 # With a filter, earlier output is kept; log.txt and results.js (the HTML gallery) list only this run.
@@ -20,6 +20,7 @@ ROOT=examples/marketing
 OUT="$ROOT/rendered"
 FONT_DIR=.build/marketing-fonts
 ROBOTO_URL="https://raw.githubusercontent.com/google/fonts/6183fc0d26361f6ddfd6f6b7a736e1467c6d8a43/ofl/roboto/Roboto%5Bwdth,wght%5D.ttf"
+PLAYFAIR_URL="https://raw.githubusercontent.com/google/fonts/6183fc0d26361f6ddfd6f6b7a736e1467c6d8a43/ofl/playfairdisplay/PlayfairDisplay-Italic%5Bwght%5D.ttf"
 ARABIC_URL="https://raw.githubusercontent.com/google/fonts/066680e8c55ada1a8f9e8ec43970907db2595b7c/ofl/notonaskharabicui/NotoNaskhArabicUI%5Bwght%5D.ttf"
 
 # Lines starting with "#" start a section. Cases:
@@ -40,6 +41,7 @@ CASES=(
   "11-long-text-truncated|long-text|tight-text||Text far too long for tiny frames: shrinks to min_size, then is cut with an ellipsis; tags that don't fit are dropped (warnings)."
   "27-tags-overflow|tags-overflow|classic-leading||Eleven tags (one empty): the empty one is skipped, the ones that don't fit are dropped (warning)."
   "28-short-hex|short-hex|classic-leading||3-digit hex colors (#FFF, #F00, #0F0, #09F)."
+  "47-named-fonts|named-fonts|text-only-accent|--named-font accent=$FONT_DIR/PlayfairDisplay-Italic.ttf|Another font for single words (one word larger with scale), a big number, and a footer whose layout font is the named one, with one word back in the main font."
   "39-static-font-weights|spans-weights|text-only|--font /System/Library/Fonts/Supplemental/Arial.ttf|A static font can't draw other weights: everything in Arial's one weight, with a warning."
   "# Images and devices"
   "14-two-phones-per-image-bezel|two-phones|two-phones-rotated||Two tilted phones: the content bezel (iPhone 17 Pro Max) and a per-image iPhone Air gold bezel; the front phone shadows the back one."
@@ -96,6 +98,7 @@ BIN="$(swift build -c release --show-bin-path)/appitool"
 
 mkdir -p "$FONT_DIR"
 [[ -s "$FONT_DIR/Roboto.ttf" ]] || curl -fsSL "$ROBOTO_URL" -o "$FONT_DIR/Roboto.ttf"
+[[ -s "$FONT_DIR/PlayfairDisplay-Italic.ttf" ]] || curl -fsSL "$PLAYFAIR_URL" -o "$FONT_DIR/PlayfairDisplay-Italic.ttf"
 [[ -s "$FONT_DIR/NotoNaskhArabicUI.ttf" ]] || curl -fsSL "$ARABIC_URL" -o "$FONT_DIR/NotoNaskhArabicUI.ttf"
 fallbacks=(--fallback-font "$FONT_DIR/NotoNaskhArabicUI.ttf")
 for font in "/System/Library/Fonts/Hiragino Sans GB.ttc" /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc; do

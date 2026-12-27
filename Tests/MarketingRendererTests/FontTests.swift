@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct FontTests {
     @Test func variableFontHasAWeightAxis() {
-        #expect(testFonts.supportsWeight)
+        #expect(testFonts.faces[0].weightAxis != nil)
         #expect(testFonts.faces[0].weightAxis == 100...900)
     }
 

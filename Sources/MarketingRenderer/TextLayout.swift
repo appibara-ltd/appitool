@@ -19,7 +19,7 @@ struct TextBlock {
     var truncated: Bool
 
     var height: Double {
-        lines.isEmpty ? 0 : ascent + Double(lines.count - 1) * lineAdvance + descent
+        lines.isEmpty ? 0 : ascent + Double(lines.count - 1) * lineAdvance + descent + lines.extraHeight
     }
 
     var missingCharacters: Set<Character> {
@@ -37,7 +37,7 @@ struct TextBlock {
     func draw(in canvas: Canvas, box: CGRect, color: RGBColor) {
         var drawing = TextDrawing()
         for (index, line) in lines.enumerated() {
-            let baseline = box.minY + ascent + Double(index) * lineAdvance
+            let baseline = box.minY + ascent + Double(index) * lineAdvance + lines.extraOffset(index)
             drawing.add(line, x: box.minX + penOffset(line, box: box), baseline: baseline)
         }
         drawing.draw(in: canvas, color: color)
@@ -47,9 +47,9 @@ struct TextBlock {
     func bounds(in box: CGRect) -> CGRect {
         var result = CGRect.null
         for (index, line) in lines.enumerated() {
-            let top = box.minY + Double(index) * lineAdvance
+            let top = box.minY + Double(index) * lineAdvance + lines.extraOffset(index) - line.extraAscent
             let x = box.minX + penOffset(line, box: box)
-            result = result.union(CGRect(x: x, y: top, width: line.width, height: ascent + descent))
+            result = result.union(CGRect(x: x, y: top, width: line.width, height: ascent + descent + line.extraAscent + line.extraDescent))
         }
         return result
     }
@@ -197,9 +197,17 @@ enum TextLayout {
         let font = fonts.font(size: minSize, weight: weight)
         let advance = minSize * lineHeight
         let linesByHeight = Int(((box.height - font.ascent - font.descent) / advance).rounded(.down)) + 1
-        let allowed = max(1, min(maxLines, linesByHeight))
-        let lines = breakLines(text, font: font, width: box.width, rightToLeft: rightToLeft, limit: allowed, truncateLast: true)
-        var block = makeBlock(lines: lines, font: font, lineHeight: lineHeight, rightToLeft: rightToLeft, alignment: alignment)
+        var allowed = max(1, min(maxLines, linesByHeight))
+        func truncatedBlock() -> TextBlock {
+            let lines = breakLines(text, font: font, width: box.width, rightToLeft: rightToLeft, limit: allowed, truncateLast: true)
+            return makeBlock(lines: lines, font: font, lineHeight: lineHeight, rightToLeft: rightToLeft, alignment: alignment)
+        }
+        var block = truncatedBlock()
+        // Lines made taller by a named font or scaled text may leave room for fewer of them.
+        while allowed > 1, block.lines.extraHeight > 0, block.height > box.height {
+            allowed -= 1
+            block = truncatedBlock()
+        }
         block.truncated = true
         return block
     }

@@ -30,11 +30,26 @@ struct ShapedLine {
     let font: Font
     /// Styles of the text the line was shaped from (`PlacedGlyph.style` indexes them).
     var styles: [TextStyle]
+    /// How far named fonts and scaled text reach above the main font's ascent and below its
+    /// descent (0 when they don't, and always 0 without them).
+    var extraAscent = 0.0
+    var extraDescent = 0.0
 
-    /// The font a glyph is drawn with (its own weight).
+    /// The font a glyph is drawn with (its own weight and size).
     func font(for glyph: PlacedGlyph) -> Font {
-        glyph.weight == font.weight ? font : font.withWeight(glyph.weight)
+        font.with(weight: glyph.weight, scale: styles.indices.contains(glyph.style) ? styles[glyph.style].scale : 1)
     }
+}
+
+extension [ShapedLine] {
+    /// Added to the baseline of line `index`: the extra height of the lines above it and its
+    /// own extra ascent.
+    func extraOffset(_ index: Int) -> Double {
+        self[..<index].reduce(self[index].extraAscent) { $0 + $1.extraAscent + $1.extraDescent }
+    }
+
+    /// Extra height of all lines together.
+    var extraHeight: Double { reduce(0) { $0 + $1.extraAscent + $1.extraDescent } }
 }
 
 /// Shapes text with HarfBuzz: splits it into direction runs (simplified bidi) and font
@@ -45,8 +60,8 @@ enum TextShaper {
         shape(StyledText(text, style: TextStyle(weight: font.weight, color: nil, opacity: 1)), font: font, rightToLeft: rightToLeft)
     }
 
-    /// Styled text: runs are split where the weight changes too (color and opacity do not
-    /// split them); the whole line stays the shaping context, so letters still join
+    /// Styled text: runs are split where the weight, font or scale changes too (color and
+    /// opacity do not split them); the whole line stays the shaping context, so letters still join
     /// (Arabic) across a style change.
     static func shape(_ styled: StyledText, font: Font, rightToLeft: Bool) -> ShapedLine {
         let text = styled.string
@@ -57,27 +72,28 @@ enum TextShaper {
 
         let directions = resolveDirections(scalars, rightToLeft: rightToLeft)
         var missing = Set<Character>()
-        let faces = chooseFaces(text, scalarCount: scalars.count, font: font, missing: &missing)
         let styleIndices = styled.scalarStyleIndices
-        let weights = styleIndices.map { styled.styles[$0].weight }
+        let namedFaces = styled.styles.map { font.provider.face(named: $0.font) }
+        let faces = chooseFaces(text, wanted: styleIndices.map { namedFaces[$0] }, font: font, missing: &missing)
 
-        // Runs of equal direction, face and weight, grouped into direction segments. Color
+        // Runs of equal direction, face, weight and scale, grouped into direction segments. Color
         // and opacity changes do not split runs (kerning and ligatures are kept); each glyph
         // takes the style of the character its cluster starts at.
-        struct Run { var start: Int; var end: Int; var face: Int; var weight: FontWeight }
+        struct Run { var start: Int; var end: Int; var face: Int; var weight: FontWeight; var scale: Double }
         var segments: [(rtl: Bool, runs: [Run])] = []
         for index in scalars.indices {
-            let rtl = directions[index], face = faces[index], weight = weights[index]
+            let rtl = directions[index], face = faces[index]
+            let weight = styled.styles[styleIndices[index]].weight, scale = styled.styles[styleIndices[index]].scale
             if var last = segments.last, last.rtl == rtl {
                 let previous = last.runs[last.runs.count - 1]
-                if previous.face == face && previous.weight == weight {
+                if previous.face == face && previous.weight == weight && previous.scale == scale {
                     last.runs[last.runs.count - 1].end = index + 1
                 } else {
-                    last.runs.append(Run(start: index, end: index + 1, face: face, weight: weight))
+                    last.runs.append(Run(start: index, end: index + 1, face: face, weight: weight, scale: scale))
                 }
                 segments[segments.count - 1] = last
             } else {
-                segments.append((rtl, [Run(start: index, end: index + 1, face: face, weight: weight)]))
+                segments.append((rtl, [Run(start: index, end: index + 1, face: face, weight: weight, scale: scale)]))
             }
         }
 
@@ -92,11 +108,21 @@ enum TextShaper {
         let codepoints = scalars.map(\.value)
         var glyphs: [PlacedGlyph] = []
         var pen = 0.0
+        var extraAscent = 0.0, extraDescent = 0.0
         for (run, rtl) in visualRuns {
             let weight = run.weight
-            let runFont = weight == font.weight ? font : font.withWeight(weight)
+            let runFont = font.with(weight: weight, scale: run.scale)
             let instance = runFont.instance(run.face)
             let scale = runFont.scale(run.face)
+            // A named font brings its own line metrics; other scaled text keeps the main font's.
+            if run.face >= font.provider.defaultFaceCount {
+                let metrics = instance.verticalMetrics
+                extraAscent = max(extraAscent, metrics.ascender * scale - font.ascent)
+                extraDescent = max(extraDescent, metrics.descender * scale - font.descent)
+            } else if run.scale > 1 {
+                extraAscent = max(extraAscent, font.ascent * (run.scale - 1))
+                extraDescent = max(extraDescent, font.descent * (run.scale - 1))
+            }
             guard let buffer = hb_buffer_create() else { continue }
             defer { hb_buffer_destroy(buffer) }
             // The whole text is passed as context so that Arabic letters join across runs.
@@ -123,7 +149,10 @@ enum TextShaper {
                 pen += Double(position.x_advance) * scale
             }
         }
-        return ShapedLine(glyphs: glyphs, width: pen, missingCharacters: missing, font: font, styles: styled.styles)
+        return ShapedLine(
+            glyphs: glyphs, width: pen, missingCharacters: missing, font: font, styles: styled.styles,
+            extraAscent: extraAscent, extraDescent: extraDescent
+        )
     }
 
     // MARK: - Direction
@@ -189,15 +218,28 @@ enum TextShaper {
     /// cluster), so sequences such as 👋🏽, 👨‍👩‍👧, 🇹🇷 or 1️⃣ stay together: the first font that has
     /// every scalar of the character. Characters meant to look like emoji try the color
     /// fonts first. Spaces and controls stay with the previous character's font when it has them.
-    private static func chooseFaces(_ text: String, scalarCount: Int, font: Font, missing: inout Set<Character>) -> [Int] {
-        let count = font.provider.faces.count
-        let colorFaces = (0..<count).filter { font.provider.faces[$0].hasColorGlyphs }
-        let textOrder = Array(0..<count)
-        let emojiOrder = colorFaces + textOrder.filter { !colorFaces.contains($0) }
+    ///
+    /// `wanted` is the face each scalar's style asks for (0, or a named font). It is tried
+    /// first, then the main font and the fallbacks.
+    private static func chooseFaces(_ text: String, wanted: [Int], font: Font, missing: inout Set<Character>) -> [Int] {
+        func orders(for face: Int) -> (text: [Int], emoji: [Int]) {
+            let defaults = Array(0..<font.provider.defaultFaceCount)
+            let text = face == 0 ? defaults : [face] + defaults
+            let color = text.filter { font.provider.faces[$0].hasColorGlyphs }
+            return (text, color + text.filter { !color.contains($0) })
+        }
+        var current = wanted.first ?? 0
+        var (textOrder, emojiOrder) = orders(for: current)
         var result: [Int] = []
-        result.reserveCapacity(scalarCount)
-        var previous = 0
+        result.reserveCapacity(wanted.count)
+        var previous = current
         for character in text {
+            if result.count < wanted.count, wanted[result.count] != current {
+                // Another font starts here: its spaces don't belong to the font before it.
+                current = wanted[result.count]
+                (textOrder, emojiOrder) = orders(for: current)
+                previous = current
+            }
             let scalars = Array(character.unicodeScalars)
             // Joiners and variation selectors are handled by the font's substitutions.
             let needed = scalars.filter { !isIgnorableInCluster($0) }

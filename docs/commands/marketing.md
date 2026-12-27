@@ -30,6 +30,7 @@ Renders one image.
 | `-o, --output <path>` | `<content name>-<layout name>.jpg` (`.png` with `--format png`) next to the content file | Output file. Missing folders are created. E.g. `promo.json` with `layouts/large-header.json` writes `promo-large-header.jpg`; with `https://…/layouts/7.json`, `promo-7.jpg`. |
 | `--font <source>` | System font | TrueType/OpenType font (`.ttf`/`.otf`) as a path or http(s) URL (also `file://`, `data:` URL or base64). Relative paths are resolved against the current folder. See [Fonts](#fonts). |
 | `--fallback-font <source>` | System color emoji font | Font for characters the main font lacks (e.g. Arabic, CJK, emoji). Repeat to add more; tried in order. See [Color emoji](#color-emoji). |
+| `--named-font <name=font>` | — | Extra font under a name, e.g. `accent=Playfair-Italic.ttf`, for [words](#styled-text-spans) (`"font": "accent"`) and [layout](#layout-json) texts (`font.name`). Same sources as `--font`. Repeat to add more. `main` is reserved for the main font. See [Named fonts](#named-fonts). |
 | `--text-color <hex>` | Picked per text | `#RRGGBB` or `#RGB` for every text without a [span](#styled-text-spans) color of its own. Without it, each text (header, tags, footer) gets dark gray (`#333333`) or white, whichever reads better over the pixels behind it. See [Text color](#text-color). |
 | `--quality <0-1>` | `0.9` | JPEG quality. Ignored for PNG. |
 | `--format <format>` | `jpeg` | `jpeg` or `png`. PNG has no alpha channel (RGB) unless [`bg_color`](#content-json) has transparency (`#RRGGBBAA` or `transparent`), then it is RGBA. App Store Connect product page header images must be PNG without alpha. JPEG can't store transparency, so a transparent `bg_color` is an error with `jpeg`. |
@@ -101,6 +102,10 @@ appitool marketing render --layout https://appitool.appibara.com/marketing/layou
 # Arabic, right-to-left, with a fallback font for the Arabic letters
 appitool marketing render --layout layout.json --content arabic.json --rtl \
   --font Roboto.ttf --fallback-font NotoSansArabic.ttf
+
+# Another font for the words that ask for it ("font": "accent")
+appitool marketing render --layout layout.json --content promo.json \
+  --font Inter.ttf --named-font accent=Playfair-Italic.ttf
 
 # Fonts from URLs, fixed text color
 appitool marketing render --layout layout.json --content promo.json \
@@ -434,10 +439,12 @@ Image.open("frame.png").save("frame-angled.png", pnginfo=info)
 | `weight` | `regular` … `black` (as in the layout). Default: the slot's layout weight. Needs a variable font (see [Fonts](#fonts)). |
 | `color` | `#RRGGBB` or `#RGB`. Default: `--text-color`, else the color picked for the text (see [Text color](#text-color)). |
 | `opacity` | 0–1, default `1`. |
+| `font` | Name of a [named font](#named-fonts), or `main` for the main font. Default: the slot's layout font. |
+| `scale` | 0.5–3, default `1`. Size relative to the text around it, on the same baseline, e.g. a big number or a script font that looks too small. Shrinks with the text. |
 
 - A one-span array styles the whole text, e.g. a faded footer: `[{ "text": "Free for 30 days", "opacity": 0.7 }]`.
 - Line breaking runs on the joined text, so a word made of several spans is never split between them. To keep a whole tag on one line, give it `"max_lines": 1`; to keep only some words together, join them with no-break spaces (`\u00a0`, also U+2007 and U+202F). Spaces at the start and end of each line are dropped, so centered and trailing lines line up with the frame.
-- Different weights are shaped separately (HarfBuzz) with the same font file; the whole line stays the shaping context, so Arabic letters still join across a style change.
+- Different weights, fonts and scales are shaped separately (HarfBuzz); the whole line stays the shaping context, so Arabic letters still join across a style change. Where the font changes inside an Arabic word, the joined strokes may not line up; change it between words.
 - The text shrinks and truncates as one block; "…" takes the style of the last character kept.
 - Text without spans is written back as a plain string by `template` and the library's encoder.
 
@@ -455,8 +462,8 @@ The easiest start is copying one of the [example layouts](#example-files). All v
 |:---|:---|
 | `version` | Currently `1`. |
 | `canvas` | Reference canvas: `width`, `height`. |
-| `header`, `footer` | `frame` (`x`, `y`, `width`, `height`), `font` (`max_size`, `min_size`, `weight`), `line_height` (multiple of the font size), `max_lines`, and optional `alignment`: `leading` (default), `center` or `trailing`. Leading and trailing follow the writing direction: with `--rtl`, `leading` is the right edge. |
-| `tags` | `frame`, `font` (`size`, `weight`), `style` (`laurel` or `plain`, the tags' default), `max_lines` (default lines per tag, at least 1), `min_gap`, `distribution`: `space_between` (edge to edge, equal gaps), `leading` (packed from the start with `min_gap` between tags) or `center` (packed in the middle with `min_gap` between tags). |
+| `header`, `footer` | `frame` (`x`, `y`, `width`, `height`), `font` (`max_size`, `min_size`, `weight`, and optional `name`: a [named font](#named-fonts) for the whole text), `line_height` (multiple of the font size), `max_lines`, and optional `alignment`: `leading` (default), `center` or `trailing`. Leading and trailing follow the writing direction: with `--rtl`, `leading` is the right edge. |
+| `tags` | `frame`, `font` (`size`, `weight`, and optional `name`: a [named font](#named-fonts) for every tag), `style` (`laurel` or `plain`, the tags' default), `max_lines` (default lines per tag, at least 1), `min_gap`, `distribution`: `space_between` (edge to edge, equal gaps), `leading` (packed from the start with `min_gap` between tags) or `center` (packed in the middle with `min_gap` between tags). |
 | `images` | Image slots (may be empty). Each has `width`, `anchor`, `x`, `y`, `rotation`. The image's `anchor` point is placed at (`x`, `y`); `anchor` takes the same nine values as `bg_image.position`. Horizontally `left` puts the left edge, `center` the middle and `right` the right edge at `x`; vertically `top` puts the top edge at `y` (the image bleeds off the bottom), `center` the middle and `bottom` the bottom edge (it bleeds off the top). The height follows the image's aspect ratio, and the image may run past any canvas edge. With a bezel, the slot is the frame's screen area. The content's `offset_x` / `offset_y` are added to this position. `x` must be within the canvas width and `y` within its height. |
 | `images[].rotation` | `anchor` and `degree`. The screenshot and bezel turn together as one device by `degree` around their `anchor` point. `degree` is a whole number from -360 to 360: positive turns clockwise, negative counter-clockwise, `0` not at all. `anchor` takes the same nine values, relative to the device's bounds (the bezel's outer edges, or the screenshot without a bezel). Position and offsets apply first, then the rotation. |
 
@@ -534,7 +541,7 @@ A manifest lists locales, target sizes and slides; `marketing batch` renders eve
 |:---|:---|
 | `version` | `1` or `2`. `2` is needed for [slides per target](#slides-per-target) and texts per target and locale. |
 | `output` | Output folder, relative to the manifest. Optional; default the manifest's folder. `-o` overrides it. |
-| `render` | Optional render settings, all optional: `font`, `fallback_fonts`, `text_color`, `quality` (0–1, default 0.9), `format` (`"jpeg"` or `"png"`, default `"jpeg"`), `rtl` (default false); the same as `render`'s options. Like every render setting, `format` can be set per locale, slide or target, e.g. `{ "path": "apple/{locale}/header", "width": 3840, "height": 1646, "render": { "format": "png" } }` writes that target's files as `.png`. Unknown keys are an error. |
+| `render` | Optional render settings, all optional: `font`, `fallback_fonts`, `fonts` (name → font file, see [Named fonts](#named-fonts)), `text_color`, `quality` (0–1, default 0.9), `format` (`"jpeg"` or `"png"`, default `"jpeg"`), `rtl` (default false); the same as `render`'s options. Like every render setting, `format` can be set per locale, slide or target, e.g. `{ "path": "apple/{locale}/header", "width": 3840, "height": 1646, "render": { "format": "png" } }` writes that target's files as `.png`. Unknown keys are an error. |
 | `content` | Optional content keys shared by every image (any [content](#content-json) key except `width` / `height`). |
 | `locales` | Locale name → `{ "render": …, "content": … }` (both optional). At least one; rendered in name order. |
 | `targets[]` | `path` (folder under `output`), `width`, `height` (100–8000). At least one. Optional: `name` (unique; lets slides give settings for this target), `layout` (used by every slide for this target, e.g. a tablet layout), `slides` ([own slides and order](#slides-per-target)), `render` and `content` (e.g. the tablet's bezel and screenshots). |
@@ -584,6 +591,34 @@ The Linux paths are each distribution's fontconfig `sans-serif` default. If none
 - **Fallback fonts** (`--fallback-font`): characters the main font lacks (e.g. Arabic, Japanese, ★) are looked up in the fallbacks in order. Characters no font has are drawn as the font's missing-glyph box, with a warning naming the field. Roboto has no Arabic, for example; pass an Arabic font (e.g. Noto Sans Arabic) for Arabic text.
 - Text is shaped with HarfBuzz: Arabic joining, ligatures and kerning apply. Mixed right-to-left and left-to-right text is ordered with a simplified bidi algorithm.
 - `.ttc` collections use their first face.
+
+### Named fonts
+
+Besides the main font, an image can use more fonts, each under a name: for single words, or for a whole header, footer or all tags. In a [batch manifest](#batch-manifest) they are listed in `render.fonts`; for one image, pass `--named-font`:
+
+```json
+"render": { "font": "fonts/Inter.ttf", "fonts": { "accent": "fonts/Playfair-Italic.ttf" } },
+"locales": {
+  "en-US": {},
+  "ar-SA": { "render": { "rtl": true, "fonts": { "accent": "fonts/NotoNaskhArabic.ttf" } } }
+}
+```
+
+```json
+"header": [
+  { "text": "Plan your " },
+  { "text": "perfect", "font": "accent", "scale": 1.15 },
+  { "text": " day" }
+]
+```
+
+- **Whole texts:** `font.name` in the layout's `header`, `footer` or `tags`, e.g. `"font": { "name": "accent", "max_size": 120, "min_size": 60, "weight": "bold" }`. A span's own `font` wins; `"font": "main"` goes back to the main font.
+- **Per locale:** `fonts` merges name by name, so a locale can point `accent` to a font with its letters without changing any text.
+- **Missing letters** come from the main font, then the fallback fonts. Named fonts are never used for text that doesn't ask for them.
+- **Line height:** a line with a named font or a `scale` above 1 gets more room when it is taller than the main font. The extra height counts when the text is fitted into its frame.
+- **Weights** apply if the named font is variable. A static one keeps its own weight, with a warning if a span using it sets a `weight` or its texts have several weights.
+- **Italics** need an italic font file; upright fonts are not slanted.
+- An unknown name, the name `main` in `fonts`, and a `scale` outside 0.5–3 are errors. appitool 0.13.8 and older refuse a manifest with `render.fonts`, but ignore `scale`.
 
 ## Color emoji
 
@@ -639,7 +674,7 @@ Loading the module sets `globalThis.appitoolMarketing`:
 | `clearCache()` | Drops the decoded images and fonts kept between renders |
 
 - `layout` and `content` are JSON strings, the same formats as the files above (spans, alignment, shadows and per-image bezels included). Batch rendering is CLI-only.
-- `options.font` (required, since there is no system font) and `options.fallbackFonts` take a `Uint8Array`, a `data:` URL or base64. Add a color emoji font to `fallbackFonts` for emoji.
+- `options.font` (required, since there is no system font) and `options.fallbackFonts` take a `Uint8Array`, a `data:` URL or base64. Add a color emoji font to `fallbackFonts` for emoji. `options.fonts` maps names to fonts (same types) for [named fonts](#named-fonts).
 - `options.files` maps image paths in the content (screenshots, `images[].bezel`, background, bezel, laurels) to `Uint8Array`s. Images can also be `data:` URLs or base64 in the content itself. The module has no network or file access, so URLs and plain paths can't be loaded.
 - `options.textColor`, `options.quality` (0–1, default 0.9), `options.format` (`"jpeg"` or `"png"`, default `"jpeg"`) and `options.rightToLeft` work like `--text-color`, `--quality`, `--format` and `--rtl`.
 - `image` holds the encoded bytes in `format`. `jpeg` is the same bytes, set only for JPEG output (kept for existing callers).

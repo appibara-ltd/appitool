@@ -1,0 +1,56 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "bg_color": "#14213D",
+  "header": [
+    {
+      "text": "Plan your "
+    },
+    {
+      "text": "perfect",
+      "font": "accent",
+      "scale": 1.15,
+      "color": "#FCA311"
+    },
+    {
+      "text": " day in "
+    },
+    {
+      "text": "5",
+      "scale": 2,
+      "weight": "black"
+    },
+    {
+      "text": " minutes"
+    }
+  ],
+  "footer": [
+    {
+      "text": "Set in the layout’s font, with one word in the "
+    },
+    {
+      "text": "main",
+      "font": "main",
+      "weight": "bold"
+    },
+    {
+      "text": " one"
+    }
+  ],
+  "tags": [
+    {
+      "text": [
+        {
+          "text": "4.9 ",
+          "scale": 1.4,
+          "weight": "black"
+        },
+        {
+          "text": "rating",
+          "font": "accent"
+        }
+      ],
+      "style": "plain"
+    }
+  ]
+}

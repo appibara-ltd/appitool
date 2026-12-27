@@ -42,7 +42,8 @@ enum MarketingWeb {
     /// base64, or names of `options.files` entries; there is no file system or network.
     ///
     /// options: `font` and `fallbackFonts` (Uint8Array, `data:` URL or base64; `font` is
-    /// required, there is no system font), `files` (name → Uint8Array), `textColor` (hex),
+    /// required, there is no system font), `fonts` (name → font, for spans and layouts that
+    /// name one), `files` (name → Uint8Array), `textColor` (hex),
     /// `quality` (0...1, default 0.9), `format` ("jpeg" or "png", default "jpeg"),
     /// `rightToLeft` (boolean).
     static func render(_ arguments: [JSValue]) async throws -> JSValue {
@@ -64,9 +65,11 @@ enum MarketingWeb {
         var font: String?
         if let options { font = try fontSource(options.font, name: "font", files: &files) }
         let fallbacks = try fallbackFonts(options?.fallbackFonts, files: &files)
+        let named = try namedFonts(options?.fonts.object, files: &files)
         let renderOptions = RenderOptions(
             font: font,
             fallbackFonts: fallbacks,
+            fonts: named,
             textColor: options?.textColor.string,
             jpegQuality: quality,
             format: format,
@@ -130,6 +133,16 @@ enum MarketingWeb {
     private static func fallbackFonts(_ value: JSValue?, files: inout [String: Data]) throws -> [String] {
         guard let array = value?.object, let length = array.length.number else { return [] }
         return try (0..<Int(length)).compactMap { try fontSource(array[$0], name: "fallbackFonts[\($0)]", files: &files) }
+    }
+
+    private static func namedFonts(_ fonts: JSObject?, files: inout [String: Data]) throws -> [String: String] {
+        guard let fonts, let keys = JSObject.global.Object.keys(fonts).object, let count = keys.length.number else { return [:] }
+        var result: [String: String] = [:]
+        for index in 0..<Int(count) {
+            guard let name = keys[index].string else { continue }
+            result[name] = try fontSource(fonts[name], name: "fonts[\"\(name)\"]", files: &files)
+        }
+        return result
     }
 
     /// A font as the renderer takes it: strings pass through, bytes go into `files` under a

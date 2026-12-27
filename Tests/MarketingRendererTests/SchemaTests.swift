@@ -23,8 +23,12 @@ private func keyPaths(of json: Data) throws -> Set<String> {
 @Suite struct SchemaTests {
     @Test func layoutReferenceListsExactlyTheLayoutKeys() throws {
         let data = try Data(contentsOf: marketingExamplesRoot.appendingPathComponent("layouts/large-header.json"))
-        let layout = try MarketingLayout.decode(from: data)
+        var layout = try MarketingLayout.decode(from: data)
         #expect(!layout.images.isEmpty)
+        // Optional keys are only written when set.
+        layout.header.font.name = "accent"
+        layout.tags.font.name = "accent"
+        layout.footer.font.name = "accent"
         let documented: Set<String> = Set(MarketingSchema.fields(for: .layout).map(\.path))
         let encoded: Set<String> = try keyPaths(of: layout.encodedJSON())
         #expect(documented == encoded)
@@ -33,7 +37,7 @@ private func keyPaths(of json: Data) throws -> Set<String> {
     @Test func contentReferenceListsExactlyTheContentKeys() throws {
         var content = MarketingContent.emptyTemplate
         content.images = [ScreenshotImage(path: "shot.png")]
-        content.header = RichText(spans: [TextSpan(text: "CASE", weight: .black, color: "#F5C451", opacity: 0.9)])
+        content.header = RichText(spans: [TextSpan(text: "CASE", weight: .black, color: "#F5C451", opacity: 0.9, font: "accent", scale: 1.2)])
         content.tags = [Tag(text: "Award", style: .laurel, maxLines: 1)]
         content.bgGradient.stops = [BackgroundGradient.Stop(color: "#000000", position: 0), BackgroundGradient.Stop(color: "#FFFFFF", position: 1)]
         let documented: Set<String> = Set(MarketingSchema.fields(for: .content).map(\.path))

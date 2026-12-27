@@ -27,6 +27,7 @@ public struct RenderFileResult: Sendable {
 ///     system font.
 ///   - fallbackFonts: Fonts for characters the main font lacks, tried in order. Empty uses
 ///     the system's color emoji font.
+///   - fonts: Extra fonts by name, for spans (`font`) and layout slots (`font.name`).
 ///   - textColor: Hex color for every text; nil picks dark gray or white per text.
 ///   - quality: JPEG quality, 0...1 (ignored for PNG).
 ///   - format: JPEG, or PNG (RGB, or RGBA when `bg_color` has transparency).
@@ -38,6 +39,7 @@ public func renderMarketingImage(
     output: String? = nil,
     font: String? = nil,
     fallbackFonts: [String] = [],
+    fonts: [String: String] = [:],
     textColor: String? = nil,
     quality: Double = 0.9,
     format: MarketingImageFormat = .jpeg,
@@ -64,7 +66,7 @@ public func renderMarketingImage(
     }
 
     let options = RenderOptions(
-        font: font.map(fontPath), fallbackFonts: fallbackFonts.map(fontPath),
+        font: font.map(fontPath), fallbackFonts: fallbackFonts.map(fontPath), fonts: fonts.mapValues(fontPath),
         textColor: textColor, jpegQuality: quality, format: format, baseDirectory: baseDirectory, rightToLeft: rightToLeft
     )
     let result = try await renderMarketingImage(layout: definition, content: marketingContent, options: options)

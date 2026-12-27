@@ -284,17 +284,18 @@ public struct MarketingBatchManifest: Decodable, Equatable, Sendable {
 
 /// Render settings of a batch, after merging (`render` objects).
 struct BatchRenderSettings: Decodable {
-    static let keys: Set<String> = ["font", "fallback_fonts", "text_color", "quality", "format", "rtl"]
+    static let keys: Set<String> = ["font", "fallback_fonts", "fonts", "text_color", "quality", "format", "rtl"]
 
     var font: String?
     var fallbackFonts: [String]?
+    var fonts: [String: String]?
     var textColor: String?
     var quality: Double?
     var format: String?
     var rtl: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case font, quality, format, rtl
+        case font, fonts, quality, format, rtl
         case fallbackFonts = "fallback_fonts"
         case textColor = "text_color"
     }
@@ -511,6 +512,7 @@ public enum MarketingBatch {
                     let options = RenderOptions(
                         font: settings.font.map { fontPath($0, base: baseDirectory) },
                         fallbackFonts: (settings.fallbackFonts ?? []).map { fontPath($0, base: baseDirectory) },
+                        fonts: (settings.fonts ?? [:]).mapValues { fontPath($0, base: baseDirectory) },
                         textColor: settings.textColor,
                         jpegQuality: quality,
                         format: format,
@@ -542,12 +544,12 @@ public enum MarketingBatch {
         _ jobs: [MarketingBatchJob], concurrency: Int = defaultConcurrency,
         progress: (MarketingBatchJob, [RenderWarning]) -> Void = { _, _ in }
     ) async throws {
-        struct FontKey: Hashable { var font: String?; var fallbacks: [String] }
+        struct FontKey: Hashable { var font: String?; var fallbacks: [String]; var named: [String: String] }
         var fonts: [FontKey: FontProvider] = [:]
         for job in jobs {
-            let key = FontKey(font: job.options.font, fallbacks: job.options.fallbackFonts)
+            let key = FontKey(font: job.options.font, fallbacks: job.options.fallbackFonts, named: job.options.fonts)
             if fonts[key] == nil {
-                fonts[key] = try await FontProvider.load(job.options.font, fallbacks: job.options.fallbackFonts, baseDirectory: job.options.baseDirectory)
+                fonts[key] = try await FontProvider.load(job.options.font, fallbacks: job.options.fallbackFonts, named: job.options.fonts, baseDirectory: job.options.baseDirectory)
             }
         }
         let fontSets = fonts
@@ -557,7 +559,7 @@ public enum MarketingBatch {
             func start() {
                 guard next < jobs.count else { return }
                 let index = next, job = jobs[index]
-                let provider = fontSets[FontKey(font: job.options.font, fallbacks: job.options.fallbackFonts)]
+                let provider = fontSets[FontKey(font: job.options.font, fallbacks: job.options.fallbackFonts, named: job.options.fonts)]
                 next += 1
                 group.addTask {
                     let result = try await renderMarketingImage(layout: job.layout, content: job.content, options: job.options, fonts: provider)

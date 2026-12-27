@@ -64,6 +64,7 @@ public final class RenderCache: @unchecked Sendable {
     struct FontSetKey: Hashable {
         var main: Data?
         var fallbacks: [Data]
+        var named: [String: Data] = [:]
         var usesSystemEmoji: Bool
     }
 

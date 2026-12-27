@@ -64,7 +64,7 @@ struct TagBadge {
 
     var lineWidths: [Double] { lines.map(\.width) }
     var textWidth: Double { lineWidths.max() ?? 0 }
-    var textHeight: Double { lines.isEmpty ? 0 : ascent + Double(lines.count - 1) * lineAdvance + descent }
+    var textHeight: Double { lines.isEmpty ? 0 : ascent + Double(lines.count - 1) * lineAdvance + descent + lines.extraHeight }
     var gap: Double { laurel ? max(leadingSize.height, trailingSize.height) * Self.laurelGap : 0 }
     var width: Double { laurel ? leadingSize.width + gap + textWidth + gap + trailingSize.width : textWidth }
     var height: Double { max(textHeight, leadingSize.height, trailingSize.height) }
@@ -236,7 +236,7 @@ struct TagRow {
             let flush = badge.laurel ? 0.5 : (badge.rightToLeft ? 1 : 0)
             let top = item.rect.midY - badge.textHeight / 2
             for (index, line) in badge.lines.enumerated() {
-                let baseline = top + badge.ascent + Double(index) * badge.lineAdvance
+                let baseline = top + badge.ascent + Double(index) * badge.lineAdvance + badge.lines.extraOffset(index)
                 let x = textLeft + (badge.textWidth - line.width) * flush
                 drawing.add(line, x: x, baseline: baseline)
             }

@@ -13,7 +13,7 @@ import Foundation
 /// another size, x/width scale with the output width, y/height with the output height,
 /// and font sizes, gaps and the image width with the smaller of the two factors.
 ///
-/// Every key is required except `header.alignment`, `footer.alignment` and
+/// Every key is required except `header.alignment`, `footer.alignment`, `font.name` and
 /// `images[].shadow`, which were added later and have defaults.
 /// Every slot has a fixed position. Empty fields leave their slot blank; nothing moves.
 /// Draw order: background, image, then header, tags and footer on top of it.
@@ -75,14 +75,16 @@ public struct MarketingLayout: Codable, Equatable, Sendable {
             public var maxSize: Double
             public var minSize: Double
             public var weight: FontWeight
+            /// Named font (`RenderOptions.fonts`) for the whole text. Optional; nil (or empty) is the main font.
+            public var name: String?
 
             enum CodingKeys: String, CodingKey {
-                case weight
+                case weight, name
                 case maxSize = "max_size"
                 case minSize = "min_size"
             }
-            public init(maxSize: Double, minSize: Double, weight: FontWeight) {
-                self.maxSize = maxSize; self.minSize = minSize; self.weight = weight
+            public init(maxSize: Double, minSize: Double, weight: FontWeight, name: String? = nil) {
+                self.maxSize = maxSize; self.minSize = minSize; self.weight = weight; self.name = name
             }
         }
 
@@ -121,7 +123,9 @@ public struct MarketingLayout: Codable, Equatable, Sendable {
         public struct Font: Codable, Equatable, Sendable {
             public var size: Double
             public var weight: FontWeight
-            public init(size: Double, weight: FontWeight) { self.size = size; self.weight = weight }
+            /// Named font (`RenderOptions.fonts`) for every tag. Optional; nil (or empty) is the main font.
+            public var name: String?
+            public init(size: Double, weight: FontWeight, name: String? = nil) { self.size = size; self.weight = weight; self.name = name }
         }
 
         public enum Distribution: String, Codable, Sendable, CaseIterable {
@@ -285,7 +289,7 @@ extension MarketingLayout {
     public func encodedJSON() throws -> Data {
         try OrderedJSON.encode(self, keyOrder: [
             "version", "canvas", "header", "tags", "images", "footer",
-            "frame", "font", "x", "y", "width", "height", "max_size", "min_size", "size", "weight",
+            "frame", "font", "x", "y", "width", "height", "max_size", "min_size", "size", "weight", "name",
             "style", "line_height", "max_lines", "alignment", "min_gap", "distribution", "anchor",
         ], overrides: [
             "images": ["width", "anchor", "x", "y", "rotation", "shadow"], "rotation": ["anchor", "degree"],

@@ -104,7 +104,7 @@ public struct MarketingContent: Codable, Equatable, Sendable {
     public func encodedJSON() throws -> Data {
         try OrderedJSON.encode(self, keyOrder: [
             "width", "height", "header", "images", "footer", "tags", "bg_color", "bg_gradient", "bg_image", "bezel", "laurel",
-            "text", "weight", "color", "style", "max_lines", "path", "bezel", "corner_radius", "position", "offset_x", "offset_y",
+            "text", "font", "scale", "weight", "color", "style", "max_lines", "path", "bezel", "corner_radius", "position", "offset_x", "offset_y",
             "opacity", "leading", "trailing",
         ], overrides: [
             "images": ["path", "offset_x", "offset_y", "opacity", "bezel", "corner_radius", "screen_anchor"],

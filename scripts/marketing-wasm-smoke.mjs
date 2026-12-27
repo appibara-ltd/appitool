@@ -32,10 +32,10 @@ if (!fields.some((field) => field.document === "layout") || !fields.some((field)
 const font = new Uint8Array(await readFile(fontPath));
 
 // Renders an example content file with a layout, passing its images through `files`.
-async function render(layoutName, contentName) {
+async function render(layoutName, contentName, change = (content) => content, options = {}) {
   const layout = await readFile(path.join(marketing, "layouts", layoutName), "utf8");
-  const contentText = await readFile(path.join(examples, contentName), "utf8");
-  const content = JSON.parse(contentText);
+  const content = change(JSON.parse(await readFile(path.join(examples, contentName), "utf8")));
+  const contentText = JSON.stringify(content);
   const names = [
     ...(content.images ?? []).flatMap((image) => [image.path, image.bezel]),
     content.bg_image?.path, content.bezel?.path, content.laurel?.leading, content.laurel?.trailing,
@@ -44,7 +44,7 @@ async function render(layoutName, contentName) {
   for (const name of names) files[name] = new Uint8Array(await readFile(path.join(examples, name)));
 
   const started = performance.now();
-  const result = await api.render(layout, contentText, { font, files });
+  const result = await api.render(layout, contentText, { font, files, ...options });
   console.log(`render ${contentName}: ${Math.round(performance.now() - started)} ms, JPEG ${result.jpeg.length} bytes`);
   console.log("warnings:", result.warnings);
   if (result.jpeg[0] !== 0xff || result.jpeg[1] !== 0xd8 || result.jpeg.length < 10_000) {
@@ -56,6 +56,17 @@ async function render(layoutName, contentName) {
 const { result, contentText } = await render("large-header.json", "basic.json");
 if (output) await writeFile(output, result.jpeg);
 await render("centered-shadow.json", "spans.json");
+
+// A named font (the same file under another name), and a name that doesn't exist.
+const named = (content) => ({ ...content, header: [{ text: "Named " }, { text: "font", font: "accent", scale: 1.5 }] });
+await render("large-header.json", "basic.json", named, { fonts: { accent: font } });
+let unknownFont = "";
+try {
+  await render("large-header.json", "basic.json", named);
+} catch (error) {
+  unknownFont = String(error?.message ?? error);
+}
+if (!unknownFont.includes("is not a named font")) throw new Error(`an unknown font name was not rejected: ${unknownFont}`);
 
 let rejected = false;
 try {
