@@ -275,20 +275,19 @@ enum CreativeAssetOperations {
     /// Placements of `types` on each localization, in localization order.
     static func placements(
         service: AppStoreService,
-        localizations: [Components.Schemas.AppStoreVersionLocalization],
+        languages: [AppleAssetTarget.Language],
         types: [CreativeAssetType]
-    ) async throws -> [(locale: String, localization: Components.Schemas.AppStoreVersionLocalization, type: CreativeAssetType, placement: AssetLibraryPlacementInfo)] {
+    ) async throws -> [(locale: String, type: CreativeAssetType, placement: AssetLibraryPlacementInfo)] {
         guard !types.isEmpty else { return [] }
-        var result: [(String, Components.Schemas.AppStoreVersionLocalization, CreativeAssetType, AssetLibraryPlacementInfo)] = []
-        for localization in localizations {
-            let locale = localization.attributes?.locale ?? localization.id
+        var result: [(String, CreativeAssetType, AssetLibraryPlacementInfo)] = []
+        for language in languages {
             let placements = try await service.fetchPlacements(
-                parent: .versionLocalization(localization.id),
+                parent: language.parent,
                 placementTypes: types.map(\.placementType)
             )
             for placement in placements {
                 guard let type = CreativeAssetType(placementType: placement.placementType), types.contains(type) else { continue }
-                result.append((locale, localization, type, placement))
+                result.append((language.locale, type, placement))
             }
         }
         return result
@@ -300,24 +299,23 @@ enum CreativeAssetOperations {
     static func place(
         image: AssetLibraryImageInfo,
         type: CreativeAssetType,
-        localization: Components.Schemas.AppStoreVersionLocalization,
+        language: AppleAssetTarget.Language,
         service: AppStoreService
     ) async throws -> AssetLibraryPlacementInfo {
-        let locale = localization.attributes?.locale ?? localization.id
-        let label = "[\(locale) | \(type.rawValue)]"
-        let existing = try await service.fetchPlacements(parent: .versionLocalization(localization.id), placementTypes: [type.placementType])
+        let label = "[\(language.locale) | \(type.rawValue)]"
+        let existing = try await service.fetchPlacements(parent: language.parent, placementTypes: [type.placementType])
             .filter { $0.imageId != image.id }
 
         let placement: AssetLibraryPlacementInfo
         do {
-            placement = try await service.createPlacement(imageId: image.id, parent: .versionLocalization(localization.id), placementType: type.placementType)
+            placement = try await service.createPlacement(imageId: image.id, parent: language.parent, placementType: type.placementType)
         } catch {
             guard !existing.isEmpty else { throw error }
             Log("  🟡 \(label) could not add a second placement (\(error.localizedDescription)); replacing the existing one first.".yellow)
             for old in existing {
                 try await service.deletePlacement(id: old.id)
             }
-            let retried = try await service.createPlacement(imageId: image.id, parent: .versionLocalization(localization.id), placementType: type.placementType)
+            let retried = try await service.createPlacement(imageId: image.id, parent: language.parent, placementType: type.placementType)
             Log("  ✅ \(label) placed \(image.fileName ?? image.id) [Placement: \(retried.id), State: \(retried.state ?? "-")]".green)
             return retried
         }
@@ -340,14 +338,14 @@ enum CreativeAssetOperations {
         type: CreativeAssetType,
         file: URL,
         imageId: String,
-        version: Components.Schemas.AppStoreVersion
+        target: AppleAssetTarget
     ) throws {
         try ScreenshotManifest(
             store: "apple",
             locale: locale,
             type: type.rawValue,
-            versionId: version.id,
-            versionString: version.attributes?.versionString,
+            versionId: target.id,
+            versionString: target.versionString,
             remoteSetId: slotKey(locale: locale, type: type),
             entries: [.init(file: file.lastPathComponent, remoteId: imageId, sha256: try ScreenshotManifest.sha256(of: file))]
         ).write(to: directory)

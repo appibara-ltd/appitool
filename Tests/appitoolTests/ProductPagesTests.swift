@@ -24,6 +24,7 @@ private enum PageStub {
     static func router(pages: [String] = [page()], versions: [[String]] = [[version()]]) -> StubRouter {
         StubRouter()
             .on("GET", "/v1/apps/123/appCustomProductPages", .ok(ASCStub.list(pages)))
+            .on("GET", "/v1/apps/123", .ok(ASCStub.single(AppleJSON.app())))
             .on("GET", where: { $0.url.absoluteString.contains("/appCustomProductPageVersions") && !$0.url.absoluteString.contains("Localizations") }, versions.map { .ok(ASCStub.list($0)) })
             .on("GET", "/v1/appCustomProductPages/unknown", ASCStub.notFound)
             .on("GET", "/v1/appCustomProductPages/", .ok(ASCStub.single(pages.first ?? page())))
@@ -150,29 +151,37 @@ struct ProductPagesTests {
 
     // MARK: - create
 
-    @Test("A new page gets a first version only when App Store Connect didn't add one")
+    @Test("A new page is sent with its first version and the app's primary language")
     func createPage() async throws {
-        let empty = PageStub.router(pages: [], versions: [[], [PageStub.version()]])
-        try await create(empty, ["-n", "Winter", "--deep-link", "myapp://winter"])
-        #expect(PageStub.changedPaths(empty) == ["/v1/appCustomProductPages", "/v1/appCustomProductPageVersions"])
-        #expect(PageStub.changes(empty)[1].bodyString.contains("winter"))
+        let router = PageStub.router(pages: [])
+        try await create(router, ["--deep-link", "myapp://winter"])
+        #expect(PageStub.changedPaths(router) == ["/v1/appCustomProductPages"])
+        let body = try #require(PageStub.changes(router).first).json()
+        let data = try #require(body["data"] as? [String: Any])
+        #expect((data["attributes"] as? [String: Any])?["name"] as? String == "Appitool")
+        let included = try #require(body["included"] as? [[String: Any]])
+        let version = try #require(included.first { $0["type"] as? String == "appCustomProductPageVersions" })
+        let language = try #require(included.first { $0["type"] as? String == "appCustomProductPageLocalizations" })
+        #expect((version["attributes"] as? [String: Any])?["deepLink"] as? String == "myapp://winter")
+        #expect((language["attributes"] as? [String: Any])?["locale"] as? String == "en-US")
 
-        let added = PageStub.router(pages: [], versions: [[PageStub.version()]])
-        try await create(added, ["--deep-link", "myapp://winter"])
-        #expect(PageStub.changes(added).map(\.method) == ["POST", "PATCH"])
-        #expect(PageStub.changes(added)[0].bodyString.contains("Appitool"))
+        // The page points to the version and the version to the language, by their placeholder IDs.
+        func linkedId(_ resource: [String: Any], _ name: String) -> String? {
+            let relationship = (resource["relationships"] as? [String: Any])?[name] as? [String: Any]
+            return (relationship?["data"] as? [[String: Any]])?.first?["id"] as? String
+        }
+        #expect(linkedId(data, "appCustomProductPageVersions") == version["id"] as? String)
+        #expect(linkedId(version, "appCustomProductPageLocalizations") == language["id"] as? String)
     }
 
-    @Test("When the first version fails, the error names the ID of the page that now exists")
-    func createPartialFailure() async throws {
+    @Test("A page App Store Connect refuses is reported with its reason")
+    func createRefused() async throws {
         let router = StubRouter()
             .on("GET", "/v1/apps/123/appCustomProductPages", .ok(ASCStub.list([])))
-            .on("GET", "/appCustomProductPageVersions", .ok(ASCStub.list([])))
-            .on("POST", "/v1/appCustomProductPageVersions", .status(409, ASCStub.errors(409)))
-            .on("POST", "/v1/appCustomProductPages", ASCStub.created(ASCStub.single(PageStub.page())))
+            .on("GET", "/v1/apps/123", .ok(ASCStub.single(AppleJSON.app())))
+            .on("POST", "/v1/appCustomProductPages", .status(409, ASCStub.errors(409)))
         let error = await #expect(throws: CommandError.self) { try await create(router) }
-        #expect(error?.message.contains("p1") == true)
-        #expect(error?.hint?.contains("create --product-page p1") == true)
+        #expect(error?.message.contains("Something failed") == true)
     }
 
     @Test("create --dry-run sends no changing request, and can't print JSON")
@@ -199,7 +208,7 @@ struct ProductPagesTests {
         func texts(_ values: [String: String?]) -> [ProductPageLocalizationInfo] {
             values.map { .init(id: $0.key, locale: $0.key, promotionalText: $0.value) }
         }
-        let lost = AppleProductPagesCreateCommand.localesWithLostPromotionalText
+        let lost = AppleProductPageSupport.localesWithLostPromotionalText
         #expect(lost(texts(["tr": "a", "en-US": "b", "de-DE": nil]), texts(["en-US": " "])) == ["en-US", "tr"])
         #expect(lost(texts(["tr": "a"]), texts(["tr": "a"])) == [])
     }
@@ -324,5 +333,161 @@ struct ProductPagesTests {
         #expect(reference.productPageLimit(type: .APP_SCREENSHOT, groupId: "B") == "not listed by Apple")
         #expect(reference.productPageLimit(type: .PRODUCT_PAGE_HEADER_ASSET, groupId: nil) == "listed, without a maximum")
         #expect(reference.productPageLimit(type: .APP_STORE_SEARCH_RESULTS_ASSET, groupId: nil) == "not listed by Apple")
+    }
+}
+
+// MARK: - apple assets --product-page
+
+@Suite("Custom Product Page Assets", .serialized)
+struct ProductPageAssetsTests {
+    private let args = ["--app-id", "123", "--product-page", "Winter"]
+
+    /// Page `p1` (one version) with languages `loc-<locale>`, and the Asset Library upload routes.
+    private func router(state: String = "PREPARE_FOR_SUBMISSION", placements: [String] = [], locales: [String] = ["en-US"], upload: StubResponse? = nil) -> StubRouter {
+        let router = StubRouter()
+        if let upload { router.on("POST", "/v1/appAssetLibraryImages", upload) }
+        router
+            .on("GET", "/v1/appCustomProductPageVersions/v1/", .ok(ASCStub.list(locales.map { PageStub.localization($0, text: nil) })))
+            .on("GET", "/v1/appCustomProductPages/p1/", .ok(ASCStub.list([PageStub.version(state: state)])))
+            .on("GET", "/v1/apps/123/appCustomProductPages", .ok(ASCStub.list([PageStub.page()])))
+            .on("GET", "/assetLibrary", .ok(ASCStub.single(ASCStub.res("appAssetLibraries", "lib1"))))
+            .on("GET", where: { request in
+                // Requests for one slot: the slots the tests upload to are empty.
+                request.url.absoluteString.contains("/placements") && (request.query.contains("placementGroup%5D") || request.query.contains("placementGroup]"))
+            }, [.ok(ASCStub.list([]))])
+            .on("GET", "/placements", .ok(ASCStub.list(placements)))
+            .on("POST", "/v1/appCustomProductPageLocalizations", ASCStub.created(ASCStub.single(PageStub.localization("tr", text: nil))))
+        return AssetStub.uploads(router)
+    }
+
+    private func upload(_ router: StubRouter, _ root: URL, _ extra: [String]) async throws {
+        try await CmdStub.apple(router, ["apple", "assets", "upload", "--no-wait-processing", "-f", root.path] + args + extra, as: AppleAssetsUploadCommand.self)
+    }
+
+    private func withTree(_ folders: [(locale: String, type: String)] = [("en-US", "iphone-67")], _ body: (URL) async throws -> Void) async throws {
+        let root = try TestFiles.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: root) }
+        for folder in folders { _ = try AssetStub.tree(root, locale: folder.locale, type: folder.type, files: ["1.png": "a"]) }
+        try await body(root)
+    }
+
+    private static let ipad = AssetStub.placement("ipad-1", group: "IPAD_13_PROFILE")
+
+    @Test("An upload places images and their order on the page's language, never on an app version's")
+    func uploadParent() async throws {
+        try await withTree([("en-US", "iphone-67"), ("en-US", "header"), ("tr", "iphone-67")]) { root in
+            let router = router()
+            try await upload(router, root, ["--replace"])
+            let placed = PageStub.changes(router).filter { $0.path.hasSuffix("/appAssetLibraryPlacements") }
+            #expect(placed.count == 3)
+            #expect(placed.allSatisfy { $0.bodyString.contains("appCustomProductPageLocalizations") && !$0.bodyString.contains("appStoreVersionLocalizations") })
+            // The missing language was added to the page version.
+            let language = try #require(PageStub.changes(router).first { $0.path.hasSuffix("/appCustomProductPageLocalizations") })
+            #expect(language.bodyString.contains("\"tr\"") && language.bodyString.contains("\"v1\""))
+            #expect(!CmdStub.has(router, "GET", "/appStoreVersions"))
+            let manifest = try #require(try ScreenshotManifest.load(from: root.appendingPathComponent("en-US/iphone-67")))
+            #expect(manifest.versionId == "v1")
+        }
+    }
+
+    @Test("Without an editable version, or with an unknown page, nothing is changed, also in a dry run")
+    func notEditable() async throws {
+        try await withTree { root in
+            for state in ["APPROVED", "IN_REVIEW"] {
+                for extra in [["--replace"], ["--sync"], ["--dry-run"]] {
+                    let router = router(state: state)
+                    await #expect(throws: CommandError.self) { try await upload(router, root, extra) }
+                    #expect(PageStub.changes(router).isEmpty)
+                }
+            }
+            let unknown = router()
+            await #expect(throws: CommandError.self) {
+                try await CmdStub.apple(unknown, ["apple", "assets", "upload", "--app-id", "123", "--product-page", "nope", "--dry-run", "-f", root.path], as: AppleAssetsUploadCommand.self)
+            }
+            #expect(PageStub.changes(unknown).isEmpty)
+        }
+    }
+
+    @Test("A dry run reads the page and changes nothing, even with a missing language")
+    func dryRun() async throws {
+        try await withTree([("en-US", "iphone-67"), ("tr", "iphone-67")]) { root in
+            let router = router(placements: [Self.ipad])
+            try await upload(router, root, ["--replace", "--prune", "--dry-run"])
+            #expect(PageStub.changes(router).isEmpty)
+            #expect(CmdStub.has(router, "GET", "/placements"))
+        }
+    }
+
+    @Test("Types a page can't have are refused before any change")
+    func refusedTypes() async throws {
+        for type in ["watch-10", "mac", "apple-tv", "vision-pro", "imessage-iphone-67"] {
+            try await withTree([("en-US", "iphone-67"), ("en-US", type)]) { root in
+                let router = router()
+                let error = await #expect(throws: CommandError.self) { try await upload(router, root, ["--replace"]) }
+                #expect(error?.message.contains("1.png") == true)
+                #expect(PageStub.changes(router).isEmpty)
+            }
+        }
+        for type in ["iphone-67", "iphone-duo", "ipad-pro-129", "header", "search"] {
+            #expect(try AppleAssetSlot.parse(type).isAllowedOnProductPages)
+        }
+    }
+
+    @Test("Screenshots outside the folder stay without --prune, and are removed last with it")
+    func prune() async throws {
+        try await withTree { root in
+            let kept = router(placements: [Self.ipad])
+            try await upload(kept, root, ["--replace"])
+            #expect(!CmdStub.has(kept, "DELETE", "ipad-1"))
+
+            let pruned = router(placements: [Self.ipad, AssetStub.placement("odd", group: "UNKNOWN_PROFILE")])
+            try await upload(pruned, root, ["--replace", "--prune"])
+            #expect(PageStub.changes(pruned).last?.path.hasSuffix("ipad-1") == true)
+            #expect(CmdStub.count(pruned, "DELETE", "ipad-1") == 1)
+
+            let failing = router(placements: [Self.ipad], upload: .status(500, ASCStub.errors(500)))
+            await #expect(throws: (any Error).self) { try await upload(failing, root, ["--replace", "--prune"]) }
+            #expect(!CmdStub.has(failing, "DELETE", "ipad-1"))
+        }
+    }
+
+    @Test("Options that can't be combined are refused")
+    func options() {
+        func fails(_ action: String, _ extra: [String]) {
+            #expect(throws: (any Error).self, "\(action) \(extra)") { _ = try appitool.parseAsRoot(["apple", "assets", action] + extra) }
+        }
+        let page = ["--product-page", "p1"]
+        for action in ["list", "upload", "download", "delete"] {
+            fails(action, page + ["--app-version", "1.0"])
+            fails(action, page + ["-p", "macos"])
+            fails(action, ["--product-page", ""])
+        }
+        fails("upload", page + ["--all-locales", "-t", "header", "-f", "a.png"])
+        fails("upload", ["--prune", "--replace"])
+        fails("upload", page + ["--prune"])
+        fails("upload", page + ["--prune", "--sync"])
+        fails("upload", page + ["--prune", "--replace", "--locale", "tr"])
+        fails("upload", page + ["--prune", "--replace", "-t", "iphone-67"])
+        fails("list", ["--page-version", "1"])
+        fails("upload", page + ["--page-version", "1"])
+        fails("delete", page + ["--id", "x"])
+    }
+
+    @Test("list, download and delete use the page; --page-version picks a version to read")
+    func readAndDelete() async throws {
+        let reading = router(placements: [Self.ipad])
+        try await CmdStub.apple(reading, ["apple", "assets", "list", "--page-version", "1"] + args, as: AppleAssetsListCommand.self)
+        #expect(CmdStub.has(reading, "GET", "/appCustomProductPageLocalizations/loc-en-US/placements"))
+        await #expect(throws: CommandError.self) {
+            try await CmdStub.apple(router(), ["apple", "assets", "list", "--page-version", "7"] + args, as: AppleAssetsListCommand.self)
+        }
+        try await CmdStub.apple(router(placements: [Self.ipad]), ["apple", "assets", "download", "--dry-run"] + args, as: AppleAssetsDownloadCommand.self)
+
+        let deletion = ["apple", "assets", "delete", "--all", "--locale", "en-US", "-t", "header"] + args
+        let locked = router(state: "IN_REVIEW")
+        await #expect(throws: CommandError.self) { try await CmdStub.apple(locked, deletion, as: AppleAssetsDeleteCommand.self) }
+        let editable = router(placements: [AssetStub.placement("h1", type: "PRODUCT_PAGE_HEADER_ASSET", group: nil)])
+        try await CmdStub.apple(editable, deletion, as: AppleAssetsDeleteCommand.self)
+        #expect(CmdStub.has(editable, "DELETE", "/v1/appAssetLibraryPlacements/h1"))
     }
 }

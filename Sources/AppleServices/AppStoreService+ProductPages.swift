@@ -192,15 +192,56 @@ extension AppStoreService {
         }.map { ProductPageLocalizationInfo(id: $0.id, locale: $0.attributes?.locale ?? $0.id, promotionalText: $0.attributes?.promotionalText) }
     }
 
-    /// Creates a page and returns its ID. Whether App Store Connect adds the first version itself is not documented:
-    /// read the page's versions afterwards.
-    package func createProductPage(appId: String, name: String) async throws -> String {
+    /// Adds a language to an editable page version.
+    package func createProductPageLocalization(versionId: String, locale: String) async throws -> ProductPageLocalizationInfo {
+        let payload = Components.Schemas.AppCustomProductPageLocalizationCreateRequest(
+            data: .init(
+                _type: .appCustomProductPageLocalizations,
+                attributes: .init(locale: locale),
+                relationships: .init(appCustomProductPageVersion: .init(data: .init(_type: .appCustomProductPageVersions, id: versionId)))
+            )
+        )
+        let response = try await execute {
+            try await client.appCustomProductPageLocalizations_createInstance(body: .json(payload))
+        }
+        guard case .created(let created) = response, case .json(let body) = created.body else {
+            throw AppStoreServiceError.invalidResponse("Unexpected response when adding language '\(locale)' to product page version '\(versionId)'.")
+        }
+        return ProductPageLocalizationInfo(
+            id: body.data.id, locale: body.data.attributes?.locale ?? locale, promotionalText: body.data.attributes?.promotionalText
+        )
+    }
+
+    /// Creates a page with its first version and one language, and returns the page's ID. App Store Connect refuses a
+    /// page that comes without both.
+    package func createProductPage(appId: String, name: String, locale: String, deepLink: String?) async throws -> String {
+        // Placeholder IDs that link the new resources to each other within this request.
+        let versionId = "${new-version}"
+        let localizationId = "${new-localization}"
         let payload = Components.Schemas.AppCustomProductPageCreateRequest(
             data: .init(
                 _type: .appCustomProductPages,
                 attributes: .init(name: name),
-                relationships: .init(app: .init(data: .init(_type: .apps, id: appId)))
-            )
+                relationships: .init(
+                    app: .init(data: .init(_type: .apps, id: appId)),
+                    appCustomProductPageVersions: .init(data: [.init(_type: .appCustomProductPageVersions, id: versionId)])
+                )
+            ),
+            included: [
+                .AppCustomProductPageVersionInlineCreate(.init(
+                    _type: .appCustomProductPageVersions,
+                    id: versionId,
+                    attributes: deepLink.map { .init(deepLink: $0) },
+                    relationships: .init(
+                        appCustomProductPageLocalizations: .init(data: [.init(_type: .appCustomProductPageLocalizations, id: localizationId)])
+                    )
+                )),
+                .AppCustomProductPageLocalizationInlineCreate(.init(
+                    _type: .appCustomProductPageLocalizations,
+                    id: localizationId,
+                    attributes: .init(locale: locale)
+                )),
+            ]
         )
         let response = try await execute {
             try await client.appCustomProductPages_createInstance(body: .json(payload))
@@ -209,6 +250,15 @@ extension AppStoreService {
             throw AppStoreServiceError.invalidResponse("Unexpected response when creating product page '\(name)'.")
         }
         return body.data.id
+    }
+
+    /// Primary language of an app (e.g. `en-US`).
+    package func fetchPrimaryLocale(appId: String) async throws -> String {
+        let response = try await execute { try await client.apps_getInstance(path: .init(id: appId)) }
+        guard case .ok(let ok) = response, case .json(let body) = ok.body, let locale = body.data.attributes?.primaryLocale else {
+            throw AppStoreServiceError.invalidResponse("App Store Connect returned no primary language for app '\(appId)'.")
+        }
+        return locale
     }
 
     /// Creates the next version of a page. App Store Connect assigns its number.

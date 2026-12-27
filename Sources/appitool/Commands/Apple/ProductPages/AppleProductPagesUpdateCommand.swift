@@ -58,7 +58,7 @@ struct AppleProductPagesUpdateCommand: BaseCommand {
         // The deep link belongs to a version, so check that one can be edited before the first change.
         var linkVersion: ProductPageVersionInfo?
         if newLink != nil || noDeepLink {
-            let version = try Self.editableVersion(of: page)
+            let version = try AppleProductPageSupport.editableVersion(of: page)
             if noDeepLink && version.deepLink == nil {
                 Log("💡 \(AppleProductPageSupport.label(version)) of product page \(label) has no deep link to remove.")
             } else {
@@ -96,16 +96,5 @@ struct AppleProductPagesUpdateCommand: BaseCommand {
             )
         }
         Log("🟢 Updated product page \(label): \(summary).".green.bold)
-    }
-
-    static func editableVersion(of page: ProductPageInfo) throws -> ProductPageVersionInfo {
-        if page.status == .editable, let version = page.newestVersion { return version }
-        let state = page.newestVersion.map { "its newest is \(AppleProductPageSupport.label($0))" } ?? "it has no version"
-        throw CommandError(
-            "Product page \(AppleProductPageSupport.label(page)) has no version whose deep link can be changed: \(state). Nothing was changed.",
-            hint: page.status == .locked
-                ? AppleProductPageSupport.lockedHint
-                : "Create the next version with 'appitool apple product-pages create --product-page \(page.id)'."
-        )
     }
 }

@@ -1,4 +1,3 @@
-import AppStoreConnectAPI
 import AppleServices
 import Foundation
 import Rainbow
@@ -11,15 +10,13 @@ struct AppleScreenshotSyncTask {
     /// App Store Connect allows at most 10 screenshots per device slot (`appAssetLibraryRefData` group limits).
     static let maxScreenshotsPerSet = 10
 
-    typealias Localization = Components.Schemas.AppStoreVersionLocalization
-
     struct SetTarget {
-        let localization: Localization?
+        let language: AppleAssetTarget.Language?
         let batch: ScreenshotUploadBatch<AppleScreenshotSlot>
     }
 
     let service: AppStoreService
-    let version: Components.Schemas.AppStoreVersion
+    let target: AppleAssetTarget
     let assetLibraryId: String?
     let targets: [SetTarget]
     let waitProcessing: Bool
@@ -82,15 +79,15 @@ struct AppleScreenshotSyncTask {
         var errors: [String] = []
 
         for target in targets {
-            let locale = target.localization?.attributes?.locale ?? target.batch.locale
+            let locale = target.language?.locale ?? target.batch.locale
             let slot = target.batch.type
             let label = "[\(locale) | \(slot.key)]"
             guard let directory = target.batch.files.first?.deletingLastPathComponent() else { continue }
 
             let remoteIds: [String]
-            if let localization = target.localization {
+            if let language = target.language {
                 remoteIds = try await service.fetchPlacements(
-                    parent: .versionLocalization(localization.id),
+                    parent: language.parent,
                     placementTypes: [slot.placementType],
                     placementGroup: slot.placementGroup
                 ).map(\.id)
@@ -106,7 +103,7 @@ struct AppleScreenshotSyncTask {
                 localFiles.append(.init(name: file.lastPathComponent, sha256: sha))
             }
 
-            let slotKey = slot.slotKey(versionId: version.id, locale: locale)
+            let slotKey = slot.slotKey(versionId: self.target.id, locale: locale)
             do {
                 let plan = try ScreenshotSyncPlanner.plan(
                     localFiles: localFiles,
@@ -138,15 +135,14 @@ struct AppleScreenshotSyncTask {
     }
 
     private func logPlan(_ planned: [PlannedSet]) {
-        let versionLabel = version.attributes?.versionString ?? version.id
-        Log("\n🔄 Screenshot sync plan for version \(versionLabel):".bold)
+        Log("\n🔄 Screenshot sync plan for version \(target.label):".bold)
         for set in planned {
             if set.isNoop {
                 Log("  \(set.label) ".cyan + "no changes".dim)
                 continue
             }
             let suffix: String
-            if set.target.localization == nil {
+            if set.target.language == nil {
                 suffix = " new localization (will be created)"
             } else if set.plan.isBootstrap {
                 suffix = " new slot (no manifest yet)"
@@ -179,7 +175,7 @@ struct AppleScreenshotSyncTask {
     // MARK: - Applying
 
     private func apply(_ set: PlannedSet, summary: inout Summary) async throws {
-        guard let localizationId = set.target.localization?.id else {
+        guard let parent = set.target.language?.parent else {
             throw CommandError("Localization '\(set.locale)' was not created before applying screenshot sync.")
         }
         let slot = set.slot
@@ -192,7 +188,7 @@ struct AppleScreenshotSyncTask {
             return try await ScreenshotPlacementOperations.uploadAndPlace(
                 file: file,
                 slot: slot,
-                parent: .versionLocalization(localizationId),
+                parent: parent,
                 assetLibraryId: assetLibraryId,
                 waitProcessing: waitProcessing,
                 service: service
@@ -240,13 +236,13 @@ struct AppleScreenshotSyncTask {
         // 3. Apply file-name order (untracked remote screenshots stay at the end).
         let desiredOrder = finalIds + set.plan.unmanagedRemoteIds
         let currentOrder = try await service.fetchPlacements(
-            parent: .versionLocalization(localizationId),
+            parent: parent,
             placementTypes: [slot.placementType],
             placementGroup: slot.placementGroup
         ).map(\.id)
         if currentOrder != desiredOrder {
             try await service.orderPlacements(
-                parent: .versionLocalization(localizationId),
+                parent: parent,
                 placementGroup: slot.placementGroup,
                 placementIds: desiredOrder
             )
@@ -278,8 +274,8 @@ struct AppleScreenshotSyncTask {
             store: "apple",
             locale: set.locale,
             type: set.slot.key,
-            versionId: version.id,
-            versionString: version.attributes?.versionString,
+            versionId: target.id,
+            versionString: target.versionString,
             remoteSetId: set.slotKey,
             entries: entries
         ).write(to: set.directory)

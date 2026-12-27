@@ -119,18 +119,64 @@ enum AppleProductPageSupport {
     }
 
     static func logDetails(_ page: ProductPageInfo) {
-        Log("   Link:     ".dim + (page.url ?? "-"))
-        Log("   Visible:  ".dim + (page.visible.map { $0 ? "yes" : "no" } ?? "-"))
+        Log("   Link:      ".dim + (page.url ?? "-"))
+        Log("   Visible:   ".dim + (page.visible.map { $0 ? "yes" : "no" } ?? "-"))
         guard let version = page.newestVersion else {
-            Log("   Version:  ".dim + "none")
+            Log("   Version:   ".dim + "none")
             return
         }
-        Log("   Version:  ".dim + "\(version.number ?? "-") [\(version.state ?? "UNKNOWN")]")
+        Log("   Version:   ".dim + "\(version.number ?? "-") [\(version.state ?? "UNKNOWN")]")
         if let deepLink = version.deepLink { Log("   Deep link: ".dim + deepLink) }
     }
 
     static func logFolder(project: String, pageId: String) {
-        Log("   Folder:   ".dim + AppitoolPaths.productPageAssetsDirectory(project: project, pageId: pageId).path)
+        Log("   Folder:    ".dim + AppitoolPaths.productPageAssetsDirectory(project: project, pageId: pageId).path)
+    }
+
+    /// The version that can be edited; otherwise an error that says what to do.
+    static func editableVersion(of page: ProductPageInfo) throws -> ProductPageVersionInfo {
+        if page.status == .editable, let version = page.newestVersion { return version }
+        let state = page.newestVersion.map { "its newest is \(label($0))" } ?? "it has no version"
+        throw CommandError(
+            "Product page \(label(page)) has no version to edit: \(state). Nothing was changed.",
+            hint: page.status == .locked
+                ? lockedHint
+                : "Create the next version with 'appitool apple product-pages create --product-page \(page.id)'."
+        )
+    }
+
+    /// The version with this number, or the newest one.
+    static func version(_ number: String?, of page: ProductPageInfo) throws -> ProductPageVersionInfo {
+        let wanted = CLIValues.trimmedNonEmpty(number)
+        if let match = wanted.map({ value in page.versions.first { $0.number == value } }) ?? page.newestVersion { return match }
+        let available = page.versions.compactMap(\.number).joined(separator: ", ")
+        throw CommandError("Product page \(label(page)) has no version\(wanted.map { " '\($0)'" } ?? "") (available: \(available.isEmpty ? "none" : available)).")
+    }
+
+    /// Whether a new version starts as a copy of the last one isn't documented, so compare their texts. The change was
+    /// already made when this runs: a failure is only a warning.
+    static func warnAboutLostPromotionalText(service: AppStoreService, previous: ProductPageVersionInfo, current: ProductPageVersionInfo) async {
+        do {
+            let before = try await service.fetchProductPageLocalizations(versionId: previous.id)
+            let after = try await service.fetchProductPageLocalizations(versionId: current.id)
+            let lost = localesWithLostPromotionalText(previous: before, current: after)
+            guard !lost.isEmpty else { return }
+            Log("🟡 Version \(current.number ?? "-") has no promotional text for \(lost.joined(separator: ", ")), but the previous one had. Add it in App Store Connect.".yellow)
+        } catch {
+            Log("🟡 Could not compare the promotional texts with the previous version: \(error.localizedDescription)".yellow)
+        }
+    }
+
+    /// Languages whose promotional text is empty although the previous version had one.
+    static func localesWithLostPromotionalText(
+        previous: [ProductPageLocalizationInfo],
+        current: [ProductPageLocalizationInfo]
+    ) -> [String] {
+        let kept = Set(current.filter { CLIValues.trimmedNonEmpty($0.promotionalText) != nil }.map(\.locale))
+        return previous
+            .filter { CLIValues.trimmedNonEmpty($0.promotionalText) != nil && !kept.contains($0.locale) }
+            .map(\.locale)
+            .sorted()
     }
 
     /// Likely causes for App Store Connect refusing a change.

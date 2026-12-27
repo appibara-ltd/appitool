@@ -13,20 +13,30 @@ struct AppleAssetsDownloadCommand: BaseCommand {
     @OptionGroup
     var app: AppleAssetAppOptions
 
+    @OptionGroup
+    var page: AppleAssetPageOptions
+
+    @OptionGroup
+    var pageVersion: AppleAssetPageVersionOptions
+
     @Option(name: .long, help: "Filter by App Store locale (e.g. en-US, tr). Omit to download all locales.")
     var locale: String?
 
     @Option(name: .shortAndLong, help: "Filter by type (screenshot display type such as iphone-67, or header, search). Omit to download all.")
     var type: String?
 
-    @Option(name: .shortAndLong, help: "Output directory (defaults to $STORE_ASSETS_PATH/apple/, or ~/.appitool/assets/<project>/apple/ when unset).")
+    @Option(name: .shortAndLong, help: "Output directory (defaults to $STORE_ASSETS_PATH/apple/, or ~/.appitool/assets/<project>/apple/ when unset; apple-product-pages/<page id>/ with --product-page).")
     var output: String?
 
     @Flag(name: .long, help: "Preview screenshots that would be downloaded without writing files.")
     var dryRun: Bool = false
 
+    func validate() throws {
+        try page.validate(with: app)
+        try pageVersion.validate(with: page)
+    }
+
     func execute() async throws {
-        let parsedPlatform = try app.parsedPlatform()
         let slot = try CLIValues.trimmedNonEmpty(type).map(AppleAssetSlot.parse)
         let screenshotSlot = slot?.screenshotSlot
         let includeScreenshots = slot == nil || screenshotSlot != nil
@@ -36,37 +46,22 @@ struct AppleAssetsDownloadCommand: BaseCommand {
         let resolvedAppId = try await app.resolveAppId(service: service)
         let projectLabel = candidate.bundleId ?? resolvedAppId
 
+        let target = try await page.resolveTarget(
+            app: app, service: service, appId: resolvedAppId, pageVersion: pageVersion.pageVersion, requireEditable: false
+        )
+
         let baseDir: URL
         if let explicitOutput = CLIValues.trimmedNonEmpty(output) {
             baseDir = ScreenshotFileResolver.expandPath(explicitOutput)
+        } else if let productPage = target.productPage {
+            baseDir = AppitoolPaths.productPageAssetsDirectory(project: projectLabel, pageId: productPage.id)
         } else {
             baseDir = AppitoolPaths.assetsDirectory(project: projectLabel, store: "apple")
         }
 
-        Log("🔍 Resolving App Store version for App ID '\(resolvedAppId)' (\(parsedPlatform.rawValue))...".dim)
-        let version = try await service.resolveAppStoreVersion(
-            appId: resolvedAppId,
-            platform: parsedPlatform,
-            versionString: app.appVersion,
-            requireEditable: false
-        )
-
-        let versionLabel = version.attributes?.versionString ?? version.id
-        let stateLabel = version.attributes?.appVersionState?.rawValue
-            ?? version.attributes?.appStoreState?.rawValue
-            ?? "UNKNOWN"
-        Log("   Using version \(versionLabel) [ID: \(version.id), State: \(stateLabel)]".dim)
-
-        let localizations: [Components.Schemas.AppStoreVersionLocalization]
-        if let targetLocale = CLIValues.trimmedNonEmpty(locale) {
-            let loc = try await service.resolveVersionLocalization(versionId: version.id, locale: targetLocale)
-            localizations = [loc]
-        } else {
-            localizations = try await service.fetchAppStoreVersionLocalizations(versionId: version.id)
-        }
-
-        if localizations.isEmpty {
-            Log("🟡 No App Store version localizations found for version '\(versionLabel)'.".yellow)
+        let languages = try await target.fetchLanguages(service: service, matching: locale)
+        if languages.isEmpty {
+            Log("🟡 No localizations found on version '\(target.label)'.".yellow)
             return
         }
 
@@ -83,9 +78,9 @@ struct AppleAssetsDownloadCommand: BaseCommand {
         }
 
         var items: [DownloadItem] = []
-        for loc in localizations where includeScreenshots {
-            let locName = loc.attributes?.locale ?? loc.id
-            let grouped = try await ScreenshotPlacementOperations.grouped(service: service, parent: .versionLocalization(loc.id), slot: screenshotSlot)
+        for loc in languages where includeScreenshots {
+            let locName = loc.locale
+            let grouped = try await ScreenshotPlacementOperations.grouped(service: service, parent: loc.parent, slot: screenshotSlot)
             for (group, count) in grouped.unknownGroups {
                 Log("  🟡 Skipped \(count) screenshot(s) in \(locName)/\(group): device slot not supported by appitool yet.".yellow)
             }
@@ -107,16 +102,16 @@ struct AppleAssetsDownloadCommand: BaseCommand {
                         screenshotId: placement.id,
                         downloadURL: resolved?.url,
                         preferredExtension: resolved?.fileExtension ?? "png",
-                        setId: slotItem.slotKey(versionId: version.id, locale: locName)
+                        setId: slotItem.slotKey(versionId: target.id, locale: locName)
                     ))
                 }
             }
         }
 
-        let creative = try await CreativeAssetOperations.placements(service: service, localizations: localizations, types: creativeTypes)
+        let creative = try await CreativeAssetOperations.placements(service: service, languages: languages, types: creativeTypes)
 
         if items.isEmpty && creative.isEmpty {
-            Log("🟡 No assets found matching your filter criteria on version '\(versionLabel)'.".yellow)
+            Log("🟡 No assets found matching your filter criteria on version '\(target.label)'.".yellow)
             return
         }
 
@@ -217,7 +212,7 @@ struct AppleAssetsDownloadCommand: BaseCommand {
             try fm.createDirectory(at: draft.directory, withIntermediateDirectories: true)
             try writeManifest(
                 draft: (draft.locale, draft.typeKey, draft.setId, draft.directory, draft.entries),
-                version: version,
+                target: target,
                 remoteIds: allRemoteIds
             )
         }
@@ -254,7 +249,7 @@ struct AppleAssetsDownloadCommand: BaseCommand {
                 isStillRemote: { $0.remoteId == image.id }
             )
             try CreativeAssetOperations.writeManifest(
-                directory: targetDir, locale: item.locale, type: item.type, file: destination, imageId: image.id, version: version
+                directory: targetDir, locale: item.locale, type: item.type, file: destination, imageId: image.id, target: target
             )
         }
 
@@ -265,7 +260,7 @@ struct AppleAssetsDownloadCommand: BaseCommand {
     /// on App Store Connect, and warns about other local images (`upload --sync` would upload them as new).
     private func writeManifest(
         draft: (locale: String, typeKey: String, setId: String, directory: URL, entries: [ScreenshotManifest.Entry]),
-        version: Components.Schemas.AppStoreVersion,
+        target: AppleAssetTarget,
         remoteIds: Set<String>
     ) throws {
         try ScreenshotManifest.cleanUpAfterDownload(
@@ -280,8 +275,8 @@ struct AppleAssetsDownloadCommand: BaseCommand {
             store: "apple",
             locale: draft.locale,
             type: draft.typeKey,
-            versionId: version.id,
-            versionString: version.attributes?.versionString,
+            versionId: target.id,
+            versionString: target.versionString,
             remoteSetId: draft.setId,
             entries: draft.entries
         ).write(to: draft.directory)

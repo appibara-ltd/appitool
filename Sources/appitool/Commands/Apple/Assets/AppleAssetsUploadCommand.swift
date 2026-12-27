@@ -13,6 +13,9 @@ struct AppleAssetsUploadCommand: BaseCommand {
     @OptionGroup
     var app: AppleAssetAppOptions
 
+    @OptionGroup
+    var page: AppleAssetPageOptions
+
     @Option(name: .long, help: "App Store localization locale (e.g. en-US, tr). Required for flat files; optional filter for directory trees.")
     var locale: String?
 
@@ -21,6 +24,9 @@ struct AppleAssetsUploadCommand: BaseCommand {
 
     @Flag(name: .long, help: "Delete existing screenshots in each target set before uploading (writes a sync manifest for directory trees). Header/search slots are always replaced.")
     var replace: Bool = false
+
+    @Flag(name: .long, help: "After all uploads, remove the product page's screenshots whose <locale>/<type>/ is not in the folder (requires --product-page and --replace).")
+    var prune: Bool = false
 
     @Flag(name: .long, help: "Mirror <locale>/<type>/ folders using their .appitool-manifest.json: upload new and edited files, delete screenshots of removed files, and apply file-name order.")
     var sync: Bool = false
@@ -31,14 +37,14 @@ struct AppleAssetsUploadCommand: BaseCommand {
     @Flag(name: .long, inversion: .prefixedNo, help: "Wait for App Store Connect to finish processing each uploaded image (--wait-processing / --no-wait-processing).")
     var waitProcessing: Bool = true
 
-    @Flag(name: .long, help: "Validate files and preview upload without contacting App Store Connect.")
+    @Flag(name: .long, help: "Preview without changing anything: offline for app versions, reading from App Store Connect with --product-page or --sync.")
     var dryRun: Bool = false
 
-    @Option(name: [.customShort("f"), .customLong("file")], help: "Image file, directory, or <locale>/<type>/ tree. Repeatable (defaults to $STORE_ASSETS_PATH/apple/, or ~/.appitool/assets/<project>/apple/ when unset).")
+    @Option(name: [.customShort("f"), .customLong("file")], help: "Image file, directory, or <locale>/<type>/ tree. Repeatable (defaults to $STORE_ASSETS_PATH/apple/, or ~/.appitool/assets/<project>/apple/ when unset; apple-product-pages/<page id>/ with --product-page).")
     var paths: [String] = []
 
     typealias DisplayType = AppleScreenshotSlot
-    typealias Localization = Components.Schemas.AppStoreVersionLocalization
+    typealias Language = AppleAssetTarget.Language
 
     /// A header / search results slot: one file for one localization (`nil` locale = every localization).
     struct CreativeSlot {
@@ -50,6 +56,18 @@ struct AppleAssetsUploadCommand: BaseCommand {
     func validate() throws {
         if sync && replace {
             throw ValidationError("Cannot combine --sync with --replace.")
+        }
+        try page.validate(with: app)
+        if page.value != nil && allLocales {
+            throw ValidationError("Cannot combine --product-page with --all-locales.")
+        }
+        if prune {
+            guard page.value != nil && replace else {
+                throw ValidationError("--prune requires --product-page and --replace.")
+            }
+            guard locale == nil && type == nil else {
+                throw ValidationError("Cannot combine --prune with --locale or --type: it compares the page with the whole folder.")
+            }
         }
         if allLocales {
             if sync {
@@ -68,6 +86,15 @@ struct AppleAssetsUploadCommand: BaseCommand {
         let parsedPlatform = try app.parsedPlatform()
         let candidate = await app.resolveBundleIdOrAppId()
 
+        // A product page is resolved first: its default folder is named after its ID.
+        var pageContext: (service: AppStoreService, appId: String, target: AppleAssetTarget)?
+        if page.value != nil {
+            let service = try app.requireService()
+            let appId = try await AppleAssetAppOptions.resolveAppId(candidate, service: service)
+            pageContext = (service, appId, try await page.resolveTarget(app: app, service: service, appId: appId, requireEditable: true))
+        }
+        let productPage = pageContext?.target.productPage
+
         // 1. Resolve local files.
         var sourceRoot: URL?
         var screenshotBatches: [ScreenshotUploadBatch<DisplayType>] = []
@@ -83,6 +110,9 @@ struct AppleAssetsUploadCommand: BaseCommand {
             let (root, batches) = try ScreenshotFileResolver.resolveUploadBatches(
                 paths: paths,
                 defaultDirectory: {
+                    if let productPage, let pageContext {
+                        return AppitoolPaths.productPageAssetsDirectory(project: candidate.bundleId ?? pageContext.appId, pageId: productPage.id)
+                    }
                     if let customRoot = AppitoolPaths.customStoreAssetsRoot() {
                         return AppitoolPaths.assetsDirectory(project: "", store: "apple", customRoot: customRoot)
                     }
@@ -97,11 +127,17 @@ struct AppleAssetsUploadCommand: BaseCommand {
                 typeFilter: type,
                 defaultFlatType: nil,
                 storeDisplayName: "App Store Connect",
-                downloadHintCommand: "appitool apple assets download",
+                downloadHintCommand: "appitool apple assets download" + (productPage.map { " --product-page \($0.id)" } ?? ""),
                 parseType: AppleAssetSlot.parse
             )
             sourceRoot = root
             for batch in batches {
+                if productPage != nil && !batch.type.isAllowedOnProductPages {
+                    throw CommandError(
+                        "Custom product pages can't have '\(batch.type.key)' images: \(batch.files.map(\.path).joined(separator: ", ")).",
+                        hint: "They take iPhone and iPad screenshots, header, and search. Nothing was changed."
+                    )
+                }
                 switch batch.type {
                 case .screenshot(let slot):
                     guard batch.files.count <= AppleScreenshotSyncTask.maxScreenshotsPerSet else {
@@ -127,27 +163,31 @@ struct AppleAssetsUploadCommand: BaseCommand {
             )
         }
 
-        if dryRun && !sync {
+        if prune && sourceRoot == nil {
+            throw CommandError("--prune requires a <locale>/<type>/ directory tree, not explicit files or a flat folder.")
+        }
+
+        if dryRun && !sync && pageContext == nil {
             logDryRun(candidate: candidate, platform: parsedPlatform, sourceRoot: sourceRoot, screenshots: screenshotBatches, creative: creativeSlots)
             return
         }
 
-        // 2. Resolve version and localizations (screenshots need an editable version).
-        let service = try app.requireService()
-        let resolvedAppId = try await app.resolveAppId(service: service)
-        Log("🔍 Resolving App Store version for App ID '\(resolvedAppId)' (\(parsedPlatform.rawValue))...".dim)
-        let version = try await service.resolveAppStoreVersion(
-            appId: resolvedAppId,
-            platform: parsedPlatform,
-            versionString: app.appVersion,
-            requireEditable: !screenshotBatches.isEmpty
-        )
-        let versionLabel = version.attributes?.versionString ?? version.id
+        // 2. Resolve version and languages (app screenshots, and everything on a product page, need an editable version).
+        let service: AppStoreService
+        let resolvedAppId: String
+        let target: AppleAssetTarget
+        if let pageContext {
+            (service, resolvedAppId, target) = pageContext
+        } else {
+            service = try app.requireService()
+            resolvedAppId = try await app.resolveAppId(service: service)
+            target = try await page.resolveTarget(
+                app: app, service: service, appId: resolvedAppId, requireEditable: !screenshotBatches.isEmpty
+            )
+        }
 
-        // Resolve every localization, auto-creating any missing locales on editable versions.
-        var allLocalizations = try await service.fetchAppStoreVersionLocalizations(versionId: version.id)
-        let versionState = version.attributes?.appVersionState?.rawValue ?? version.attributes?.appStoreState?.rawValue ?? "UNKNOWN"
-        let isVersionEditable = AppStoreService.editableVersionStates.contains(versionState)
+        // Resolve every language, creating missing ones on editable versions.
+        var allLanguages = try await target.fetchLanguages(service: service)
 
         var requestedLocales: [String] = []
         var seenLocales: Set<String> = []
@@ -157,120 +197,73 @@ struct AppleAssetsUploadCommand: BaseCommand {
             }
         }
         let missingLocales = requestedLocales.filter { code in
-            !allLocalizations.contains { $0.attributes?.locale?.caseInsensitiveCompare(code) == .orderedSame }
+            !allLanguages.contains { $0.locale.caseInsensitiveCompare(code) == .orderedSame }
         }
-        if !missingLocales.isEmpty {
-            guard isVersionEditable else {
+        if !missingLocales.isEmpty && dryRun && target.isEditable {
+            Log("🟡 [Dry Run] Would create missing App Store localization(s): \(missingLocales.joined(separator: ", ")).".yellow)
+        } else if !missingLocales.isEmpty {
+            guard target.isEditable else {
                 throw CommandError(
-                    "Localization(s) \(missingLocales.joined(separator: ", ")) do not exist on version '\(versionLabel)' [\(versionState)] and cannot be created because the version is not editable.",
+                    "Localization(s) \(missingLocales.joined(separator: ", ")) do not exist on version '\(target.label)' [\(target.state)] and cannot be created because the version is not editable.",
                     hint: "Create a new version ('appitool apple versions create') or pass --app-version."
                 )
             }
-            if dryRun {
-                Log("🟡 [Dry Run] Would create missing App Store localization(s): \(missingLocales.joined(separator: ", ")).".yellow)
-            } else {
-                let appInfo = try? await service.resolveAppInfo(appId: resolvedAppId)
-                var appInfoLocalizations = (appInfo != nil) ? ((try? await service.fetchAppInfoLocalizations(appInfoId: appInfo!.id)) ?? []) : []
-                for missingLocale in missingLocales {
-                    // Create app info localization first (using `<locale>/metadata/name.txt` if present)
-                    // so Apple doesn't reject the version localization with a duplicate-name conflict.
-                    if let appInfo, appInfo.isEditable,
-                       !appInfoLocalizations.contains(where: { $0.locale.caseInsensitiveCompare(missingLocale) == .orderedSame }) {
-                        let localName: String? = sourceRoot.flatMap { root in
-                            let dir = StoreMetadataFiles.directory(storeRoot: root, locale: missingLocale)
-                            let values = try? StoreMetadataFiles.read(directory: dir, fields: [AppleMetadataField.name.field])
-                            return CLIValues.trimmedNonEmpty(values?[AppleMetadataField.name.rawValue])
-                        }
-                        if let appName = localName ?? AppleLocaleSupport.fallbackAppName(from: appInfoLocalizations) {
-                            do {
-                                let createdInfo = try await service.createAppInfoLocalization(
-                                    appInfoId: appInfo.id,
-                                    locale: missingLocale,
-                                    name: appName
-                                )
-                                appInfoLocalizations.append(createdInfo)
-                                Log("  ✅ Created app info localization '\(missingLocale)' [ID: \(createdInfo.id)]".green)
-                            } catch {
-                                Log("  🟡 Could not create app info localization '\(missingLocale)': \(error.localizedDescription)".yellow)
-                            }
-                        }
-                    }
-
-                    Log("🆕 Creating missing App Store localization '\(missingLocale)' on version \(versionLabel)...".dim)
-                    let created: Localization
-                    do {
-                        created = try await service.createVersionLocalization(versionId: version.id, locale: missingLocale)
-                    } catch let error as AppStoreServiceError {
-                        throw CommandError(
-                            "App Store Connect rejected version localization '\(missingLocale)': \(error.localizedDescription)",
-                            hint: AppleLocaleSupport.createHint(for: error)
-                        )
-                    }
-                    allLocalizations.append(created)
-                    Log("  ✅ Created version localization '\(missingLocale)' [ID: \(created.id)]".green)
-                }
-            }
+            // Slot limits are checked before the first change; a missing language has no images yet.
+            try await checkSlotLimits(screenshotBatches, languages: allLanguages, service: service)
+            allLanguages += target.productPage == nil
+                ? try await createAppLanguages(missingLocales, target: target, appId: resolvedAppId, sourceRoot: sourceRoot, service: service)
+                : try await createPageLanguages(missingLocales, target: target, service: service)
         }
 
-        func optionalLocalization(for locale: String) -> Localization? {
-            allLocalizations.first { $0.attributes?.locale?.caseInsensitiveCompare(locale) == .orderedSame }
-        }
-        func requireLocalization(for locale: String) throws -> Localization {
-            guard let match = optionalLocalization(for: locale) else {
-                let available = allLocalizations.compactMap { $0.attributes?.locale }.sorted().joined(separator: ", ")
-                throw AppStoreServiceError.notFound(
-                    "Localization '\(locale)' was not found on version '\(versionLabel)' (available locales: \(available.isEmpty ? "none" : available))."
-                )
-            }
-            return match
+        func optionalLanguage(for locale: String) -> Language? {
+            allLanguages.first { $0.locale.caseInsensitiveCompare(locale) == .orderedSame }
         }
 
         let assetLibraryId = try await service.fetchAssetLibraryId(appId: resolvedAppId)
 
         if sync {
-            let syncScreenshots = screenshotBatches.map { (localization: optionalLocalization(for: $0.locale), batch: $0) }
-            let syncCreative = creativeSlots.map { slot in (slot, slot.locale.flatMap(optionalLocalization(for:))) }
+            let syncScreenshots = screenshotBatches.map { (language: optionalLanguage(for: $0.locale), batch: $0) }
+            let syncCreative = creativeSlots.map { slot in (slot, slot.locale.flatMap(optionalLanguage(for:))) }
             try await runSync(
                 service: service,
-                version: version,
+                target: target,
                 assetLibraryId: assetLibraryId,
                 screenshots: syncScreenshots,
                 creative: syncCreative
             )
+            if !dryRun { await warnAboutLostPromotionalText(target: target, service: service) }
             return
         }
 
-        let resolvedBatches = try screenshotBatches.map { (localization: try requireLocalization(for: $0.locale), batch: $0) }
-        let resolvedCreative = try creativeSlots.map { slot in
-            (slot: slot, localizations: try slot.locale.map { [try requireLocalization(for: $0)] } ?? allLocalizations)
+        // 3. Screenshots: check slot limits for every batch before changing anything.
+        let existingBySlot = try await checkSlotLimits(screenshotBatches, languages: allLanguages, service: service)
+
+        // Screenshots of the page that the folder doesn't have.
+        let leftovers = target.productPage != nil && replace && sourceRoot != nil && locale == nil && type == nil
+            ? try await findLeftovers(languages: allLanguages, batches: screenshotBatches, service: service)
+            : []
+
+        if dryRun {
+            logPageDryRun(target: target, screenshots: screenshotBatches, existing: existingBySlot, creative: creativeSlots, leftovers: leftovers)
+            return
         }
 
-        // 3. Screenshots: check slot limits for every batch before changing anything.
-        var existingBySlot: [Int: [AssetLibraryPlacementInfo]] = [:]
-        for (index, item) in resolvedBatches.enumerated() {
-            let existing = try await service.fetchPlacements(
-                parent: .versionLocalization(item.localization.id),
-                placementTypes: [item.batch.type.placementType],
-                placementGroup: item.batch.type.placementGroup
-            )
-            existingBySlot[index] = existing
-            let total = (replace ? 0 : existing.count) + item.batch.files.count
-            if total > AppleScreenshotSyncTask.maxScreenshotsPerSet {
-                throw CommandError(
-                    "[\(item.batch.locale) | \(item.batch.type.key)] would contain \(total) screenshots (limit \(AppleScreenshotSyncTask.maxScreenshotsPerSet)).",
-                    hint: "Use --replace to replace the existing \(existing.count), or --sync to mirror the folder."
-                )
-            }
+        let resolvedBatches = try screenshotBatches.map {
+            (language: try AppleAssetTarget.language($0.locale, in: allLanguages, of: target), batch: $0)
+        }
+        let resolvedCreative = try creativeSlots.map { slot in
+            (slot: slot, languages: try slot.locale.map { [try AppleAssetTarget.language($0, in: allLanguages, of: target)] } ?? allLanguages)
         }
 
         var totalDeletedCount = 0
         var uploadedScreenshots: [(locale: String, slot: AppleScreenshotSlot, file: URL, id: String)] = []
         for (index, item) in resolvedBatches.enumerated() {
-            let (localization, batch) = item
-            let resolvedLocale = localization.attributes?.locale ?? batch.locale
+            let (language, batch) = item
+            let resolvedLocale = language.locale
             let label = "[\(resolvedLocale) | \(batch.type.key)]"
 
-            if replace, let existing = existingBySlot[index], !existing.isEmpty {
+            let existing = existingBySlot[index]
+            if replace, !existing.isEmpty {
                 Log("🚮 Removing \(existing.count) existing screenshot(s) in \(label)...".dim)
                 for placement in existing {
                     try await service.deletePlacement(id: placement.id)
@@ -278,13 +271,13 @@ struct AppleAssetsUploadCommand: BaseCommand {
                 }
             }
 
-            Log("📤 Uploading \(batch.files.count) screenshot(s) to \(versionLabel) \(label)...".dim)
+            Log("📤 Uploading \(batch.files.count) screenshot(s) to \(target.label) \(label)...".dim)
             var manifestEntries: [ScreenshotManifest.Entry] = []
             for file in batch.files {
                 let placement = try await ScreenshotPlacementOperations.uploadAndPlace(
                     file: file,
                     slot: batch.type,
-                    parent: .versionLocalization(localization.id),
+                    parent: language.parent,
                     assetLibraryId: assetLibraryId,
                     waitProcessing: waitProcessing,
                     service: service
@@ -302,9 +295,9 @@ struct AppleAssetsUploadCommand: BaseCommand {
                     store: "apple",
                     locale: resolvedLocale,
                     type: batch.type.key,
-                    versionId: version.id,
-                    versionString: version.attributes?.versionString,
-                    remoteSetId: batch.type.slotKey(versionId: version.id, locale: resolvedLocale),
+                    versionId: target.id,
+                    versionString: target.versionString,
+                    remoteSetId: batch.type.slotKey(versionId: target.id, locale: resolvedLocale),
                     entries: manifestEntries
                 ).write(to: directory)
             }
@@ -314,10 +307,10 @@ struct AppleAssetsUploadCommand: BaseCommand {
         var placedCount = 0
         var uploadedImages: [String: AssetLibraryImageInfo] = [:]
         if !resolvedCreative.isEmpty {
-            for (slot, localizations) in resolvedCreative {
+            for (slot, languages) in resolvedCreative {
                 let image = try await uploadOnce(slot.file, assetLibraryId: assetLibraryId, service: service, cache: &uploadedImages)
-                for localization in localizations {
-                    try await CreativeAssetOperations.place(image: image, type: slot.type, localization: localization, service: service)
+                for language in languages {
+                    try await CreativeAssetOperations.place(image: image, type: slot.type, language: language, service: service)
                     placedCount += 1
                 }
                 // A tree folder now mirrors its slot; record it for `--sync`.
@@ -328,14 +321,27 @@ struct AppleAssetsUploadCommand: BaseCommand {
                         type: slot.type,
                         file: slot.file,
                         imageId: image.id,
-                        version: version
+                        target: target
                     )
                 }
             }
         }
 
+        // 5. Every upload succeeded: only now remove what the folder doesn't have.
+        var prunedCount = 0
+        if prune {
+            for item in leftovers {
+                guard let slot = item.slot else { continue }
+                Log("🚮 Pruning \(item.placementIds.count) screenshot(s) in [\(item.locale) | \(slot.key)]...".dim)
+                for id in item.placementIds {
+                    try await service.deletePlacement(id: id)
+                    prunedCount += 1
+                }
+            }
+        }
+
         Log("\n🟢 Asset upload completed!".green.bold)
-        Log("  • Version:      ".cyan + "\(versionLabel) [ID: \(version.id)]")
+        Log("  • Version:      ".cyan + "\(target.label) [ID: \(target.id)]")
         if let sourceRoot {
             Log("  • Source Root:  ".cyan + sourceRoot.path)
         }
@@ -352,6 +358,183 @@ struct AppleAssetsUploadCommand: BaseCommand {
         if !resolvedCreative.isEmpty {
             Log("  • Header/Search: ".cyan + "\(uploadedImages.count) image(s) uploaded, \(placedCount) placement(s)")
         }
+        if prune {
+            Log("  • Pruned:       ".cyan + "\(prunedCount) screenshot(s)")
+        }
+        logKeptLeftovers(leftovers)
+        await warnAboutLostPromotionalText(target: target, service: service)
+        Log("")
+    }
+
+    // MARK: - Languages
+
+    /// Creates missing languages on an app version, with their app info localization first.
+    private func createAppLanguages(
+        _ missingLocales: [String],
+        target: AppleAssetTarget,
+        appId: String,
+        sourceRoot: URL?,
+        service: AppStoreService
+    ) async throws -> [Language] {
+        var languages: [Language] = []
+        let appInfo = try? await service.resolveAppInfo(appId: appId)
+        var appInfoLocalizations = (appInfo != nil) ? ((try? await service.fetchAppInfoLocalizations(appInfoId: appInfo!.id)) ?? []) : []
+        for missingLocale in missingLocales {
+            // Create app info localization first (using `<locale>/metadata/name.txt` if present)
+            // so Apple doesn't reject the version localization with a duplicate-name conflict.
+            if let appInfo, appInfo.isEditable,
+               !appInfoLocalizations.contains(where: { $0.locale.caseInsensitiveCompare(missingLocale) == .orderedSame }) {
+                let localName: String? = sourceRoot.flatMap { root in
+                    let dir = StoreMetadataFiles.directory(storeRoot: root, locale: missingLocale)
+                    let values = try? StoreMetadataFiles.read(directory: dir, fields: [AppleMetadataField.name.field])
+                    return CLIValues.trimmedNonEmpty(values?[AppleMetadataField.name.rawValue])
+                }
+                if let appName = localName ?? AppleLocaleSupport.fallbackAppName(from: appInfoLocalizations) {
+                    do {
+                        let createdInfo = try await service.createAppInfoLocalization(
+                            appInfoId: appInfo.id,
+                            locale: missingLocale,
+                            name: appName
+                        )
+                        appInfoLocalizations.append(createdInfo)
+                        Log("  ✅ Created app info localization '\(missingLocale)' [ID: \(createdInfo.id)]".green)
+                    } catch {
+                        Log("  🟡 Could not create app info localization '\(missingLocale)': \(error.localizedDescription)".yellow)
+                    }
+                }
+            }
+
+            Log("🆕 Creating missing App Store localization '\(missingLocale)' on version \(target.label)...".dim)
+            let created: Components.Schemas.AppStoreVersionLocalization
+            do {
+                created = try await service.createVersionLocalization(versionId: target.id, locale: missingLocale)
+            } catch let error as AppStoreServiceError {
+                throw CommandError(
+                    "App Store Connect rejected version localization '\(missingLocale)': \(error.localizedDescription)",
+                    hint: AppleLocaleSupport.createHint(for: error)
+                )
+            }
+            languages.append(Language(created))
+            Log("  ✅ Created version localization '\(missingLocale)' [ID: \(created.id)]".green)
+        }
+        return languages
+    }
+
+    private func createPageLanguages(_ missingLocales: [String], target: AppleAssetTarget, service: AppStoreService) async throws -> [Language] {
+        var languages: [Language] = []
+        for locale in missingLocales {
+            Log("🆕 Adding language '\(locale)' to version \(target.label)...".dim)
+            do {
+                languages.append(Language(try await service.createProductPageLocalization(versionId: target.id, locale: locale)))
+            } catch let error as AppStoreServiceError {
+                throw CommandError(
+                    "App Store Connect rejected language '\(locale)' on version \(target.label): \(error.localizedDescription)",
+                    hint: AppleProductPageSupport.hint(for: error)
+                        ?? "A product page can only have languages the app has. Add it to the app first: 'appitool apple locales create --locale \(locale)'."
+                )
+            }
+            Log("  ✅ Added language '\(locale)'".green)
+        }
+        return languages
+    }
+
+    /// A next page version may start without the texts of the previous one.
+    private func warnAboutLostPromotionalText(target: AppleAssetTarget, service: AppStoreService) async {
+        guard let versions = target.productPage?.versions, versions.count > 1 else { return }
+        await AppleProductPageSupport.warnAboutLostPromotionalText(service: service, previous: versions[1], current: versions[0])
+    }
+
+    // MARK: - Slots
+
+    /// Screenshots now in each batch's slot, after checking that no slot would exceed the limit.
+    @discardableResult
+    private func checkSlotLimits(
+        _ batches: [ScreenshotUploadBatch<DisplayType>],
+        languages: [Language],
+        service: AppStoreService
+    ) async throws -> [[AssetLibraryPlacementInfo]] {
+        guard !sync else { return [] }  // The sync plan checks its own limits.
+        var result: [[AssetLibraryPlacementInfo]] = []
+        for batch in batches {
+            var existing: [AssetLibraryPlacementInfo] = []
+            if let language = languages.first(where: { $0.locale.caseInsensitiveCompare(batch.locale) == .orderedSame }) {
+                existing = try await service.fetchPlacements(
+                    parent: language.parent,
+                    placementTypes: [batch.type.placementType],
+                    placementGroup: batch.type.placementGroup
+                )
+            }
+            let total = (replace ? 0 : existing.count) + batch.files.count
+            if total > AppleScreenshotSyncTask.maxScreenshotsPerSet {
+                throw CommandError(
+                    "[\(batch.locale) | \(batch.type.key)] would contain \(total) screenshots (limit \(AppleScreenshotSyncTask.maxScreenshotsPerSet)).",
+                    hint: "Use --replace to replace the existing \(existing.count), or --sync to mirror the folder."
+                )
+            }
+            result.append(existing)
+        }
+        return result
+    }
+
+    /// Screenshots on the page whose language or type is not in the folder; `slot` is `nil` for a type appitool doesn't know.
+    struct Leftover {
+        let locale: String
+        let slot: AppleScreenshotSlot?
+        let count: Int
+        let placementIds: [String]
+    }
+
+    private func findLeftovers(
+        languages: [Language],
+        batches: [ScreenshotUploadBatch<DisplayType>],
+        service: AppStoreService
+    ) async throws -> [Leftover] {
+        var result: [Leftover] = []
+        for language in languages {
+            let local = Set(batches.filter { $0.locale.caseInsensitiveCompare(language.locale) == .orderedSame }.map(\.type))
+            let grouped = try await ScreenshotPlacementOperations.grouped(service: service, parent: language.parent)
+            for (slot, placements) in grouped.slots where !local.contains(slot) {
+                result.append(Leftover(locale: language.locale, slot: slot, count: placements.count, placementIds: placements.map(\.id)))
+            }
+            for (_, count) in grouped.unknownGroups.sorted(by: { $0.key < $1.key }) {
+                result.append(Leftover(locale: language.locale, slot: nil, count: count, placementIds: []))
+            }
+        }
+        return result
+    }
+
+    private func logKeptLeftovers(_ leftovers: [Leftover]) {
+        let kept = leftovers.filter { !prune || $0.slot == nil }
+        guard !kept.isEmpty else { return }
+        Log("🟡 The page keeps screenshots that are not in the folder:".yellow)
+        for item in kept {
+            Log("    - [\(item.locale) | \(item.slot?.key ?? "a type appitool does not know")] \(item.count) screenshot(s)".yellow)
+        }
+        if !prune { Log("   Remove them with --prune.".dim) }
+    }
+
+    private func logPageDryRun(
+        target: AppleAssetTarget,
+        screenshots: [ScreenshotUploadBatch<DisplayType>],
+        existing: [[AssetLibraryPlacementInfo]],
+        creative: [CreativeSlot],
+        leftovers: [Leftover]
+    ) {
+        Log("\n🟡 [Dry Run] Changes to version \(target.label) [State: \(target.state)]:".yellow.bold)
+        for (batch, existing) in zip(screenshots, existing) {
+            let change = replace && !existing.isEmpty
+                ? "replace \(existing.count) with \(batch.files.count)"
+                : "add \(batch.files.count)" + (existing.isEmpty ? "" : " to \(existing.count)")
+            Log("  • [\(batch.locale) | \(batch.type.key)] \(change) screenshot(s)".bold)
+            for file in batch.files { Log("    - \(file.lastPathComponent)".dim) }
+        }
+        for slot in creative {
+            Log("  • [\(slot.locale ?? "all locales") | \(slot.type.rawValue)] place \(slot.file.lastPathComponent)".bold)
+        }
+        for item in leftovers where prune {
+            if let slot = item.slot { Log("  • [\(item.locale) | \(slot.key)] prune \(item.count) screenshot(s)".bold) }
+        }
+        logKeptLeftovers(leftovers)
         Log("")
     }
 
@@ -359,21 +542,21 @@ struct AppleAssetsUploadCommand: BaseCommand {
 
     private func runSync(
         service: AppStoreService,
-        version: Components.Schemas.AppStoreVersion,
+        target: AppleAssetTarget,
         assetLibraryId: String,
-        screenshots: [(localization: Localization?, batch: ScreenshotUploadBatch<DisplayType>)],
-        creative: [(CreativeSlot, Localization?)]
+        screenshots: [(language: Language?, batch: ScreenshotUploadBatch<DisplayType>)],
+        creative: [(CreativeSlot, Language?)]
     ) async throws {
         // Plan header/search first (read-only) so a planning error aborts before any screenshot change.
-        var creativePlan: [(slot: CreativeSlot, localization: Localization?, upload: Bool, note: String)] = []
+        var creativePlan: [(slot: CreativeSlot, language: Language?, upload: Bool, note: String)] = []
         var errors: [String] = []
-        for (slot, localization) in creative {
-            let code = localization?.attributes?.locale ?? slot.locale ?? localization?.id ?? "-"
+        for (slot, language) in creative {
+            let code = language?.locale ?? slot.locale ?? "-"
             let label = "[\(code) | \(slot.type.rawValue)]"
             let directory = slot.file.deletingLastPathComponent()
             let placements: [AssetLibraryPlacementInfo]
-            if let localization {
-                placements = try await service.fetchPlacements(parent: .versionLocalization(localization.id), placementTypes: [slot.type.placementType])
+            if let language {
+                placements = try await service.fetchPlacements(parent: language.parent, placementTypes: [slot.type.placementType])
             } else {
                 placements = []
             }
@@ -381,8 +564,8 @@ struct AppleAssetsUploadCommand: BaseCommand {
             let sha = try ScreenshotManifest.sha256(of: slot.file)
             guard let manifest else {
                 if placements.isEmpty {
-                    let note = localization == nil ? "new localization (will be created)" : "new slot (no manifest yet)"
-                    creativePlan.append((slot, localization, true, note))
+                    let note = language == nil ? "new localization (will be created)" : "new slot (no manifest yet)"
+                    creativePlan.append((slot, language, true, note))
                 } else {
                     errors.append("\(label) has a placed image but the folder has no \(ScreenshotManifest.fileName). Run 'apple assets download' first, or upload without --sync to replace it.")
                 }
@@ -395,9 +578,9 @@ struct AppleAssetsUploadCommand: BaseCommand {
             let entry = manifest.entries.first
             let stillPlaced = entry.map { e in placements.contains { $0.imageId == e.remoteId } } ?? false
             if entry?.sha256 == sha && stillPlaced {
-                creativePlan.append((slot, localization, false, "no changes"))
+                creativePlan.append((slot, language, false, "no changes"))
             } else {
-                creativePlan.append((slot, localization, true, stillPlaced ? "replace (file changed)" : "place (current image differs)"))
+                creativePlan.append((slot, language, true, stillPlaced ? "replace (file changed)" : "place (current image differs)"))
             }
         }
         guard errors.isEmpty else {
@@ -407,7 +590,7 @@ struct AppleAssetsUploadCommand: BaseCommand {
         if !creativePlan.isEmpty {
             Log("\n🔄 Header/search sync plan:".bold)
             for item in creativePlan {
-                let code = item.localization?.attributes?.locale ?? item.slot.locale ?? "-"
+                let code = item.language?.locale ?? item.slot.locale ?? "-"
                 Log("  [\(code) | \(item.slot.type.rawValue)] ".cyan + "\(item.slot.file.lastPathComponent): \(item.note)".dim)
             }
         }
@@ -416,9 +599,9 @@ struct AppleAssetsUploadCommand: BaseCommand {
         if !screenshots.isEmpty {
             summary = try await AppleScreenshotSyncTask(
                 service: service,
-                version: version,
+                target: target,
                 assetLibraryId: assetLibraryId,
-                targets: screenshots.map { .init(localization: $0.localization, batch: $0.batch) },
+                targets: screenshots.map { .init(language: $0.language, batch: $0.batch) },
                 waitProcessing: waitProcessing,
                 dryRun: dryRun
             ).run()
@@ -432,25 +615,25 @@ struct AppleAssetsUploadCommand: BaseCommand {
         if !pending.isEmpty {
             var cache: [String: AssetLibraryImageInfo] = [:]
             for item in pending {
-                guard let localization = item.localization else {
+                guard let language = item.language else {
                     throw CommandError("Localization '\(item.slot.locale ?? "-")' was not created before placing \(item.slot.type.rawValue).")
                 }
                 let image = try await uploadOnce(item.slot.file, assetLibraryId: assetLibraryId, service: service, cache: &cache)
-                try await CreativeAssetOperations.place(image: image, type: item.slot.type, localization: localization, service: service)
+                try await CreativeAssetOperations.place(image: image, type: item.slot.type, language: language, service: service)
                 placed += 1
                 try CreativeAssetOperations.writeManifest(
                     directory: item.slot.file.deletingLastPathComponent(),
-                    locale: localization.attributes?.locale ?? item.slot.locale ?? "",
+                    locale: language.locale,
                     type: item.slot.type,
                     file: item.slot.file,
                     imageId: image.id,
-                    version: version
+                    target: target
                 )
             }
         }
 
         Log("\n🟢 Asset sync completed!".green.bold)
-        Log("  • Version:        ".cyan + "\(version.attributes?.versionString ?? version.id) [ID: \(version.id)]")
+        Log("  • Version:        ".cyan + "\(target.label) [ID: \(target.id)]")
         if !screenshots.isEmpty {
             Log("  • Sets Changed:   ".cyan + "\(summary.setsChanged) of \(screenshots.count)")
             Log("  • Uploaded:       ".cyan + "\(summary.uploaded)")

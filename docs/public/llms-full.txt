@@ -365,7 +365,7 @@ Read only with `--send`, for the provider it names. Never passed as a flag or wr
 │       ├── apple/<locale>/<type>/    # apple assets download / upload: screenshot types (01_<name>.png) and header|search (one image), .appitool-manifest.json for upload --sync
 │       ├── apple/<locale>/metadata/  # apple metadata download / upload: <field>.txt (name, subtitle, description, keywords, …)
 │       ├── apple/metadata/           # app-level: copyright, categories, App Review details, content rights, accessibility URL
-│       ├── apple-product-pages/<page id>/ # images of a custom product page; printed by apple product-pages create, check, list --versions
+│       ├── apple-product-pages/<page id>/<locale>/<type>/ # apple assets download / upload --product-page
 │       ├── google/<locale>/<type>/   # Used by both download and default bulk upload (01.png, .appitool-manifest.json for upload --sync)
 │       ├── google/<locale>/metadata/ # google metadata download / upload: title, short_description, full_description, video
 │       └── google/metadata/          # app-level: contact_email, contact_phone, contact_website, default_language
@@ -3134,6 +3134,21 @@ All `assets` subcommands (except `types` and `specs`) accept shared app-resoluti
 | `-p, --platform <platform>` | `ios` | Target platform (`ios`, `macos`, `tvos`, `visionos`) |
 | `--app-version <ver>` | Auto-selects editable version (or latest for `list`) | Explicit App Store version string (e.g. `1.2.0`) |
 
+#### Custom product pages
+
+`list`, `upload`, `download`, and `delete` work on a [custom product page](#product-pages-appitool-apple-product-pages) instead of the app version with `--product-page <id|name>`:
+
+- **Images:** iPhone and iPad screenshots (up to 10 per slot), one `header`, and one `search` image per localization. Mac, TV, Watch, Vision Pro, and iMessage folders are refused before anything is changed.
+- **Version:** `upload` and `delete` need an editable page version; otherwise they change nothing and name the command to run. `list` and `download` read the newest version, or the one given with `--page-version <number>`.
+- **Localizations:** missing ones are added to the page, but only those the app already has (see [`apple locales create`](#appitool-apple-locales-create)).
+- **Default folder:** `~/.appitool/assets/<project>/apple-product-pages/<page id>/<locale>/<type>/` (`<STORE_ASSETS_PATH>/apple-product-pages/<page id>/…` when set). `product-pages create`, `check`, and `list --versions` print it.
+- **Not combinable** with `--app-version`, a `--platform` other than `ios`, or `--all-locales`.
+
+```bash
+appitool apple assets upload --product-page "Winter" --replace --prune --dry-run
+appitool apple assets list --product-page "Winter" --page-version 1
+```
+
 ### `appitool apple assets list`
 
 Lists screenshots per device slot (in display order) and header / search results placements on the resolved App Store version, with placement IDs, dimensions, and states. Screenshots in device slots appitool does not know yet are reported with their placement group.
@@ -3142,6 +3157,7 @@ Lists screenshots per device slot (in display order) and header / search results
 |:---|:---|
 | `--locale <locale>` | Filter by App Store locale (e.g. `en-US`, `tr`). Omit to list all localizations. |
 | `-t, --type <type>` | Filter by screenshot slot (e.g. `iphone-67`, `ipad-pro-129`, `iphone-duo`), `header`, or `search`. |
+| `--product-page <id\|name>` / `--page-version <number>` | Read a [custom product page](#custom-product-pages) (default: its newest version). |
 | `--asset-library` | Instead of the regular view, list every Asset Library placement on each localization (all placement types, including screenshot placements, with their placement group). |
 
 ```bash
@@ -3158,10 +3174,12 @@ Uploads screenshots (to an editable App Store version, e.g. `PREPARE_FOR_SUBMISS
 | `--locale <locale>` | — | App Store localization locale (e.g. `en-US`, `tr`). Required for flat files; optional filter for `<locale>/<type>/` trees. |
 | `-t, --type <type>` | — | Screenshot slot (e.g. `iphone-67`, `ipad-pro-129`, `APP_IPHONE_67`, `iphone-duo`), `header`, or `search`. Required for flat files; optional filter for directory trees. |
 | `--replace` | `false` | Remove the existing screenshots of each target slot before uploading. For `<locale>/<type>/` trees, also writes each folder's sync manifest. Header/search slots are always replaced. |
+| `--product-page <id\|name>` | — | Upload to a [custom product page](#custom-product-pages) instead of the app version. |
+| `--prune` | `false` | After all uploads succeeded, remove the page's screenshots whose `<locale>/<type>/` folder is missing or empty. Header/search images and localizations are kept, and so are types appitool does not know (with a warning). Requires `--product-page`, `--replace`, and a directory tree; cannot be combined with `--locale` or `--type`. Without it, such screenshots are only listed in a warning. |
 | `--sync` | `false` | Mirror `<locale>/<type>/` folders using `.appitool-manifest.json` (see [Asset sync](#asset-sync)). Cannot be combined with `--replace`; requires a directory tree, not explicit files or a flat folder. |
 | `--all-locales` | `false` | Place one explicit `header` or `search` file on every localization of the version (requires a file and `-t header` / `-t search`; cannot be combined with `--locale` or `--sync`). |
 | `--wait-processing` / `--no-wait-processing` | `true` (`--wait-processing`) | Wait for App Store Connect to process each uploaded image. |
-| `--dry-run` | `false` | Validate files and preview upload targets without contacting App Store Connect. With `--sync`, reads App Store Connect (no changes) and prints the sync plan. |
+| `--dry-run` | `false` | Validate files and preview upload targets without contacting App Store Connect. With `--sync`, reads App Store Connect (no changes) and prints the sync plan. With `--product-page`, also reads App Store Connect, shows what would be added, replaced, and pruned, and fails where the real upload would (unknown page, no editable version). |
 | `-f, --file <path>` | `$STORE_ASSETS_PATH/apple/` or `~/.appitool/assets/<project>/apple/` | PNG/JPEG file, flat directory, or `<locale>/<type>/` directory tree. Repeatable. |
 
 ```bash
@@ -3229,6 +3247,7 @@ Downloaded files are the images served by Apple's CDN, which can be smaller than
 |:---|:---|:---|
 | `--locale <locale>` | — | Filter by App Store locale (e.g. `en-US`, `tr`). Omit to download all locales. |
 | `-t, --type <type>` | — | Filter by screenshot slot (e.g. `iphone-67`, `ipad-pro-129`, `iphone-duo`), `header`, or `search`. |
+| `--product-page <id\|name>` / `--page-version <number>` | — | Download from a [custom product page](#custom-product-pages) (default: its newest version). |
 | `-o, --output <dir>` | `~/.appitool/assets/<project>/apple/` | Custom destination root directory. |
 | `--dry-run` | `false` | Preview target local paths and CDN URLs without downloading files. |
 
@@ -3249,6 +3268,7 @@ Removes one placement by ID, or all assets for `--locale` (and optional `--type`
 | `--id <placement-id>` | — | Placement ID to remove, as shown by `assets list` (mutually exclusive with `--all`). |
 | `--locale <locale>` | — | App Store localization locale when deleting with `--all`. |
 | `-t, --type <type>` | — | Optional filter when deleting with `--all`: a screenshot slot (e.g. `iphone-67`, `iphone-duo`), `header`, or `search`. Omit to remove all types (screenshots, header, and search). |
+| `--product-page <id\|name>` | — | Remove from a [custom product page](#custom-product-pages) with `--all`. |
 | `--all` | `false` | Remove all assets matching `--locale` (and optional `--type`). |
 | `--dry-run` | `false` | Preview matching assets without removing them. |
 
@@ -3285,7 +3305,7 @@ appitool apple assets specs -t header
 
 ## Product Pages (`appitool apple product-pages`)
 
-Manages [custom product pages](https://developer.apple.com/app-store/custom-product-pages/): extra versions of an app's App Store page, each with its own link, screenshots, promotional text, and optional deep link. They exist for iPhone and iPad only, so there is no `--platform`. Submitting a page for review stays in App Store Connect.
+Manages [custom product pages](https://developer.apple.com/app-store/custom-product-pages/): extra versions of an app's App Store page, each with its own link, screenshots, promotional text, and optional deep link. Their images are managed with [`apple assets --product-page`](#custom-product-pages). They exist for iPhone and iPad only, so there is no `--platform`. Submitting a page for review stays in App Store Connect.
 
 App Store Connect edits a page through **versions**: an approved version can't be changed, so the next change needs a new version. Apple assigns the version numbers. The newest version decides the page's status:
 
@@ -3327,12 +3347,12 @@ appitool apple product-pages check -n "Winter" --status editable || appitool app
 
 ### `appitool apple product-pages create`
 
-Creates a page with its first version, or the next version of a page whose status is `approved`. It creates something or fails; it never does nothing. After creating a next version, it warns about languages that lost their promotional text, and about a lost deep link.
+Creates a page with its first version and the app's primary language, or the next version of a page whose status is `approved`. It creates something or fails; it never does nothing. After creating a next version, it warns about languages that lost their promotional text, and about a lost deep link.
 
 | Option / Flag | Default | Description |
 |:---|:---|:---|
-| `-n, --name <name>` / `--product-page <id>` | `Appitool` | Page to create, or to create the next version of. |
-| `--deep-link <url>` | — | Deep link the page opens in the app (e.g. `myapp://winter`). |
+| `-n, --name <name>` / `--product-page <id>` | `Appitool` | Page to create (at most 100 characters), or to create the next version of. |
+| `--deep-link <url>` | — | Deep link the page opens in the app (e.g. `myapp://winter`; App Store Connect refuses a bare `myapp://`). |
 | `--dry-run` | `false` | Show what would be created. Can't be combined with `--json`. |
 | `--json` | `false` | Print [JSON](#product-pages-json), e.g. to store the page's ID. |
 
@@ -3341,7 +3361,7 @@ Creates a page with its first version, or the next version of a page whose statu
 | Option / Flag | Default | Description |
 |:---|:---|:---|
 | `--id <id>` | *(Required)* | Page to change. |
-| `-n, --name <name>` | unchanged | New name. |
+| `-n, --name <name>` | unchanged | New name (at most 100 characters). |
 | `--visible` / `--no-visible` | unchanged | Show or hide the page. |
 | `--deep-link <url>` | unchanged | Set or replace the deep link. Needs an `editable` page. |
 | `--no-deep-link` | `false` | Remove the deep link. Needs an `editable` page. |

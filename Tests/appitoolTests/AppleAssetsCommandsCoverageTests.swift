@@ -398,9 +398,9 @@ struct AppleScreenshotSyncTaskCoverageTests {
         let slot = try AppleScreenshotSlot.parse("iphone-67")
         return AppleScreenshotSyncTask(
             service: service,
-            version: version,
+            target: AppleAssetTarget(version),
             assetLibraryId: libraryId,
-            targets: [.init(localization: localization, batch: .init(locale: "en-US", type: slot, files: files))],
+            targets: [.init(language: .init(localization), batch: .init(locale: "en-US", type: slot, files: files))],
             waitProcessing: false,
             dryRun: dryRun
         )

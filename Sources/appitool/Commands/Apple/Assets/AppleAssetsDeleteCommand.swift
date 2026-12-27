@@ -15,6 +15,9 @@ struct AppleAssetsDeleteCommand: DestructiveCommand {
     var app: AppleAssetAppOptions
 
     @OptionGroup
+    var page: AppleAssetPageOptions
+
+    @OptionGroup
     var ciOptions: GlobalCIOptions
 
     @Option(name: .long, help: "Specific placement ID to remove (as shown by `apple assets list`).")
@@ -31,6 +34,13 @@ struct AppleAssetsDeleteCommand: DestructiveCommand {
 
     @Flag(name: .long, help: "Preview assets to be removed without removing them.")
     var dryRun: Bool = false
+
+    func validate() throws {
+        try page.validate(with: app)
+        if page.productPage != nil && CLIValues.trimmedNonEmpty(id) != nil {
+            throw ValidationError("Cannot combine --product-page with --id: a placement ID already belongs to one page.")
+        }
+    }
 
     func execute() async throws {
         let trimmedId = CLIValues.trimmedNonEmpty(id)
@@ -63,31 +73,26 @@ struct AppleAssetsDeleteCommand: DestructiveCommand {
         guard let targetLocale = trimmedLocale else { return }
         let includeScreenshots = slot == nil || slot?.screenshotSlot != nil
         let creativeTypes: [CreativeAssetType] = slot.map { $0.creativeType.map { [$0] } ?? [] } ?? CreativeAssetType.allCases
-        let parsedPlatform = try app.parsedPlatform()
         let resolvedAppId = try await app.resolveAppId(service: service)
 
-        // Screenshots require an editable version; header/search placements can also change on a live version.
-        Log("🔍 Resolving App Store version for App ID '\(resolvedAppId)' (\(parsedPlatform.rawValue))...".dim)
-        let version = try await service.resolveAppStoreVersion(
-            appId: resolvedAppId,
-            platform: parsedPlatform,
-            versionString: app.appVersion,
-            requireEditable: includeScreenshots
+        // Screenshots require an editable version; header/search placements can also change on a live app version.
+        let target = try await page.resolveTarget(
+            app: app, service: service, appId: resolvedAppId, requireEditable: includeScreenshots || page.value != nil
         )
-        let localization = try await service.resolveVersionLocalization(versionId: version.id, locale: targetLocale)
+        let languages = try await target.fetchLanguages(service: service, matching: targetLocale)
 
         var targets: [(label: String, placement: AssetLibraryPlacementInfo)] = []
-        if includeScreenshots {
+        for language in languages where includeScreenshots {
             let grouped = try await ScreenshotPlacementOperations.grouped(
                 service: service,
-                parent: .versionLocalization(localization.id),
+                parent: language.parent,
                 slot: slot?.screenshotSlot
             )
             for (screenshotSlot, placements) in grouped.slots {
                 targets += placements.map { (screenshotSlot.key, $0) }
             }
         }
-        let creative = try await CreativeAssetOperations.placements(service: service, localizations: [localization], types: creativeTypes)
+        let creative = try await CreativeAssetOperations.placements(service: service, languages: languages, types: creativeTypes)
         targets += creative.map { ($0.type.rawValue, $0.placement) }
 
         if targets.isEmpty {
