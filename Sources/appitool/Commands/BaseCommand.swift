@@ -21,6 +21,8 @@ protocol BaseCommand: AsyncParsableCommand {
     var isDestructive: Bool { get }
     var ciFlagOverride: Bool? { get }
     var destructiveCommandDescription: String { get }
+    /// Whether messages and errors go to standard error (commands printing JSON on standard output).
+    var logsToStandardError: Bool { get }
     func execute() async throws
 }
 
@@ -29,6 +31,7 @@ extension BaseCommand {
     var isDestructive: Bool { false }
     var ciFlagOverride: Bool? { nil }
     var destructiveCommandDescription: String { Self._commandName }
+    var logsToStandardError: Bool { false }
 
     func ciSkipResolution(
         environment: [String: String] = ProcessInfo.processInfo.environment
@@ -39,6 +42,12 @@ extension BaseCommand {
     }
 
     func run() async throws {
+        try await Log.$usesStandardError.withValue(logsToStandardError) {
+            try await runHandlingErrors()
+        }
+    }
+
+    private func runHandlingErrors() async throws {
         _ = try? EnvLoader.loadEnv()
         if let skipResolution = ciSkipResolution() {
             let reason = skipResolution.source.map { " (\($0))" } ?? ""

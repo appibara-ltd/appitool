@@ -5,7 +5,7 @@ Direct management of Apple App Store Connect and Apple Developer Portal resource
 All `apple` subcommands accept [`AppleCredentialsOptions`](/commands/overview#applecredentialsoptions) (`--apple-key-id`, `--apple-issuer-id`, `--apple-key`), falling back to `APPLE_KEY_ID`, `APPLE_ISSUER_ID`, and `APPLE_KEY` in `.env` / environment variables.
 
 > [!NOTE]
-> **CI Guard:** Destructive subcommands (`identifiers delete`, `profiles delete`, `profiles prune`, `certificates delete`, `certificates prune`, `devices disable`, `users delete`, `invitations cancel`, `versions delete`, and `assets delete`) accept [`GlobalCIOptions`](/commands/overview#globalcioptions) (`--ci` / `--no-ci`) and are skipped as a no-op (exit code `0`) when running in CI mode. Pass `--no-ci` to force execution in CI.
+> **CI Guard:** Destructive subcommands (`identifiers delete`, `profiles delete`, `profiles prune`, `certificates delete`, `certificates prune`, `devices disable`, `users delete`, `invitations cancel`, `versions delete`, `assets delete`, and `product-pages delete`) accept [`GlobalCIOptions`](/commands/overview#globalcioptions) (`--ci` / `--no-ci`) and are skipped as a no-op (exit code `0`) when running in CI mode. Pass `--no-ci` to force execution in CI.
 
 ## Synopsis
 
@@ -26,6 +26,7 @@ appitool apple <resource> <action> [options]
 | **Users** | `users list`, `users invite`, `users update`, `users delete` |
 | **Invitations** | `invitations list`, `invitations cancel` |
 | **Assets** (screenshots, product page header, search results) | `assets list`, `assets upload`, `assets download`, `assets delete`, `assets types`, `assets specs` |
+| **Product pages** (custom product pages) | `product-pages list`, `product-pages check`, `product-pages create`, `product-pages update`, `product-pages delete` |
 | **Metadata** (name, subtitle, description, keywords, promotional text, what's new, URLs) | `metadata list`, `metadata download`, `metadata upload` |
 | **Categories** (App Store category IDs for metadata) | `categories list` |
 
@@ -606,8 +607,8 @@ appitool apple assets types
 
 Shows Apple's current image specs live from `appAssetLibraryRefData` (needs only Apple credentials):
 
-- **header / search:** requirement status (optional), size or size range, aspect ratio, formats, maximum file size, alpha, universal assets.
-- **screenshot:** one entry per device slot with its `-t` key, display class (e.g. `IPHONE_DYNAMIC_ISLAND_LARGE_DISPLAY`), platform, placement group, requirement status (from Apple's submission guidelines), screen dimensions, maximum count per version, and the accepted sizes, formats, maximum file size, and alpha rules.
+- **header / search:** requirement status (optional), whether Apple lists it for custom product pages, size or size range, aspect ratio, formats, maximum file size, alpha, universal assets.
+- **screenshot:** one entry per device slot with its `-t` key, display class (e.g. `IPHONE_DYNAMIC_ISLAND_LARGE_DISPLAY`), platform, placement group, requirement status (from Apple's submission guidelines), screen dimensions, maximum count per version and per [custom product page](#product-pages-appitool-apple-product-pages), and the accepted sizes, formats, maximum file size, and alpha rules.
 
 | Option | Description |
 |:---|:---|
@@ -617,6 +618,111 @@ Shows Apple's current image specs live from `appAssetLibraryRefData` (needs only
 appitool apple assets specs
 appitool apple assets specs -t header
 ```
+
+---
+
+## Product Pages (`appitool apple product-pages`)
+
+Manages [custom product pages](https://developer.apple.com/app-store/custom-product-pages/): extra versions of an app's App Store page, each with its own link, screenshots, promotional text, and optional deep link. They exist for iPhone and iPad only, so there is no `--platform`. Submitting a page for review stays in App Store Connect.
+
+App Store Connect edits a page through **versions**: an approved version can't be changed, so the next change needs a new version. Apple assigns the version numbers. The newest version decides the page's status:
+
+| Status | Newest version | `create` |
+|:---|:---|:---|
+| `missing` | No page with that name | Creates the page with its first version |
+| `editable` | `PREPARE_FOR_SUBMISSION`, `REJECTED` | Fails: there is already a version to edit |
+| `approved` | `APPROVED`, `REPLACED_WITH_NEW_VERSION`, or the page has no version | Creates the next version |
+| `locked` | Any other state (`READY_FOR_REVIEW`, `WAITING_FOR_REVIEW`, `IN_REVIEW`, `ACCEPTED`) | Fails: remove it from the submission, wait, or cancel the review, in App Store Connect |
+
+`list`, `check`, and `create` take `-b, --bundle-id <id>` (default `APPLE_BUNDLE_ID` / Xcode project) or `--app-id <id>`.
+
+**Name or ID:** `check` and `create` take `-n, --name <name>` (exact) or `--product-page <id>`, not both; without either, the name is `Appitool`. An unknown ID is an error, never `missing`. Two pages with the same name are an error that lists their IDs. Scripts should store the ID, because a page can be renamed.
+
+### `appitool apple product-pages list`
+
+Lists the pages with their ID, status, link, visibility, and newest version.
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `--product-page <id\|name>` | all pages | Show only one page. |
+| `--versions` | `false` | Show all versions of each page, newest first, and its local folder. |
+| `--json` | `false` | Print [JSON](#product-pages-json): an array with one object per page. |
+
+### `appitool apple product-pages check`
+
+Shows a page's status and changes nothing. The exit code is `0` for every status; with `--status` it is `1` when the status differs.
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `-n, --name <name>` / `--product-page <id>` | `Appitool` | Page to check. |
+| `--status <status>` | — | Expected status: `missing`, `editable`, `approved`, or `locked`. |
+| `--json` | `false` | Print [JSON](#product-pages-json). |
+
+```bash
+# Make sure there is a version to edit. `||`, not a pipe: create runs only when the check doesn't match.
+appitool apple product-pages check -n "Winter" --status editable || appitool apple product-pages create -n "Winter"
+```
+
+### `appitool apple product-pages create`
+
+Creates a page with its first version, or the next version of a page whose status is `approved`. It creates something or fails; it never does nothing. After creating a next version, it warns about languages that lost their promotional text, and about a lost deep link.
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `-n, --name <name>` / `--product-page <id>` | `Appitool` | Page to create, or to create the next version of. |
+| `--deep-link <url>` | — | Deep link the page opens in the app (e.g. `myapp://winter`). |
+| `--dry-run` | `false` | Show what would be created. Can't be combined with `--json`. |
+| `--json` | `false` | Print [JSON](#product-pages-json), e.g. to store the page's ID. |
+
+### `appitool apple product-pages update`
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `--id <id>` | *(Required)* | Page to change. |
+| `-n, --name <name>` | unchanged | New name. |
+| `--visible` / `--no-visible` | unchanged | Show or hide the page. |
+| `--deep-link <url>` | unchanged | Set or replace the deep link. Needs an `editable` page. |
+| `--no-deep-link` | `false` | Remove the deep link. Needs an `editable` page. |
+| `--dry-run` | `false` | Show what would change. |
+
+### `appitool apple product-pages delete`
+
+Deletes a page with all its versions. A single version can't be deleted (the API has no such request). Destructive: skipped in CI mode unless `--no-ci` is passed.
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `--id <id>` | *(Required)* | Page to delete. |
+| `--dry-run` | `false` | Show which page would be deleted. |
+| `--ci` / `--no-ci` | auto | CI guard (see [`GlobalCIOptions`](/commands/overview#globalcioptions)). |
+
+```bash
+appitool apple product-pages list --versions
+appitool apple product-pages create -n "Winter" --deep-link "myapp://winter"
+appitool apple product-pages update --id <id> -n "Winter sale" --visible
+appitool apple product-pages delete --id <id> --dry-run
+```
+
+### Product Pages JSON
+
+`check` and `create` print one object, `list` an array of them:
+
+```json
+{
+  "page": {
+    "id": "123",
+    "name": "Winter",
+    "url": "https://apps.apple.com/...",
+    "version": { "deepLink": "myapp://winter", "id": "456", "number": "2", "state": "PREPARE_FOR_SUBMISSION" },
+    "visible": true
+  },
+  "status": "editable"
+}
+```
+
+- `page` is `null` when the status is `missing`; `state` is Apple's exact value.
+- `version` is the newest one. `list --versions` adds `versions` to each page, newest first.
+- Empty values are written as `null`, never left out.
+- Only the JSON goes to standard output; messages and errors go to standard error.
 
 ---
 

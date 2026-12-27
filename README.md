@@ -146,7 +146,7 @@ Run `appitool -h` or `appitool <command> [<subcommand> ...] -h` for the live opt
 | `check` | `ios`, `android` | Shows app info and the latest build number from App Store Connect, Google Play, or Firebase. |
 | `compliance` | `check`, `review` | Checks an iOS project or built app against the App Store Review Guidelines before you submit it. |
 | `match` | `ios`, `android`, `reencrypt` | Syncs, prunes, nukes, or adds Git-encrypted certificates, profiles, and keystores, creates Android keystores, and changes the repository password. |
-| `apple` | `apps`, `versions`, `identifiers`, `capabilities`, `profiles`, `certificates`, `devices`, `users`, `invitations`, `assets`, `metadata`, `categories` | Manages App Store Connect and the Developer Portal. |
+| `apple` | `apps`, `versions`, `identifiers`, `capabilities`, `profiles`, `certificates`, `devices`, `users`, `invitations`, `assets`, `product-pages`, `metadata`, `categories` | Manages App Store Connect and the Developer Portal. |
 | `google` | `apps`, `signing-certs`, `users`, `invitations`, `assets`, `metadata` | Manages Google Play Console apps, signing certificates, users, invitations, store assets, and listing text. |
 | `firebase` | `apps`, `fingerprints`, `releases`, `groups`, `users`, `firestore` | Manages Firebase apps, App Distribution, Auth users, and Cloud Firestore. |
 | `inspect` | — | Shows local iOS and Android identifiers, versions, build numbers, and flavors (`--json` available). |

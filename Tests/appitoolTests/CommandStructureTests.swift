@@ -7,7 +7,7 @@ struct CommandStructureTests {
     /// Resources are nouns and actions are verbs: `apple users list`, never `apple list-users`.
     @Test("apple, google, firebase, and attestation use <resource> <action> without dashed action names")
     func resourceActionStructure() {
-        let multiWordResources: Set<String> = ["signing-certs"]
+        let multiWordResources: Set<String> = ["signing-certs", "product-pages"]
         // `attestation sign` and `attestation verify` act on a file, not on a resource, so they are direct actions.
         let directActions: Set<String> = ["sign", "verify"]
         for root in [AppleCommand.self, GoogleCommand.self, FirebaseCommand.self, AttestationCommand.self] as [any ParsableCommand.Type] {

@@ -46,14 +46,22 @@ struct AppleAssetAppOptions: ParsableArguments, Sendable {
     }
 
     func resolveBundleIdOrAppId() async -> (appId: String?, bundleId: String?) {
+        await Self.appCandidate(appId: appId, bundleId: bundleId)
+    }
+
+    func resolveAppId(service: AppStoreService) async throws -> String {
+        try await Self.resolveAppId(await resolveBundleIdOrAppId(), service: service)
+    }
+
+    /// `--app-id` when given, otherwise the bundle ID from the option, the environment, or the local project.
+    static func appCandidate(appId: String?, bundleId: String?) async -> (appId: String?, bundleId: String?) {
         if let explicitAppId = CLIValues.trimmedNonEmpty(appId) {
             return (explicitAppId, nil)
         }
         return (nil, await AppIdentifierResolver.iosBundleId(explicit: bundleId))
     }
 
-    func resolveAppId(service: AppStoreService) async throws -> String {
-        let candidate = await resolveBundleIdOrAppId()
+    static func resolveAppId(_ candidate: (appId: String?, bundleId: String?), service: AppStoreService) async throws -> String {
         if let resolvedAppId = candidate.appId {
             return resolvedAppId
         }

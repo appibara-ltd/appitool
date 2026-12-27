@@ -115,6 +115,18 @@ package struct AssetLibraryReference: Sendable, Equatable {
     package let groups: [PlacementGroup]
     package let groupSpecs: [GroupSpecs]
     package let limits: [Limit]
+    /// Placement types Apple lists per feature (e.g. `CUSTOM_PRODUCT_PAGES`), with or without a limit.
+    package var featurePlacementTypes: [String: Set<Components.Schemas.AppAssetLibraryPlacementType>] = [:]
+
+    /// Limit of a placement type on custom product pages, for the `assets specs` output.
+    package func productPageLimit(type: Components.Schemas.AppAssetLibraryPlacementType, groupId: String?) -> String {
+        let feature = "CUSTOM_PRODUCT_PAGES"
+        guard featurePlacementTypes[feature]?.contains(type) == true else { return "not listed by Apple" }
+        let candidates = limits.filter { $0.feature == feature && $0.placementType == type }
+        let match = candidates.first { limit in groupId.map(limit.groupIds.contains) ?? true }
+        if let maxCount = match?.maxCount { return "max \(maxCount)" }
+        return candidates.isEmpty || match != nil ? "listed, without a maximum" : "not listed by Apple"
+    }
 }
 
 extension AppStoreService {
@@ -423,6 +435,7 @@ extension AppStoreService {
         var groups: [AssetLibraryReference.PlacementGroup] = []
         var groupSpecs: [AssetLibraryReference.GroupSpecs] = []
         var limits: [AssetLibraryReference.Limit] = []
+        var featurePlacementTypes: [String: Set<Components.Schemas.AppAssetLibraryPlacementType>] = [:]
         var seenGroups = Set<String>()
 
         for datum in body.data {
@@ -441,6 +454,9 @@ extension AppStoreService {
             for feature in attrs.features ?? [] {
                 for policy in feature.placementPolicies ?? [] {
                     guard wanted.isEmpty || policy.placementType.map(wanted.contains) == true else { continue }
+                    if let id = feature.featureId?.rawValue, let type = policy.placementType {
+                        featurePlacementTypes[id, default: []].insert(type)
+                    }
                     for limit in policy.groupLimits ?? [] {
                         limits.append(.init(
                             feature: feature.featureId?.rawValue,
@@ -468,7 +484,8 @@ extension AppStoreService {
             specs: try await fetchAssetLibraryImageSpecs(placementTypes: placementTypes),
             groups: groups,
             groupSpecs: groupSpecs,
-            limits: limits
+            limits: limits,
+            featurePlacementTypes: featurePlacementTypes
         )
     }
 

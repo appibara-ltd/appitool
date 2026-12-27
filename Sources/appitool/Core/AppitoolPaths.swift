@@ -167,6 +167,20 @@ package enum AppitoolPaths {
             .appendingPathComponent(sanitizeSegment(store))
     }
 
+    /// Store folder of custom product pages, next to `apple` so that uploads of the default page never read it.
+    package static let productPagesStore = "apple-product-pages"
+
+    /// Resolves the store assets directory of one custom product page: `<store root>/apple-product-pages/<page id>/`.
+    /// The ID keeps the folder the same when the page is renamed.
+    package static func productPageAssetsDirectory(
+        project: String,
+        pageId: String,
+        customRoot: URL? = customStoreAssetsRoot()
+    ) -> URL {
+        assetsDirectory(project: project, store: productPagesStore, customRoot: customRoot)
+            .appendingPathComponent(sanitizeSegment(pageId))
+    }
+
     private static func sanitizeSegment(_ raw: String) -> String {
         var clean = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         for char in ["/", "\\", ":", "\0"] {

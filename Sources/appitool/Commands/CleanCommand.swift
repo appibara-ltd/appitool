@@ -41,6 +41,18 @@ struct CleanCommand: AsyncParsableCommand {
         let size: Int64
     }
 
+    /// Store folders holding iOS assets.
+    static let iosAssetStores: Set<String> = ["apple", AppitoolPaths.productPagesStore]
+
+    /// Store folders `--assets` cleans for a `--platform` value; empty = every store folder.
+    static func assetStores(platform: String) -> Set<String> {
+        switch platform.lowercased() {
+        case "ios": return iosAssetStores
+        case "android": return ["google"]
+        default: return []
+        }
+    }
+
     func run() async throws {
         let fm = FileManager.default
         let homeDir = fm.homeDirectoryForCurrentUser
@@ -54,13 +66,7 @@ struct CleanCommand: AsyncParsableCommand {
         let assetRoots = [AppitoolPaths.assetsRootDirectory, AppitoolPaths.legacyScreenshotsRootDirectory]
             .filter { fm.fileExists(atPath: $0.path) }
         // Store folders under <root>/<project>/ cleaned for the selected platform.
-        let assetStores: Set<String> = {
-            switch platform.lowercased() {
-            case "ios": return ["apple"]
-            case "android": return ["google"]
-            default: return []  // empty = every store folder
-            }
-        }()
+        let assetStores = Self.assetStores(platform: platform)
 
         let hasIos = fm.fileExists(atPath: iosDir.path)
         let hasAndroid = fm.fileExists(atPath: androidDir.path)
@@ -178,7 +184,7 @@ struct CleanCommand: AsyncParsableCommand {
                     let store = storeUrl.lastPathComponent
                     guard assetStores.isEmpty || assetStores.contains(store) else { continue }
                     itemsToDelete.append(CleanItem(
-                        platform: store == "google" ? "Android" : (store == "apple" ? "iOS" : store),
+                        platform: store == "google" ? "Android" : (Self.iosAssetStores.contains(store) ? "iOS" : store),
                         url: storeUrl,
                         project: projUrl.lastPathComponent,
                         type: .assets,

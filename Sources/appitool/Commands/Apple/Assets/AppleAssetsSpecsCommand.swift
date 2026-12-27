@@ -55,6 +55,7 @@ struct AppleAssetsSpecsCommand: BaseCommand {
                 Log("\n📐 \(kind == .header ? "Product page header" : "Search results") (-t \(kind.rawValue))".bold)
                 let creativeType: CreativeAssetType = kind == .header ? .header : .search
                 Log("  Required: ".dim + creativeType.requirement.description)
+                Log("  Custom product pages: ".dim + reference.productPageLimit(type: creativeType.placementType, groupId: nil))
                 if specs.isEmpty {
                     Log("  (no specs returned)".dim)
                 }
@@ -89,6 +90,7 @@ struct AppleAssetsSpecsCommand: BaseCommand {
                     if let maxCount {
                         Log("    Max per version: ".dim + "\(maxCount)")
                     }
+                    Log("    Custom product pages: ".dim + reference.productPageLimit(type: mapping.placementType, groupId: mapping.groupId))
                     for specId in mapping.specIds {
                         if let spec = specsById[specId] {
                             Log("    Accepts:         ".dim + Self.summary(spec))
