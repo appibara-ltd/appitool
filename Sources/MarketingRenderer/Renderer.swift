@@ -157,9 +157,9 @@ private func render(
     for (source, loaded) in zip(bezelSources, try await bezelImages) {
         guard let (image, data) = loaded else { continue }
         if let cache = options.cache {
-            bezels[source] = try cache.bezel(for: data) { try BezelGeometry.analyze(image, source: source) }
+            bezels[source] = try cache.bezel(for: data) { try BezelGeometry.analyze(image, data: data, source: source) }
         } else {
-            bezels[source] = try BezelGeometry.analyze(image, source: source)
+            bezels[source] = try BezelGeometry.analyze(image, data: data, source: source)
         }
     }
     var laurel: LaurelArt?
@@ -447,7 +447,16 @@ struct PreparedRender {
             let toTarget = rotation.then(placement)
             if let bezel, let phone {
                 let frame = Transform2D.mapping(size: bezel.image.size, to: phone.bezel).then(toTarget)
-                target.draw(screenshot, transform: .mapping(size: screenshot.size, to: phone.screenshot).then(toTarget), mask: (bezel.screenMask, frame))
+                if let screen = bezel.perspective {
+                    if let projection = Projection(from: screen.size, to: screen.corners) {
+                        target.draw(
+                            screenshot, in: phone.screenshot, projection: projection.then(frame), screen: screen.size,
+                            mask: bezel.screenMask, maskBounds: bezel.screen, maskTransform: frame
+                        )
+                    }
+                } else {
+                    target.draw(screenshot, transform: .mapping(size: screenshot.size, to: phone.screenshot).then(toTarget), mask: (bezel.screenMask, frame))
+                }
                 target.draw(bezel.image, transform: frame)
             } else {
                 let transform = Transform2D.mapping(size: screenshot.size, to: plainRect).then(toTarget)
@@ -571,6 +580,9 @@ struct PreparedRender {
     /// screenshot keeps its aspect ratio and is scaled just enough to cover the whole screen
     /// area, its `screen_anchor` point on the same point of the screen area; whatever falls
     /// outside it is clipped by the mask.
+    ///
+    /// For a frame seen at an angle the screenshot covers the flat screen instead: its rect is
+    /// then on the flat screen (`BezelScreen.size`), not on the canvas.
     func phoneLayout(
         bezel: BezelGeometry, screenshot: RasterImage, slot imageSlot: MarketingLayout.ImageSlot, item: ScreenshotImage
     ) -> (bezel: CGRect, screen: CGRect, screenshot: CGRect) {
@@ -588,12 +600,13 @@ struct PreparedRender {
             width: Double(bezel.image.width) * scale,
             height: Double(bezel.image.height) * scale
         )
-        let cover = max(screen.width / Double(screenshot.width), screen.height / Double(screenshot.height))
+        let covered = bezel.perspective.map { CGRect(origin: .zero, size: $0.size) } ?? screen
+        let cover = max(covered.width / Double(screenshot.width), covered.height / Double(screenshot.height))
         let size = CGSize(width: Double(screenshot.width) * cover, height: Double(screenshot.height) * cover)
         let anchor = item.screenAnchor
         let screenshotRect = CGRect(
-            x: screen.minX + (screen.width - size.width) * anchor.horizontal,
-            y: screen.minY + (screen.height - size.height) * anchor.vertical,
+            x: covered.minX + (covered.width - size.width) * anchor.horizontal,
+            y: covered.minY + (covered.height - size.height) * anchor.vertical,
             width: size.width, height: size.height
         )
         return (frame, screen, screenshotRect)

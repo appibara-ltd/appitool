@@ -413,6 +413,68 @@ final class Canvas {
         }
     }
 
+    /// Draws `image` in perspective, clipped to `mask`: the image fills `rect` on a flat screen
+    /// of size `screen`, and `projection` puts that screen on the canvas. `maskBounds` is the
+    /// part of the mask that isn't empty, in mask pixels.
+    ///
+    /// The image is shrunk to twice its largest size on the canvas (so the far end of the
+    /// screen skips few source pixels and the near end stays sharp), then every canvas pixel
+    /// averages four bicubic samples. Past its edge the image repeats its edge pixels: only
+    /// the mask cuts the shape, so the background can't show as a line inside the frame.
+    func draw(
+        _ image: RasterImage, in rect: CGRect, projection: Projection, screen: CGSize,
+        mask: AlphaMask, maskBounds: CGRect, maskTransform: Transform2D
+    ) {
+        guard image.width > 0, image.height > 0, rect.width > 0, rect.height > 0,
+              let topLeft = projection.apply(0, 0), let topRight = projection.apply(screen.width, 0),
+              let bottomRight = projection.apply(screen.width, screen.height), let bottomLeft = projection.apply(0, screen.height)
+        else { return }
+        func distance(_ p: (x: Double, y: Double), _ q: (x: Double, y: Double)) -> Double {
+            ((p.x - q.x) * (p.x - q.x) + (p.y - q.y) * (p.y - q.y)).squareRoot()
+        }
+        // Pixels of the image's two sides at twice the longest screen edge on the canvas.
+        func target(_ edges: (Double, Double), _ length: Double, _ screenLength: Double, limit: Int) -> Int {
+            let pixels = 2 * max(edges.0, edges.1) * length / screenLength
+            return pixels < Double(limit) ? Int(pixels.rounded(.up)) : limit
+        }
+        let source = timed("downscaling") {
+            image.downscaled(
+                width: target((distance(topLeft, topRight), distance(bottomLeft, bottomRight)), rect.width, screen.width, limit: image.width),
+                height: target((distance(topLeft, bottomLeft), distance(topRight, bottomRight)), rect.height, screen.height, limit: image.height)
+            )
+        }
+        // The mask fades over two pixel rings around the screen.
+        guard let fromCanvas = projection.after(.mapping(size: source.size, to: rect)).inverted,
+              let maskFromCanvas = maskTransform.inverted,
+              let area = pixelArea(maskTransform.boundingBox(of: maskBounds.insetBy(dx: -3, dy: -3)))
+        else { return }
+        let offsets: [(Double, Double)] = [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)]
+
+        source.pixels.withUnsafeBufferPointer { src in
+            pixels.withUnsafeMutableBufferPointer { dst in
+                for y in area.y0..<area.y1 {
+                    for x in area.x0..<area.x1 {
+                        let maskPoint = maskFromCanvas.apply(Double(x) + 0.5, Double(y) + 0.5)
+                        let factor = Self.sampleMask(mask, maskPoint.x - 0.5, maskPoint.y - 0.5) / Float(offsets.count)
+                        if factor <= 0 { continue }
+                        var sum: (Float, Float, Float, Float) = (0, 0, 0, 0)
+                        for offset in offsets {
+                            guard let point = fromCanvas.apply(Double(x) + offset.0, Double(y) + offset.1) else { continue }
+                            // Near the horizon a point can be far away: keep it in the range of Int.
+                            let sample = Self.sampleBicubic(
+                                src, source.width, source.height,
+                                max(-2, min(Double(source.width) + 2, point.x - 0.5)), max(-2, min(Double(source.height) + 2, point.y - 0.5))
+                            )
+                            sum.0 += sample.0; sum.1 += sample.1; sum.2 += sample.2; sum.3 += sample.3
+                        }
+                        if sum.3 <= 0 { continue }
+                        Self.blend(dst, (y * width + x) * 4, (sum.0 * factor, sum.1 * factor, sum.2 * factor, sum.3 * factor))
+                    }
+                }
+            }
+        }
+    }
+
     /// Composites another canvas of the same size over this one with `opacity`.
     func composite(_ layer: Canvas, opacity: Double) {
         guard opacity > 0 else { return }

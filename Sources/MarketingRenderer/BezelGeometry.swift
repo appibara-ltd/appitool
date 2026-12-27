@@ -17,10 +17,13 @@ struct BezelGeometry {
     /// Mask the size of the frame image: 255 where the screen is, 0 under the frame.
     /// Edge pixels of the screen get partial values for a smooth, gap-free edge.
     let screenMask: AlphaMask
+    /// Set for a frame seen at an angle: the screenshot is drawn onto these corners.
+    let perspective: BezelScreen?
 
     /// Finds the screen: the see-through region connected to the image center. It must be
-    /// enclosed by the frame (not touch the image border).
-    static func analyze(_ image: RasterImage, source: String) throws -> BezelGeometry {
+    /// enclosed by the frame (not touch the image border). `data` is the image's file, which
+    /// has the corners of the screen when the frame is seen at an angle.
+    static func analyze(_ image: RasterImage, data: Data? = nil, source: String) throws -> BezelGeometry {
         let width = image.width, height = image.height
         guard width > 2, height > 2 else {
             throw MarketingRenderError.bezelScreenNotFound(source)
@@ -78,7 +81,8 @@ struct BezelGeometry {
         return BezelGeometry(
             image: image,
             screen: CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1),
-            screenMask: AlphaMask(width: width, height: height, values: mask)
+            screenMask: AlphaMask(width: width, height: height, values: mask),
+            perspective: try data.flatMap { try BezelScreen.embedded(in: $0, source: source) }
         )
     }
 }

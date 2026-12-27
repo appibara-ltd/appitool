@@ -18,6 +18,7 @@ public enum MarketingRenderError: Error, Equatable, CustomStringConvertible, Loc
     case imageDecodeFailed(String)
     case imageTooLarge(source: String, width: Int, height: Int)
     case bezelScreenNotFound(String)
+    case bezelScreenInvalid(source: String, reason: String)
     case fontRequired
     case fontNotFound(String)
     case invalidFont(String)
@@ -52,6 +53,8 @@ public enum MarketingRenderError: Error, Equatable, CustomStringConvertible, Loc
             return "Image \(source.prefix(80)) is \(width)x\(height) pixels; images may have at most \(megapixels) megapixels. Scale it down first."
         case .bezelScreenNotFound(let source):
             return "Bezel \(source.prefix(80)) has no transparent screen area enclosed by the frame at its center."
+        case .bezelScreenInvalid(let source, let reason):
+            return "Bezel \(source.prefix(80)) has invalid screen data (PNG text \"\(BezelScreen.keyword)\"): \(reason)."
         case .fontRequired:
             return "No font given and no system font found: pass a TrueType/OpenType font file (variable fonts supported) as a path or URL."
         case .fontNotFound(let source):

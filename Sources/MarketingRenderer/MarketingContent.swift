@@ -319,6 +319,7 @@ public struct ScreenshotImage: Codable, Equatable, Sendable {
 }
 
 /// A phone frame PNG with a transparent screen area in the middle (e.g. an iPhone bezel).
+/// Seen at an angle, it has the corners of its screen in a text chunk (`BezelScreen`).
 ///
 /// The screen area is found from the PNG's alpha channel: the transparent region around
 /// the image center, enclosed by the frame. The frame is scaled so that this area is as

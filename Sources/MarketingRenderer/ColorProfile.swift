@@ -26,32 +26,29 @@ struct ColorProfile {
     /// The ICC profile embedded in PNG (`iCCP` chunk) or JPEG (`APP2 ICC_PROFILE` segments) data.
     static func embeddedICC(in data: Data) -> Data? {
         data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) -> Data? in
-            let pngSignature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
-            if bytes.count > 8 && bytes.prefix(8).elementsEqual(pngSignature) { return pngICC(bytes) }
+            if let icc = pngICC(bytes) { return icc }
             if bytes.count > 4 && bytes[0] == 0xFF && bytes[1] == 0xD8 { return jpegICC(bytes) }
             return nil
         }
     }
 
     private static func pngICC(_ bytes: UnsafeRawBufferPointer) -> Data? {
-        var offset = 8
-        while offset + 12 <= bytes.count {
-            let length = Int(readUInt32(bytes, offset))
-            let type = String(decoding: bytes[(offset + 4)..<(offset + 8)], as: UTF8.self)
-            let start = offset + 8, end = start + length
-            guard length >= 0, end + 4 <= bytes.count else { return nil }
+        var icc: Data?
+        PNGChunks.forEach(in: bytes) { type, range in
             switch type {
             case "iCCP":
                 // Profile name (1-79 bytes, NUL-terminated), compression method (0 = zlib), zlib data.
-                guard let nul = bytes[start..<end].firstIndex(of: 0), nul + 2 <= end, bytes[nul + 1] == 0 else { return nil }
-                return inflate(UnsafeRawBufferPointer(rebasing: bytes[(nul + 2)..<end]))
+                if let nul = bytes[range].firstIndex(of: 0), nul + 2 <= range.upperBound, bytes[nul + 1] == 0 {
+                    icc = inflate(UnsafeRawBufferPointer(rebasing: bytes[(nul + 2)..<range.upperBound]))
+                }
+                return false
             case "sRGB", "IDAT", "IEND":
-                return nil // explicitly sRGB, or past the place where a profile may appear
+                return false // explicitly sRGB, or past the place where a profile may appear
             default:
-                offset = end + 4 // skip the CRC
+                return true
             }
         }
-        return nil
+        return icc
     }
 
     private static func jpegICC(_ bytes: UnsafeRawBufferPointer) -> Data? {

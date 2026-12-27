@@ -382,6 +382,36 @@ The screen area is found from the PNG's alpha channel: the transparent region ar
 - `bezel.path` applies to every image; an image's own `bezel` replaces it (`"none"` for no frame). Each distinct frame is loaded and analyzed once. A slot whose image `path` is empty gets no frame either.
 - The frame is drawn scaled up, so use a PNG at least as wide as the phone in the output (e.g. 1200 px) for sharp edges.
 
+#### Frames seen at an angle
+
+A frame can show the phone from the side: the screenshot is then drawn in perspective onto its screen. The corners of the screen are stored in the PNG itself, in a `tEXt` chunk with the keyword `appitool-screen`. Nothing changes in the content or layout JSON.
+
+```json
+{"version":1,"size":[1206,2622],"corners":[[594.74,54.11],[1630.82,36.33],[1126.71,2504.27],[0.44,2352.64]]}
+```
+
+| Key | Meaning |
+|---|---|
+| `version` | `1` |
+| `size` | Width and height of the flat screen, e.g. its pixels. Only the aspect ratio matters. |
+| `corners` | Where the top left, top right, bottom right and bottom left corner of the screen are in the PNG, in pixels from its top left. Use the corners as they would be without rounding; they may lie under the frame or outside the image. |
+
+This adds them to a frame with Python and [Pillow](https://python-pillow.org):
+
+```python
+from PIL import Image
+from PIL.PngImagePlugin import PngInfo
+
+info = PngInfo()
+info.add_text("appitool-screen", '{"version":1,"size":[1206,2622],"corners":[[594.74,54.11],[1630.82,36.33],[1126.71,2504.27],[0.44,2352.64]]}')
+Image.open("frame.png").save("frame-angled.png", pnginfo=info)
+```
+
+- The layout's `width` is the width of the transparent screen area, i.e. of the tilted screen's bounding box. Rotation, offsets, opacity and shadow work as for other frames.
+- The screenshot covers the flat screen before it is tilted, so `screen_anchor` works along the phone: `top center` keeps the status bar at its top.
+- Invalid data (not four corners, not clockwise, not convex) fails the render.
+- Image optimizers often remove text chunks. Without it the frame counts as one seen from the front, and the screenshot is drawn flat behind it, without an error: exclude these files or keep their metadata.
+
 ### Styled text (spans)
 
 `header`, `footer` and `tags[].text` take either a string or an array of spans. Spans are joined exactly as written (no spaces are added between them), so a style can change in the middle of a word:

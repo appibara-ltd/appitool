@@ -50,6 +50,7 @@ CASES=(
   "19-extra-images-warn|extra-images|hero-center||Three images for a one-slot layout: only the first is drawn (warning)."
   "31-bleed-tilted|bleed|bleed-tilted||Strong tilts (25°, -30° around a corner) running off the canvas, pink offset shadow."
   "32-anchors-pivots|anchors|anchor-grid||Every image anchor and rotation pivot not used elsewhere, on small frameless tiles."
+  "46-angled-frames|angled|two-phones-angled||Two iPhone frames seen at an angle (corners in the PNG): the screenshots follow the perspective, no gap at the frame, shadows follow the outline."
   "# Backgrounds and gradients"
   "12-bg-image-cover|bg-night|hero-center||Large background image covering the canvas at opacity 0.85 over bg_color."
   "13-bg-small-positioned|bg-checker|classic-leading||400×300 background scaled up to cover, anchored bottom right with offsets, opacity 0.6 over red."

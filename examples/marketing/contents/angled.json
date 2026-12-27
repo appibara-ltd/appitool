@@ -1,0 +1,33 @@
+{
+  "width": 1290,
+  "height": 2796,
+  "header": "Seen from the side",
+  "footer": "Changes show up instantly.",
+  "images": [
+    {
+      "path": "../assets/screenshot-purple.png",
+      "bezel": "../assets/angled/iphone-17-pro-left-silver.png"
+    },
+    {
+      "path": "../assets/screenshot-orange.png"
+    }
+  ],
+  "bg_color": "#101828",
+  "bezel": {
+    "path": "../assets/angled/iphone-17-pro-right-cosmic-orange.png"
+  },
+  "tags": [
+    {
+      "text": "Family Sharing",
+      "style": "laurel"
+    },
+    {
+      "text": "iCloud Sync",
+      "style": "laurel"
+    }
+  ],
+  "laurel": {
+    "leading": "../assets/laurel-leading.png",
+    "trailing": "../assets/laurel-trailing.png"
+  }
+}

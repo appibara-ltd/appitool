@@ -254,7 +254,7 @@ public enum MarketingSchema {
         MarketingSchemaField("bg_image.offset_y", "number", "Shift in output pixels; positive moves down."),
         MarketingSchemaField("bg_image.opacity", "number", "0...1. Blends with bg_color behind it."),
         MarketingSchemaField("bezel", "object", "Phone frame drawn around every screenshot (unless images[].bezel says otherwise)."),
-        MarketingSchemaField("bezel.path", "string", "PNG with a transparent screen area at its center. \"\" means no frame."),
+        MarketingSchemaField("bezel.path", "string", "PNG with a transparent screen area at its center. \"\" means no frame. For a frame seen at an angle, the PNG has the corners of its screen in its text \"appitool-screen\"."),
         MarketingSchemaField("laurel", "object", "Branch images for tags with the \"laurel\" style; tinted with the tag text color."),
         MarketingSchemaField("laurel.leading", "string", "Image source (PNG with alpha) left of the text. Required when a tag uses \"laurel\"."),
         MarketingSchemaField("laurel.trailing", "string", "Image source (PNG with alpha) right of the text. Required when a tag uses \"laurel\"."),
