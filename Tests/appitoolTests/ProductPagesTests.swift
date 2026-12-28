@@ -5,7 +5,7 @@ import Testing
 import AppStoreConnectAPI
 @testable import AppleServices
 
-private enum PageStub {
+enum PageStub {
     static func page(_ id: String = "p1", name: String = "Winter") -> String {
         ASCStub.res("appCustomProductPages", id, #"{"name":"\#(name)","url":"https://apps.apple.com/x?ppid=\#(id)","visible":true}"#)
     }
@@ -314,7 +314,7 @@ struct ProductPagesTests {
         #expect(AppitoolPaths.productPageAssetsDirectory(project: "com.a", pageId: "p1", customRoot: root).path == "/tmp/store/apple-product-pages/p1")
         #expect(AppitoolPaths.productPageAssetsDirectory(project: "com.a", pageId: "p1", customRoot: nil).path.hasSuffix("/assets/com.a/apple-product-pages/p1"))
         #expect(CleanCommand.assetStores(platform: "ios") == ["apple", "apple-product-pages"])
-        #expect(CleanCommand.assetStores(platform: "android") == ["google"])
+        #expect(CleanCommand.assetStores(platform: "android") == ["google", "google-product-pages"])
         #expect(CleanCommand.assetStores(platform: "all").isEmpty)
     }
 

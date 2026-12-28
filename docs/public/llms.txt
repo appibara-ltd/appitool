@@ -2,7 +2,7 @@
 
 > A unified CLI utility and release orchestration engine for Apple App Store Connect, Developer Portal, Google Play Console, Firebase App Distribution/Auth, and Fastlane-compatible Match code signing.
 
-- Current Version: 0.13.11
+- Current Version: 0.13.12
 - Source & Repository: https://github.com/appibara-ltd/appitool
 - Documentation: https://appitool.appibara.com/
 - Full Consolidated Context: [llms-full.txt](https://appitool.appibara.com/llms-full.txt)
@@ -30,7 +30,7 @@
 - [`appitool marketing`](https://appitool.appibara.com/commands/marketing): Renders store marketing images (App Store / Google Play screenshots with a headline, tags, a phone frame and a footer) as JPEG or PNG. Two JSON files describe an image:
 - [`appitool clean`](https://appitool.appibara.com/commands/clean): Scans ~/.appitool/ios and ~/.appitool/android and deletes previously built archives (.xcarchive, .ipa, .aab, .apk), optional Xcode DerivedData directories, (with --source-packages) Swift package checkouts, and (with --assets) downloaded store assets under ~/.appitool/assets (plus the legacy ~/.appitool/screenshots folder used by older versions). System folders such as ~/.appitool/android/keystores and tmp are preserved, and asset folders are only touched with --assets.
 - [`appitool notes`](https://appitool.appibara.com/commands/notes): Generates categorized Markdown release notes from Git commit history between two tags or revisions (git log --no-merges).
-- [`appitool kokono`](https://appitool.appibara.com/commands/kokono): Dispatches a push notification to a KokoNo webhook endpoint (?token=<token>), with optional end-to-end (E2E) encryption.
+- [`appitool kokono`](https://appitool.appibara.com/commands/kokono): Dispatches a push notification to a KokoNo connection, with optional end-to-end (E2E) encryption.
 - [`appitool slack`](https://appitool.appibara.com/commands/slack): Sends a message to Slack using either an incoming webhook or a bot token. The bold title and message go in the top-level text; a colored attachment (green for success / red for failure) carries the status bar and footer.
 - [`appitool self-update`](https://appitool.appibara.com/commands/self-update): Checks GitHub Releases (appibara-ltd/appitool) for a newer semantic version and upgrades the currently running appitool binary in place after verifying its SHA256 checksum against checksums.txt and its GitHub build provenance attestation (with sigstore-swift, cross-checked with the GitHub CLI gh when it is installed).
 - [`appitool attestation`](https://appitool.appibara.com/commands/attestation): Signs any file with your own key, verifies attestations, and manages the keys that sign them: the private key that attestation sign and flow --attest --attest-key sign with, and the public key that attestation verify --key checks against.

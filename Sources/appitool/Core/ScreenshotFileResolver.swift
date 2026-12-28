@@ -230,6 +230,13 @@ enum ScreenshotFileResolver: Sendable {
         return batches
     }
 
+    /// Image folders of one language with their files, both in the order uploads use; folders without images are left out.
+    static func imageFolders(in localeDir: URL) throws -> [(name: String, files: [URL])] {
+        try sortedSubdirectories(in: localeDir)
+            .map { (name: $0.lastPathComponent, files: try directImageFiles(in: $0)) }
+            .filter { !$0.files.isEmpty }
+    }
+
     private static func sortedSubdirectories(in dir: URL) throws -> [URL] {
         let contents = try FileManager.default.contentsOfDirectory(
             at: dir,

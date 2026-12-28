@@ -14,6 +14,7 @@ struct GoogleCommand: AsyncParsableCommand {
             GoogleAssetsCommand.self,
             GoogleMetadataCommand.self,
             GoogleLocalesCommand.self,
+            GoogleProductPagesCommand.self,
         ]
     )
 }
@@ -27,6 +28,10 @@ struct GooglePlayAppOptions: ParsableArguments, Sendable {
     var packageName: String?
 
     func requirePackageName() throws -> String {
+        try Self.requirePackageName(explicit: packageName)
+    }
+
+    static func requirePackageName(explicit packageName: String?) throws -> String {
         if let resolved = AppIdentifierResolver.androidPackageName(explicit: packageName) {
             return resolved
         }

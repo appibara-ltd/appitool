@@ -20,7 +20,7 @@ struct CleanCommand: AsyncParsableCommand {
     @Flag(name: [.customLong("sp"), .long], help: "Also clean Swift package checkouts (SourcePackages) under ~/.appitool/ios. They are fetched again on the next build.")
     var sourcePackages: Bool = false
 
-    @Flag(name: .long, help: "Also clean downloaded store assets under ~/.appitool/assets and the legacy ~/.appitool/screenshots (apple for ios, google for android).")
+    @Flag(name: .long, help: "Also clean downloaded store assets under ~/.appitool/assets and the legacy ~/.appitool/screenshots (apple and apple-product-pages for ios, google and google-product-pages for android).")
     var assets: Bool = false
 
     @Flag(name: .long, help: "Preview items to be cleaned without deleting them.")
@@ -44,11 +44,14 @@ struct CleanCommand: AsyncParsableCommand {
     /// Store folders holding iOS assets.
     static let iosAssetStores: Set<String> = ["apple", AppitoolPaths.productPagesStore]
 
+    /// Store folders holding Android assets.
+    static let androidAssetStores: Set<String> = ["google", AppitoolPaths.googleProductPagesStore]
+
     /// Store folders `--assets` cleans for a `--platform` value; empty = every store folder.
     static func assetStores(platform: String) -> Set<String> {
         switch platform.lowercased() {
         case "ios": return iosAssetStores
-        case "android": return ["google"]
+        case "android": return androidAssetStores
         default: return []
         }
     }
@@ -184,7 +187,7 @@ struct CleanCommand: AsyncParsableCommand {
                     let store = storeUrl.lastPathComponent
                     guard assetStores.isEmpty || assetStores.contains(store) else { continue }
                     itemsToDelete.append(CleanItem(
-                        platform: store == "google" ? "Android" : (Self.iosAssetStores.contains(store) ? "iOS" : store),
+                        platform: Self.androidAssetStores.contains(store) ? "Android" : (Self.iosAssetStores.contains(store) ? "iOS" : store),
                         url: storeUrl,
                         project: projUrl.lastPathComponent,
                         type: .assets,

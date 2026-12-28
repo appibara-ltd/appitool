@@ -171,7 +171,7 @@ Read only with `--send`, for the provider it names. Never passed as a flag or wr
 
 ### CI Mode & Destructive Command Guard
 
-`appitool` resolves CI mode in precedence order: explicit CLI flag (`--ci` / `--no-ci`) → `CI` → CI provider variables. When CI mode is active, destructive commands (`apple delete-*`, `apple prune-*`, `apple devices disable`, `apple invitations cancel`, `apple versions delete`, `apple assets delete`, `apple product-pages delete`, `google assets delete`, `google users delete`, `google invitations cancel`, `google users revoke`, `firebase apps delete`, `firebase users delete`, `firebase firestore delete`, `match ios nuke`, `match ios prune`, `match reencrypt`) are skipped as a no-op with a warning and exit code `0`.
+`appitool` resolves CI mode in precedence order: explicit CLI flag (`--ci` / `--no-ci`) → `CI` → CI provider variables. When CI mode is active, destructive commands (`apple delete-*`, `apple prune-*`, `apple devices disable`, `apple invitations cancel`, `apple versions delete`, `apple assets delete`, `apple product-pages delete`, `google product-pages delete`, `google assets delete`, `google users delete`, `google invitations cancel`, `google users revoke`, `firebase apps delete`, `firebase users delete`, `firebase firestore delete`, `match ios nuke`, `match ios prune`, `match reencrypt`) are skipped as a no-op with a warning and exit code `0`.
 
 | Variable | Description | Notes |
 |:---|:---|:---|
@@ -214,7 +214,8 @@ Read only with `--send`, for the provider it names. Never passed as a flag or wr
 │       ├── apple-product-pages/<page id>/<locale>/<type>/ # apple assets download / upload --product-page; promotional text in <locale>/metadata/ for apple metadata upload --product-page
 │       ├── google/<locale>/<type>/   # Used by both download and default bulk upload (01.png, .appitool-manifest.json for upload --sync)
 │       ├── google/<locale>/metadata/ # google metadata download / upload: title, short_description, full_description, video
-│       └── google/metadata/          # app-level: contact_email, contact_phone, contact_website, default_language
+│       ├── google/metadata/          # app-level: contact_email, contact_phone, contact_website, default_language
+│       └── google-product-pages/<id>/ # google product-pages: page.json, <locale>/<type>/ and <locale>/metadata/
 └── match/
     └── <UUID>/                  # Temporary Git clone working directory (auto-cleaned)
 ```

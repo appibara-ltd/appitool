@@ -144,9 +144,13 @@ package enum AppitoolPaths {
     /// Environment variable overriding where store assets are downloaded to and uploaded from.
     package static let storeAssetsPathKey = "STORE_ASSETS_PATH"
 
+    /// Store assets root of a running test, so commands with default folders never touch the user's files.
+    @TaskLocal static var testStoreAssetsRoot: URL?
+
     /// Custom store assets root from `STORE_ASSETS_PATH` (absolute, `~`-prefixed, or relative to the current
     /// directory), or `nil` when the variable is unset or empty.
     package static func customStoreAssetsRoot(environmentValue: String? = EnvLoader.value(for: storeAssetsPathKey)) -> URL? {
+        if let testStoreAssetsRoot { return testStoreAssetsRoot }
         guard let raw = CLIValues.trimmedNonEmpty(environmentValue) else { return nil }
         return ScreenshotFileResolver.expandPath(raw)
     }
@@ -179,6 +183,18 @@ package enum AppitoolPaths {
     ) -> URL {
         assetsDirectory(project: project, store: productPagesStore, customRoot: customRoot)
             .appendingPathComponent(sanitizeSegment(pageId))
+    }
+
+    /// Store folder of Google Play custom store listings, next to `google` so that uploads of the default listing never
+    /// read it.
+    package static let googleProductPagesStore = "google-product-pages"
+
+    /// Resolves the folder holding all Google Play product pages: `<store root>/google-product-pages/`.
+    package static func googleProductPagesDirectory(
+        project: String,
+        customRoot: URL? = customStoreAssetsRoot()
+    ) -> URL {
+        assetsDirectory(project: project, store: googleProductPagesStore, customRoot: customRoot)
     }
 
     private static func sanitizeSegment(_ raw: String) -> String {

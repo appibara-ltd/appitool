@@ -26,7 +26,7 @@ appitool apple <resource> <action> [options]
 | **Users** | `users list`, `users invite`, `users update`, `users delete` |
 | **Invitations** | `invitations list`, `invitations cancel` |
 | **Assets** (screenshots, product page header, search results) | `assets list`, `assets upload`, `assets download`, `assets delete`, `assets types`, `assets specs` |
-| **Product pages** (custom product pages) | `product-pages list`, `product-pages check`, `product-pages create`, `product-pages update`, `product-pages delete` |
+| **Product pages** (custom product pages) | `product-pages list`, `product-pages check`, `product-pages create`, `product-pages update`, `product-pages delete`, `product-pages export`, `product-pages import` |
 | **Metadata** (name, subtitle, description, keywords, promotional text, what's new, URLs) | `metadata list`, `metadata download`, `metadata upload` |
 | **Categories** (App Store category IDs for metadata) | `categories list` |
 
@@ -720,6 +720,40 @@ appitool apple product-pages list --versions
 appitool apple product-pages create -n "Winter" --deep-link "myapp://winter"
 appitool apple product-pages update --id <id> -n "Winter sale" --visible
 appitool apple product-pages delete --id <id> --dry-run
+```
+
+### `appitool apple product-pages export`
+
+Copies the page's local files (`apple-product-pages/<page id>/`) into one folder for sharing, translating, or backup: `<locale>/<type>/` with the images numbered in upload order and `listing.csv` with the promotional text of every language. It reads App Store Connect and changes nothing there. [`google product-pages export`](/commands/google#product-pages-appitool-google-product-pages) makes the same layout.
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `--product-page <id\|name>` | *(Required)* | Page to export. |
+| `--locale <code>` | all languages | Export only this language. |
+| `-o, --output <dir>` | `./apple-product-page-<id>` | Output folder. It must be new or empty; an export never replaces files. |
+| `--dry-run` | `false` | Show what would be exported. |
+
+- Files `assets upload` or `metadata upload` would refuse (image types a page can't have, too many or unreadable images, other text fields, a text over 170 characters) are errors, and nothing is written.
+- Without local files, run `appitool apple assets download --product-page <id>` first.
+
+### `appitool apple product-pages import`
+
+Puts the texts of an edited `listing.csv` back into `<locale>/metadata/promotional_text.txt`. Only local files change; send them with [`apple metadata upload --product-page`](#product-page-text).
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `--product-page <id\|name>` | *(Required)* | Page to change. |
+| `-f, --file <csv>` | *(Required)* | File with the columns `language` and `promotional_text`. |
+| `--locale <code>` | all languages | Import only this language. |
+| `--dry-run` | `false` | Show which texts would change. |
+
+The [rules for `listing.csv`](/commands/google#listing-csv) are the same for both stores.
+
+```bash
+appitool apple product-pages export --product-page "Winter" -o winter
+# edit winter/listing.csv in Excel or Numbers, save it as CSV (UTF-8)
+appitool apple product-pages import --product-page "Winter" -f winter/listing.csv
+appitool apple metadata upload --product-page "Winter"
 ```
 
 ### Product Pages JSON

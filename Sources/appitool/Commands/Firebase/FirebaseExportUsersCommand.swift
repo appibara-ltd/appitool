@@ -75,17 +75,17 @@ struct FirebaseExportUsersCommand: BaseCommand {
             let lastLoginIso = formatIsoDate(user.lastLoginAt) ?? ""
 
             let row: [String] = [
-                escapeCSV(user.localId),
-                escapeCSV(user.email ?? ""),
-                escapeCSV(user.emailVerified.map { $0 ? "true" : "false" } ?? ""),
-                escapeCSV(user.displayName ?? ""),
-                escapeCSV(user.phoneNumber ?? ""),
-                escapeCSV(user.photoUrl ?? ""),
-                escapeCSV(user.isAnonymous ? "true" : "false"),
-                escapeCSV(user.disabled == true ? "true" : "false"),
-                escapeCSV(providers),
-                escapeCSV(createdIso),
-                escapeCSV(lastLoginIso),
+                CSV.escape(user.localId),
+                CSV.escape(user.email ?? ""),
+                CSV.escape(user.emailVerified.map { $0 ? "true" : "false" } ?? ""),
+                CSV.escape(user.displayName ?? ""),
+                CSV.escape(user.phoneNumber ?? ""),
+                CSV.escape(user.photoUrl ?? ""),
+                CSV.escape(user.isAnonymous ? "true" : "false"),
+                CSV.escape(user.disabled == true ? "true" : "false"),
+                CSV.escape(providers),
+                CSV.escape(createdIso),
+                CSV.escape(lastLoginIso),
             ]
             csvLines.append(row.joined(separator: ","))
         }
@@ -95,14 +95,6 @@ struct FirebaseExportUsersCommand: BaseCommand {
         try csvContent.write(to: outputUrl, atomically: true, encoding: .utf8)
 
         Log("🟢 Exported \(allUsers.count) user(s) to: ".green.bold + "\(outputUrl.path)".cyan)
-    }
-
-    private func escapeCSV(_ field: String) -> String {
-        if field.contains(",") || field.contains("\"") || field.contains("\n") || field.contains("\r") {
-            let escaped = field.replacingOccurrences(of: "\"", with: "\"\"")
-            return "\"\(escaped)\""
-        }
-        return field
     }
 
     private func formatIsoDate(_ rawMillis: String?) -> String? {

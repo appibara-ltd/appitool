@@ -7,13 +7,15 @@ import Rainbow
 struct AppleProductPagesCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "product-pages",
-        abstract: "List, check, create, update, and delete custom product pages.",
+        abstract: "List, check, create, update, delete, export, and import custom product pages.",
         subcommands: [
             AppleProductPagesListCommand.self,
             AppleProductPagesCheckCommand.self,
             AppleProductPagesCreateCommand.self,
             AppleProductPagesUpdateCommand.self,
             AppleProductPagesDeleteCommand.self,
+            AppleProductPagesExportCommand.self,
+            AppleProductPagesImportCommand.self,
         ]
     )
 }
@@ -36,6 +38,16 @@ struct AppleProductPageAppOptions: ParsableArguments, Sendable {
         let candidate = await AppleAssetAppOptions.appCandidate(appId: appId, bundleId: bundleId)
         let resolved = try await AppleAssetAppOptions.resolveAppId(candidate, service: service)
         return (resolved, candidate.bundleId ?? resolved)
+    }
+
+    /// The page with this ID or exact name, and its local folder. Reads App Store Connect only.
+    func resolvePage(_ idOrName: String) async throws -> (page: ProductPageInfo, folder: URL) {
+        let service = try appleCredentials.requireService()
+        let (appId, project) = try await resolve(service: service)
+        let page = try AppleProductPageSupport.page(
+            idOrName: idOrName.trimmingCharacters(in: .whitespacesAndNewlines), in: try await service.fetchProductPages(appId: appId)
+        )
+        return (page, AppitoolPaths.productPageAssetsDirectory(project: project, pageId: page.id))
     }
 }
 

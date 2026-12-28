@@ -7,7 +7,7 @@ All `google assets` subcommands (except `types` and `specs`) accept [`GooglePlay
 The default local folder is `~/.appitool/assets/<package-name>/google/`. When [`STORE_ASSETS_PATH`](/guide/configuration#store-assets-apple-assets-google-assets) is set, it is `<STORE_ASSETS_PATH>/google/` instead (default paths below then refer to that folder).
 
 > [!NOTE]
-> **CI Guard:** Destructive subcommands (`assets delete`, `users delete`, `invitations cancel`, `users revoke`) accept [`GlobalCIOptions`](/commands/overview#globalcioptions) (`--ci` / `--no-ci`) and are skipped as a no-op (exit code `0`) when running in CI mode. Pass `--no-ci` to force execution in CI.
+> **CI Guard:** Destructive subcommands (`assets delete`, `users delete`, `invitations cancel`, `users revoke`, `product-pages delete`) accept [`GlobalCIOptions`](/commands/overview#globalcioptions) (`--ci` / `--no-ci`) and are skipped as a no-op (exit code `0`) when running in CI mode. Pass `--no-ci` to force execution in CI.
 
 ## Synopsis
 
@@ -30,6 +30,13 @@ appitool google <resource> <action> [options]
 | **Store Listing Text (`metadata`)** | `metadata list` | Shows title, short/full description, and video per language. |
 | | `metadata download` | Writes listing text to `<locale>/metadata/<field>.txt` files. |
 | | `metadata upload` | Sends changed fields in one edit and commits it. |
+| **Product pages (`product-pages`)** | `product-pages list` | Lists local product pages (custom store listings) with store link, languages, and status. |
+| | `product-pages check` | Shows a page's status and every problem found. |
+| | `product-pages create` | Creates a page's local folder, empty or as a copy of the default listing. |
+| | `product-pages update` | Changes a page's name. |
+| | `product-pages delete` | Deletes a page's local folder. |
+| | `product-pages export` | Makes the folder to enter in Play Console: images and `listing.csv`. |
+| | `product-pages import` | Puts the texts of an edited `listing.csv` back into the text files. |
 | **Users** | `users list` | Lists developer account users with account and per-app permissions. |
 | | `users invite` | Invites a user (account permissions and/or access to one app). |
 | | `users update` | Changes a user's account permissions or access expiration. |
@@ -415,4 +422,152 @@ appitool google users invite -e dev@example.com --package-name com.example.app -
 appitool google users grant -e dev@example.com --permissions can-access-app,can-reply-to-reviews
 appitool google users update -e dev@example.com --expiration 2027-01-01T00:00:00Z
 appitool google invitations cancel -e dev@example.com
+```
+
+---
+
+## Product Pages (`appitool google product-pages`)
+
+Prepares [custom store listings](https://support.google.com/googleplay/android-developer/answer/9867158): extra versions of an app's Google Play page, each with its own link, texts, and images. The command has the same name and subcommands as [`apple product-pages`](/commands/apple#product-pages-appitool-apple-product-pages).
+
+> [!IMPORTANT]
+> The Google Play Developer API has no custom store listings. These commands work on **local folders only**: they can't read, upload, or publish a page in Play Console. `export` prepares everything you need to enter it there. Only `create --copy-default` contacts Google Play, to read the default listing.
+
+Pages live in `~/.appitool/assets/<package-name>/google-product-pages/<id>/` (`<STORE_ASSETS_PATH>/google-product-pages/<id>/` when set), next to `google/`, so uploads to the default listing never read them:
+
+```text
+google-product-pages/winter-sale/
+├── page.json                     # name, default language, last export
+└── en-US/
+    ├── metadata/title.txt        # also short_description.txt, full_description.txt
+    ├── phone/01.png              # the image types of `google assets types`
+    ├── icon/01.png
+    └── feature-graphic/01.png
+```
+
+**ID:** the `listing=` part of the store link (`https://play.google.com/store/apps/details?id=<package>&listing=<id>`). It is made from the name (`Winter Sale` → `winter-sale`) or given with `--id`, has only `a-z`, `0-9`, `.`, `-`, `_`, and `~`, and can't change later. `playintegrity` is reserved by Google.
+
+| Status | Meaning |
+|:---|:---|
+| `missing` | There is no local page with that name or ID. |
+| `invalid` | The page has problems. `export` refuses it. |
+| `ready` | Complete, and changed since the last export or never exported. |
+| `exported` | Complete and the same as at the last export. It doesn't say whether the page is live. |
+
+All subcommands take `--package-name` (default `GOOGLE_PACKAGE_NAME` / local Android project).
+
+### `appitool google product-pages list`
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `--product-page <id\|name>` | all pages | Show only one page. |
+| `--json` | `false` | Print [JSON](#google-product-pages-json): an array with one object per page. |
+
+### `appitool google product-pages check`
+
+Shows a page's status and every problem. The exit code is `0` for every status; with `--status` it is `1` when the status differs.
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `-n, --name <name>` / `--product-page <id>` | `Appitool` | Page to check. |
+| `--status <status>` | — | Expected status: `missing`, `invalid`, `ready`, or `exported`. |
+| `--json` | `false` | Print [JSON](#google-product-pages-json). |
+
+- **Problems** (`invalid`): a missing or too long text in any language, images that don't match `google assets specs` (size, format, file size, count), a missing icon, feature graphic, or phone screenshots in the default language, a default language without a folder, and unknown folders.
+- **Warnings:** languages the locally stored default listing has and the page lacks (Google doesn't translate custom listings), PNG images with an alpha channel, and more than 50 local pages (Google's limit).
+
+### `appitool google product-pages create`
+
+Creates the page's folder. It creates something or fails; it never does nothing. A folder that already has files but no `page.json`, e.g. rendered by [`marketing batch`](/commands/marketing#batch-manifest), becomes a page and keeps its files.
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `-n, --name <name>` | `Appitool` | Name of the page. |
+| `--id <id>` | made from the name | ID of the page. |
+| `--locale <bcp47>` | the default listing's | Default language of the page. Without `--copy-default` it is read from the locally stored default listing, and required when there is none. |
+| `--copy-default` | `false` | Copy the texts and images of the default listing from Google Play (needs `-g, --google-key` / `GOOGLE_KEY`). A video isn't copied. |
+| `--dry-run` | `false` | Show what would be created. Can't be combined with `--json`. |
+| `--json` | `false` | Print [JSON](#google-product-pages-json). |
+
+### `appitool google product-pages update`
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `--id <id>` | *(Required)* | Page to change. |
+| `-n, --name <name>` | *(Required)* | New name. |
+| `--dry-run` | `false` | Show what would change. |
+
+### `appitool google product-pages delete`
+
+Deletes the page's local folder with its texts and images. The page in Play Console stays. Destructive: skipped in CI mode unless `--no-ci` is passed.
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `--id <id>` | *(Required)* | Page to delete. |
+| `--dry-run` | `false` | Show what would be deleted. |
+| `--ci` / `--no-ci` | auto | CI guard (see [`GlobalCIOptions`](/commands/overview#globalcioptions)). |
+
+### `appitool google product-pages export`
+
+Makes one folder with everything Play Console needs: `<locale>/<type>/` with the images numbered in store order and one `listing.csv` with the texts of all languages. It also shows what changed since the last export. Then, in Play Console:
+
+1. Open **Grow users > Store presence > Store listings** and create a custom listing, or open the one you have. Target it by URL with the page's ID as the parameter.
+2. Upload `listing.csv` as the file with your translations. Gemini fills in each language; compare the texts, because it may have changed one.
+3. Add the images of each language in the order of their numbers, then review and submit.
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `--product-page <id\|name>` | *(Required)* | Page to export. |
+| `--locale <bcp47>` | all languages | Export only this language. The page doesn't become `exported`. |
+| `-o, --output <dir>` | `./google-product-page-<id>` | Output folder. It must be new or empty; an export never replaces files. |
+| `--dry-run` | `false` | Show what would be exported. |
+
+### `appitool google product-pages import`
+
+Puts the texts of an edited `listing.csv` back into the page's text files. Only local files change.
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `--product-page <id\|name>` | *(Required)* | Page to change. |
+| `-f, --file <csv>` | *(Required)* | The edited file. |
+| `--locale <bcp47>` | all languages | Import only this language. |
+| `--dry-run` | `false` | Show which texts would change. |
+
+```bash
+appitool google product-pages create -n "Winter Sale" --copy-default
+appitool google product-pages check --product-page winter-sale
+appitool google product-pages export --product-page winter-sale -o winter
+# edit winter/listing.csv in Excel or Numbers, save it as CSV (UTF-8)
+appitool google product-pages import --product-page winter-sale -f winter/listing.csv
+appitool google product-pages export --product-page winter-sale -o winter-2
+```
+
+### listing.csv
+
+One row per language, one column per text: `language,title,short_description,full_description` for Google, `language,promotional_text` for Apple. The text files stay the source: `export` makes the CSV from them, and `import` brings changes back.
+
+- An empty cell, a missing column, or a missing language changes nothing, and nothing is ever deleted. A new language gets its folder.
+- The file must be UTF-8 (`CSV UTF-8` in Excel, `Unicode (UTF-8)` in Numbers). The separator is `,` or `;`, which Excel uses in regions with a decimal comma.
+- The whole file is checked before the first change. Unknown columns, duplicate or invalid languages, too long texts, and formula errors such as `#NAME?` (Excel can take a text starting with `-`, `+`, or `=` for a formula) are errors that name the row and column.
+- Images aren't imported.
+
+### Google Product Pages JSON
+
+`check` and `create` print one object, `list` an array of them. `page` is `null` when the status is `missing`. Only the JSON goes to standard output; messages and errors go to standard error.
+
+```json
+{
+  "page": {
+    "defaultLanguage": "en-US",
+    "folder": "/path/to/google-product-pages/winter-sale",
+    "id": "winter-sale",
+    "images": 8,
+    "languages": ["en-US", "tr-TR"],
+    "name": "Winter Sale",
+    "problems": [],
+    "url": "https://play.google.com/store/apps/details?id=com.example.app&listing=winter-sale",
+    "warnings": []
+  },
+  "status": "ready"
+}
 ```

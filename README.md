@@ -147,7 +147,7 @@ Run `appitool -h` or `appitool <command> [<subcommand> ...] -h` for the live opt
 | `compliance` | `check`, `review` | Checks an iOS project or built app against the App Store Review Guidelines before you submit it. |
 | `match` | `ios`, `android`, `reencrypt` | Syncs, prunes, nukes, or adds Git-encrypted certificates, profiles, and keystores, creates Android keystores, and changes the repository password. |
 | `apple` | `apps`, `versions`, `identifiers`, `capabilities`, `profiles`, `certificates`, `devices`, `users`, `invitations`, `assets`, `product-pages`, `metadata`, `categories` | Manages App Store Connect and the Developer Portal. |
-| `google` | `apps`, `signing-certs`, `users`, `invitations`, `assets`, `metadata` | Manages Google Play Console apps, signing certificates, users, invitations, store assets, and listing text. |
+| `google` | `apps`, `signing-certs`, `users`, `invitations`, `assets`, `metadata`, `locales`, `product-pages` | Manages Google Play Console apps, signing certificates, users, invitations, store assets, and listing text, and prepares custom store listings. |
 | `firebase` | `apps`, `fingerprints`, `releases`, `groups`, `users`, `firestore` | Manages Firebase apps, App Distribution, Auth users, and Cloud Firestore. |
 | `inspect` | — | Shows local iOS and Android identifiers, versions, build numbers, and flavors (`--json` available). |
 | `fonts` | — | Shows the names inside font files (family, style, PostScript name, React Native `fontFamily`), flags fonts Apple designs and, with `apple-fonts.yaml`, shows where iOS, macOS and tvOS offer each font (`--json` available). |
@@ -222,6 +222,7 @@ appitool apple assets upload -b com.example.app --locale en-US -t iphone-67 -f .
 appitool apple product-pages create -b com.example.app -n "Winter" --deep-link "myapp://winter"
 appitool apple assets upload -b com.example.app --product-page "Winter" --replace -f ./store/apple
 appitool google assets upload --package-name com.example.app --locale en-US -t phone -f ./screenshots/android/en-US/
+appitool google product-pages export --package-name com.example.app --product-page winter-sale
 appitool firebase releases list -p ios -l 10
 appitool firebase firestore query --path users -w 'status == active'
 ```
