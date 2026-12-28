@@ -68,7 +68,8 @@ struct FlowAndroidCommand: BaseCommand {
             throw ValidationError("--attest-key needs --attest.")
         }
         let attestation = try FlowCommand.resolveAttestation(attest, key: attestKey ?? EnvLoader.value(for: "APPITOOL_ATTEST_KEY"))
-        let notifications = notificationOptions.resolve()
+        let slackUrl = notificationOptions.resolveSlackUrl()
+        let kokono = try notificationOptions.resolveKokono()
         let resolvedNotes = releaseNotesOptions.resolve()
         // Project detection is left to the preset (flavor-aware), so only option → .env here.
         let resolvedPackageName = AppIdentifierResolver.androidPackageName(explicit: packageName, detectFromProject: false)
@@ -102,10 +103,10 @@ struct FlowAndroidCommand: BaseCommand {
             matchPassword: match.password,
             firebaseAppId: resolvedFirebaseAppId,
             googleKey: resolvedGoogleKey,
-            slackUrl: notifications.slackUrl,
-            kokonoUrl: notifications.kokonoUrl,
-            kokonoPublicKey: notifications.kokonoPublicKey,
-            kokonoFormat: try notificationOptions.resolveKokonoFormat(),
+            slackUrl: slackUrl,
+            kokonoUrl: kokono.url,
+            kokonoPublicKey: kokono.publicKey,
+            kokonoFormat: kokono.format,
             slackTemplates: notificationOptions.resolveSlackTemplates(),
             kokonoTemplates: notificationOptions.resolveKokonoTemplates(),
             preset: preset,

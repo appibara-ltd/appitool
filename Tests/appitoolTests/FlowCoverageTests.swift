@@ -271,20 +271,20 @@ struct FlowRunnerCoverageTests {
     func kokonoFormat() async throws {
         let dir = try makeDir()
         defer { try? FileManager.default.removeItem(at: dir) }
-        let router = StubRouter().on("POST", "kokono.test", .protobuf(200, try KokonoPushResponse.with { $0.success = true }.serializedData()))
+        let router = StubRouter().on("POST", "kokono.test", .ok(#"{"success":true}"#))
         try await DefaultNetworkStub.with(router) { _ in
             // Without a version no Git tag is created.
             var succeeded = iosContext(dir: dir, kokonoUrl: "https://kokono.test?token=t")
-            succeeded.kokonoFormat = .protobuf
+            succeeded.kokonoFormat = .json
             try await StubPreset().postrelease(context: &succeeded)
 
             var failed = iosContext(dir: dir, kokonoUrl: "https://kokono.test?token=t")
-            failed.kokonoFormat = .protobuf
+            failed.kokonoFormat = .json
             await #expect(throws: BoomError.self) {
                 try await FlowRunner().run(context: &failed, stageHandlers: [.prebuild: AnyFlowStageHandler { _ in throw BoomError() }])
             }
         }
-        let messages = try router.log.requests.map { try KokonoPushRequest(serializedBytes: $0.body ?? Data()).messageString }
+        let messages = router.log.requests.compactMap { $0.json()["message"] as? String }
         #expect(messages.count == 2)
         #expect(messages.first?.hasPrefix("Release completed successfully.") == true)
         #expect(messages.last?.hasPrefix("boom") == true)

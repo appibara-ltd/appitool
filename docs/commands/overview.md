@@ -23,7 +23,7 @@ Store commands follow `appitool <store> <resource> <action>`: a plural resource 
 | [`marketing`](/commands/marketing) | `render`, `batch`, `schema`, `template`, `validate` | Renders store marketing images (JPEG or PNG) from a layout JSON (`--layout`: canvas, slots, fonts, alignment, shadows) and a content JSON (`--content`: size, texts or styled spans, screenshots, colors), with more than one font per image, phone frames, laurel tags, color emoji, and right-to-left text; `batch` renders slides × locales × sizes from one manifest into the `apple`/`google assets upload` folders; the same output on macOS and Linux. |
 | [`clean`](/commands/clean) | — | Cleans cached build outputs, Xcode DerivedData, (with `--source-packages`) Swift package checkouts, and (with `--assets`) downloaded store assets under `~/.appitool`. |
 | [`notes`](/commands/notes) | — | Generates categorized Markdown release notes from Git conventional commits. |
-| [`kokono`](/commands/kokono) | — | Sends push notifications to KokoNo webhooks (plain or E2E encrypted). |
+| [`kokono`](/commands/kokono) | — | Sends push notifications to KokoNo webhooks (plain or E2E encrypted), optionally with a photo or as a critical alert. |
 | [`slack`](/commands/slack) | — | Sends Slack messages via an incoming webhook or a bot token (`chat.postMessage`: any channel, thread replies). |
 | [`self-update`](/commands/self-update) | — | Checks GitHub Releases and updates the `appitool` binary with SHA256 and build provenance verification (sigstore-swift, cross-checked with `gh` when installed). |
 | [`attestation`](/commands/attestation) | `sign`, `verify`, `keys create` | `sign` signs any file with your private key (`--attest-key`) and writes a Sigstore bundle. `verify` checks any file's GitHub artifact attestation with sigstore-swift (`--repo` / `--signer-workflow` / `--predicate-type` default to appitool's release attestations, `--build-type` / `-b` / `--package-name` / `-d` check what the SLSA provenance says was built, `--name` checks the attested file name, and `--key` verifies key-signed attestations). `keys create` makes an ECDSA P-256 key pair for `attestation sign` and `flow --attest --attest-key` (private key) and `attestation verify --key` (public key), without OpenSSL. |
@@ -128,8 +128,9 @@ Used by `flow ios` and `flow android`.
 |:---|:---|:---|
 | `--slack-url <url>` | `SLACK_URL` | Slack incoming webhook URL |
 | `--kokono-url <url>` | `KOKONO_URL` | KokoNo notification webhook URL |
-| `--kokono-public-key <key>` | `KOKONO_E2E_PUBLIC_KEY` (ignored if `--kokono-url` flag is explicitly passed) | KokoNo E2E encryption public key |
-| `--kokono-format <format>` | `KOKONO_FORMAT` (ignored if `--kokono-url` flag is explicitly passed) | Format of KokoNo requests: `json` (default) or `protobuf`. See [Request Format](/commands/kokono#request-format) |
+| `--kokono-token <token>` | `KOKONO_TOKEN` (ignored if `--kokono-url` flag is explicitly passed) | Token of a KokoNo connection, instead of its URL; takes precedence over `KOKONO_URL`. See [Connection](/commands/kokono#connection) |
+| `--kokono-public-key <key>` | `KOKONO_E2E_PUBLIC_KEY` (ignored if `--kokono-url` or `--kokono-token` flag is explicitly passed) | KokoNo E2E encryption public key |
+| `--kokono-format <format>` | `KOKONO_FORMAT` (ignored if `--kokono-url` or `--kokono-token` flag is explicitly passed) | Format of KokoNo requests: `protobuf` (default) or `json`. See [Request Format](/commands/kokono#request-format) |
 | `--slack-success-title <text>` | `SLACK_SUCCESS_TITLE` | Template text appended to the Slack success title. See [Notification templates](/commands/flow#notification-templates) |
 | `--slack-success-message <text>` | `SLACK_SUCCESS_MESSAGE` | Slack success message template |
 | `--slack-failure-title <text>` | `SLACK_FAILURE_TITLE` | Template text appended to the Slack failure title |

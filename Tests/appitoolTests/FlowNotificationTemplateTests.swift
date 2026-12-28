@@ -175,7 +175,8 @@ struct FlowNotificationTemplateTests {
                 status: .success, title: "Default", message: "Body",
                 slackUrl: "https://hooks.slack.test/x",
                 kokonoUrl: "https://kokono.test/notify?token=t",
-                kokonoText: (title: "🟢 AppiFlow 1.2", message: "a < b")
+                kokonoText: (title: "🟢 AppiFlow 1.2", message: "a < b"),
+                kokonoFormat: .json
             )
         }
         let slack = try #require(router.log.requests.first { $0.url.host == "hooks.slack.test" }?.json())
@@ -195,7 +196,8 @@ struct FlowNotificationTemplateTests {
                 status: .success, title: "Default", message: "Body",
                 slackUrl: "https://hooks.slack.test/x",
                 slackText: (title: "🟢 AppiFlow 1.2", message: "<!here> done"),
-                kokonoUrl: "https://kokono.test/notify?token=t"
+                kokonoUrl: "https://kokono.test/notify?token=t",
+                kokonoFormat: .json
             )
         }
         let slack = try #require(router.log.requests.first { $0.url.host == "hooks.slack.test" }?.json())

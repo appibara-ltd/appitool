@@ -300,16 +300,16 @@ struct NotifyTaskCoverageTests {
         let bigMetadata = ["Platform": String(repeating: "p", count: 300)]
         try await DefaultNetworkStub.with(router) { _ in
             let task = NotifyTask()
-            try await task.run(.init(provider: .kokono, status: .success, title: "T", message: longMessage, metadata: ["Version": "1", "Other": "o"], kokonoUrl: kokono))
-            try await task.run(.init(provider: .kokono, status: .success, title: "T", message: "", metadata: ["Version": "1"], kokonoUrl: kokono))
-            try await task.run(.init(provider: .kokono, status: .success, title: "T", message: "short", metadata: bigMetadata, kokonoUrl: kokono))
-            try await task.run(.init(provider: .kokono, status: .success, title: "T", message: longMessage, kokonoUrl: kokono))
+            try await task.run(.init(provider: .kokono, status: .success, title: "T", message: longMessage, metadata: ["Version": "1", "Other": "o"], kokonoUrl: kokono, kokonoFormat: .json))
+            try await task.run(.init(provider: .kokono, status: .success, title: "T", message: "", metadata: ["Version": "1"], kokonoUrl: kokono, kokonoFormat: .json))
+            try await task.run(.init(provider: .kokono, status: .success, title: "T", message: "short", metadata: bigMetadata, kokonoUrl: kokono, kokonoFormat: .json))
+            try await task.run(.init(provider: .kokono, status: .success, title: "T", message: longMessage, kokonoUrl: kokono, kokonoFormat: .json))
             let rejected = await #expect(throws: NotifyTask.NotifyError.self) {
-                try await task.run(.init(provider: .kokono, status: .success, title: "T", message: "x", kokonoUrl: kokono))
+                try await task.run(.init(provider: .kokono, status: .success, title: "T", message: "x", kokonoUrl: kokono, kokonoFormat: .json))
             }
             #expect(rejected?.errorDescription?.hasSuffix("bad token") == true)
             let gateway = await #expect(throws: NotifyTask.NotifyError.self) {
-                try await task.run(.init(provider: .kokono, status: .success, title: "T", message: "x", kokonoUrl: kokono))
+                try await task.run(.init(provider: .kokono, status: .success, title: "T", message: "x", kokonoUrl: kokono, kokonoFormat: .json))
             }
             #expect(gateway?.errorDescription?.hasSuffix("gateway") == true)
         }
@@ -330,7 +330,7 @@ struct NotifyTaskCoverageTests {
         let publicKey = recipient.publicKey.rawRepresentation.base64EncodedString()
         let router = StubRouter().on("POST", "kokono.test", .ok("{}"))
         try await DefaultNetworkStub.with(router) { _ in
-            try await NotifyTask().run(.init(provider: .kokono, status: .success, title: "Secret", message: "Body", kokonoUrl: kokono, kokonoPublicKey: publicKey))
+            try await NotifyTask().run(.init(provider: .kokono, status: .success, title: "Secret", message: "Body", kokonoUrl: kokono, kokonoPublicKey: publicKey, kokonoFormat: .json))
             await #expect(throws: NotifyTask.NotifyError.self) {
                 try await NotifyTask().run(.init(provider: .kokono, status: .success, title: "T", message: "M", kokonoUrl: kokono, kokonoPublicKey: "%%%not-base64"))
             }
@@ -368,7 +368,7 @@ struct NotifyTaskCoverageTests {
         try await DefaultNetworkStub.with(router) { _ in
             try await NotifyTask().run(.init(
                 provider: .kokono, status: .success, title: hundred + "t", message: families + families,
-                metadata: ["Version": "1"], kokonoUrl: kokono
+                metadata: ["Version": "1"], kokonoUrl: kokono, kokonoFormat: .json
             ))
         }
         let json = try #require(router.log.requests.first?.json())
@@ -386,7 +386,7 @@ struct NotifyTaskCoverageTests {
         try await DefaultNetworkStub.with(router) { _ in
             try await NotifyTask().run(.init(
                 provider: .kokono, status: .success, title: "ğ", message: "b",
-                kokonoUrl: "https://kokono.test?token=\(token)", kokonoFormat: .protobuf
+                kokonoUrl: "https://kokono.test?token=\(token)"
             ))
         }
         let request = try #require(router.log.requests.first)

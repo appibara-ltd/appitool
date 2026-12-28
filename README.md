@@ -126,9 +126,9 @@ MATCH_PASSWORD=your_match_password
 
 # Notifications
 SLACK_URL=https://hooks.slack.com/services/...
-KOKONO_URL=https://kokono.me/notify?token=...
+KOKONO_TOKEN=...   # or KOKONO_URL=https://kokono.me/notify?token=...
 KOKONO_E2E_PUBLIC_KEY=your_optional_public_key
-# KOKONO_FORMAT=protobuf   # needs https://notify.kokono.me?token=... as KOKONO_URL; default: json
+# KOKONO_FORMAT=json   # default: protobuf
 ```
 
 Every variable is listed in [`.env.example`](.env.example) and the [configuration guide](https://appitool.appibara.com/guide/configuration).
@@ -155,7 +155,7 @@ Run `appitool -h` or `appitool <command> [<subcommand> ...] -h` for the live opt
 | `clean` | — | Removes cached builds, Xcode DerivedData, and downloaded store assets under `~/.appitool`. |
 | `notes` | — | Generates release notes from Git conventional commits. |
 | `slack` | — | Sends a Slack message through a webhook or a bot token. |
-| `kokono` | — | Sends a KokoNo push notification (optionally E2E encrypted). |
+| `kokono` | — | Sends a KokoNo push notification (optionally E2E encrypted, with a photo, or as a critical alert). |
 | `self-update` | — | Updates the appitool binary. |
 | `attestation` | `sign`, `verify`, `keys create` | Signs any file with your key, verifies attestations, and creates signing keys. |
 | `skills` | `install` | Installs the appitool agent skill. |
@@ -236,6 +236,8 @@ appitool clean --derived-data --dry-run
 appitool notes --from v0.8.0 --to v0.9.0 -o CHANGELOG_DRAFT.md
 appitool slack -m "Build completed successfully."
 appitool kokono -m "Confidential deployment completed." --e2e "your_public_key"
+appitool kokono -m "UI test failed." --image ./screenshot.png
+appitool kokono -m "Production is down." --critical
 appitool skills install
 ```
 

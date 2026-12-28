@@ -42,8 +42,9 @@ struct NotifyTask: Task {
     /// How a notification is sent to KokoNo.
     enum KokonoFormat: String, CaseIterable, Sendable {
         case json
-        /// Only `https://notify.kokono.me` accepts it.
         case protobuf
+
+        static let standard = Self.protobuf
 
         var contentType: String {
             switch self {
@@ -78,6 +79,10 @@ struct NotifyTask: Task {
         let kokonoUrl: String?
         let kokonoPublicKey: String?
         let kokonoFormat: KokonoFormat
+        /// Sent as a form, whatever `kokonoFormat` is.
+        let kokonoPhoto: KokonoPhoto?
+        /// Asks devices to make a sound even when they are silent.
+        let kokonoCritical: Bool
         let urlSession: URLSession
 
         init(
@@ -96,7 +101,9 @@ struct NotifyTask: Task {
             slackNoLinks: Bool = false,
             kokonoUrl: String? = nil,
             kokonoPublicKey: String? = nil,
-            kokonoFormat: KokonoFormat = .json,
+            kokonoFormat: KokonoFormat = .standard,
+            kokonoPhoto: KokonoPhoto? = nil,
+            kokonoCritical: Bool = false,
             urlSession: URLSession = HTTPDefaults.urlSession
         ) {
             self.provider = provider
@@ -115,6 +122,8 @@ struct NotifyTask: Task {
             self.kokonoUrl = kokonoUrl
             self.kokonoPublicKey = kokonoPublicKey
             self.kokonoFormat = kokonoFormat
+            self.kokonoPhoto = kokonoPhoto
+            self.kokonoCritical = kokonoCritical
             self.urlSession = urlSession
         }
     }
@@ -141,7 +150,7 @@ struct NotifyTask: Task {
             case .slackAPIError(let error):
                 return "Slack API error: \(error)"
             case .protobufNotSupported(let host, let code):
-                return "\(host) does not accept protobuf (HTTP \(code)). Send JSON instead, or use https://notify.kokono.me."
+                return "\(host) does not accept protobuf (HTTP \(code)). Send JSON instead: use --format json in kokono, --kokono-format json in flow, or KOKONO_FORMAT=json."
             case .requestFailed(let code, let response):
                 return "Notification request failed with HTTP \(code): \(response)"
             }
@@ -177,7 +186,7 @@ struct NotifyTask: Task {
         kokonoUrl: String? = nil,
         kokonoText: (title: String, message: String)? = nil,
         kokonoPublicKey: String? = nil,
-        kokonoFormat: KokonoFormat = .json
+        kokonoFormat: KokonoFormat = .standard
     ) async {
         if let slackUrl, !slackUrl.isEmpty {
             do {
@@ -432,22 +441,33 @@ struct NotifyTask: Task {
             content = .plain(title: title, message: message)
         }
 
+        // A form is answered in JSON.
+        let format = input.kokonoPhoto == nil ? input.kokonoFormat : .json
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.setValue(input.kokonoFormat.contentType, forHTTPHeaderField: "Accept")
+        request.setValue(format.contentType, forHTTPHeaderField: "Accept")
         request.setValue("appitool/\(appitool.configuration.version)", forHTTPHeaderField: "User-Agent")
-        switch input.kokonoFormat {
-        case .json:
-            request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try kokonoJSON(content, token: token)
-        case .protobuf:
-            request.setValue(input.kokonoFormat.contentType, forHTTPHeaderField: "Content-Type")
-            request.httpBody = try kokonoProtobuf(content, token: token)
+        if let photo = input.kokonoPhoto {
+            let boundary = "appitool-\(UInt64.random(in: .min ... .max))"
+            request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try await kokonoForm(content, photo: photo, token: token, boundary: boundary, input: input)
+        } else {
+            switch format {
+            case .json:
+                request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+                request.httpBody = try kokonoJSON(content, token: token, isCritical: input.kokonoCritical)
+            case .protobuf:
+                request.setValue(format.contentType, forHTTPHeaderField: "Content-Type")
+                request.httpBody = try kokonoProtobuf(content, token: token, isCritical: input.kokonoCritical)
+            }
         }
 
         let (data, response) = try await input.urlSession.data(for: request)
         if let response = response as? HTTPURLResponse {
-            try checkKokonoResponse(response, data: data, format: input.kokonoFormat, host: url.host ?? "The server")
+            try checkKokonoResponse(response, data: data, format: format, host: url.host ?? "The server")
+        }
+        if let warning = Self.kokonoWarning(data, format: format) {
+            Log("🟡 \(warning)".yellow)
         }
     }
 
@@ -506,21 +526,22 @@ struct NotifyTask: Task {
         return result + ellipsis
     }
 
-    private func kokonoJSON(_ content: KokonoContent, token: String) throws -> Data {
+    private func kokonoJSON(_ content: KokonoContent, token: String, isCritical: Bool) throws -> Data {
         func object(_ data: KokoNoEncryptedData) -> [String: String] {
             ["key": data.key, "iv": data.iv, "ciphertext": data.ciphertext, "tag": data.tag]
         }
-        let payload: [String: Any]
+        var payload: [String: Any]
         switch content {
         case .plain(let title, let message):
             payload = ["token": token, "title": title, "message": message]
         case .encrypted(let title, let message):
             payload = ["token": token, "encrypted": 1, "title": object(title), "message": object(message)]
         }
+        if isCritical { payload["critical"] = 1 }
         return try JSONSerialization.data(withJSONObject: payload, options: [])
     }
 
-    private func kokonoProtobuf(_ content: KokonoContent, token: String) throws -> Data {
+    private func kokonoProtobuf(_ content: KokonoContent, token: String, isCritical: Bool) throws -> Data {
         func payload(_ data: KokoNoEncryptedData) -> KokonoEncryptedPayload {
             var payload = KokonoEncryptedPayload()
             payload.key = data.key
@@ -531,6 +552,7 @@ struct NotifyTask: Task {
         }
         var request = KokonoPushRequest()
         request.token = token
+        request.critical = isCritical
         switch content {
         case .plain(let title, let message):
             request.titleString = title
@@ -541,6 +563,64 @@ struct NotifyTask: Task {
             request.messageEncrypted = payload(message)
         }
         return try request.serializedData()
+    }
+
+    /// A `multipart/form-data` body with the fields of the JSON and the photo, which must be the last one.
+    private func kokonoForm(
+        _ content: KokonoContent, photo: KokonoPhoto, token: String, boundary: String, input: Input
+    ) async throws -> Data {
+        func json(_ data: KokoNoEncryptedData) throws -> String {
+            let object = ["key": data.key, "iv": data.iv, "ciphertext": data.ciphertext, "tag": data.tag]
+            // Encrypted requests may only be 3 KB without the photo, so no `\/` for the `/` in Base64.
+            let json = try JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes])
+            return String(decoding: json, as: UTF8.self)
+        }
+
+        var fields = [("token", token)]
+        if input.kokonoCritical { fields.append(("critical", "1")) }
+        let file: Data?
+        switch (content, photo) {
+        case (.plain(let title, let message), .file(let data)):
+            fields += [("title", title), ("message", message)]
+            file = data
+        case (.plain(let title, let message), .link(let link)):
+            fields += [("title", title), ("message", message), ("image", link)]
+            file = nil
+        case (.encrypted(let title, let message), _):
+            // Nobody else may see the photo, so a link is downloaded here instead of by the server.
+            let sealed = try KokonoPhoto.seal(try await photo.data(urlSession: input.urlSession))
+            let key = try encryptKokoNo(message: sealed.key, recipientPublicKeyB64: input.kokonoPublicKey ?? "")
+            fields += [
+                ("encrypted", "1"), ("title", try json(title)), ("message", try json(message)),
+                ("image_key", try json(key)), ("image_proof", sealed.proof),
+            ]
+            file = sealed.file
+        }
+
+        var body = Data()
+        for (name, value) in fields {
+            body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n".utf8))
+        }
+        if let file {
+            // The server needs a file name to see a file here. The real one stays private.
+            let headers = "Content-Disposition: form-data; name=\"image\"; filename=\"photo\"\r\nContent-Type: application/octet-stream"
+            body.append(Data("--\(boundary)\r\n\(headers)\r\n\r\n".utf8))
+            body.append(file)
+            body.append(Data("\r\n".utf8))
+        }
+        body.append(Data("--\(boundary)--\r\n".utf8))
+        return body
+    }
+
+    /// What was left out of a sent message and why, for example its photo, or nil if nothing was.
+    static func kokonoWarning(_ response: Data, format: KokonoFormat) -> String? {
+        switch format {
+        case .json:
+            return (try? JSONSerialization.jsonObject(with: response) as? [String: Any])?["warning"] as? String
+        case .protobuf:
+            guard let warning = try? KokonoPushResponse(serializedBytes: response).warning, !warning.isEmpty else { return nil }
+            return warning
+        }
     }
 
     /// The HTTP status decides whether it worked. The server's reason is reported in the same words for both formats.

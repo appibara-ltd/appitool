@@ -207,7 +207,7 @@ struct FlowContext: Sendable {
         slackUrl: String? = nil,
         kokonoUrl: String? = nil,
         kokonoPublicKey: String? = nil,
-        kokonoFormat: NotifyTask.KokonoFormat = .json,
+        kokonoFormat: NotifyTask.KokonoFormat = .standard,
         slackTemplates: NotificationTemplates = NotificationTemplates(),
         kokonoTemplates: NotificationTemplates = NotificationTemplates(),
         preset: (any FlowPreset)? = nil,

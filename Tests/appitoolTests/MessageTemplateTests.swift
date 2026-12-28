@@ -162,7 +162,7 @@ struct SlackTemplateTests {
     @Test("kokono sends the rendered text")
     func kokonoSends() async throws {
         let router = StubRouter().on("POST", "kokono.test", .ok("{}"))
-        let cmd = try kokono(["--title", "T {{env}}", "-m", "M {{env}}", "--var", "env=qa", "--url", "https://kokono.test/notify?token=t"])
+        let cmd = try kokono(["--title", "T {{env}}", "-m", "M {{env}}", "--var", "env=qa", "--url", "https://kokono.test/notify?token=t", "--format", "json"])
         try await DefaultNetworkStub.with(router) { _ in try await cmd.execute() }
         let body = try #require(router.log.requests.first?.json())
         #expect(body["title"] as? String == "T qa")

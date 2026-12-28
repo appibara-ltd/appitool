@@ -52,6 +52,8 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-system.git", from: "1.9.0"),
         // Requests to KokoNo (`--format protobuf`). Already resolved through sigstore-swift.
         .package(url: "https://github.com/apple/swift-protobuf.git", from: "1.41.0"),
+        // Photos in KokoNo notifications (`kokono --image`).
+        .package(url: "https://github.com/SDWebImage/libwebp-Xcode.git", from: "1.6.0"),
         .package(url: "https://github.com/appibara-ltd/sigstore-swift.git", .upToNextMinor(from: "0.5.0")),
         // Rulebook files and waivers (`compliance check --rulebook`). Already resolved through OpenAPIKit.
         .package(url: "https://github.com/jpsim/Yams.git", from: "6.0.0"),
@@ -267,6 +269,7 @@ let package = Package(
                 .product(name: "Subprocess", package: "swift-subprocess"),
                 .product(name: "SystemPackage", package: "swift-system"),
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+                .product(name: "libwebp", package: "libwebp-Xcode"),
                 .product(name: "Sigstore", package: "sigstore-swift"),
             ],
             swiftSettings: defaultSwiftSettings,
@@ -294,6 +297,7 @@ let package = Package(
                 "Compliance",
                 .product(name: "Sigstore", package: "sigstore-swift"),
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+                .product(name: "libwebp", package: "libwebp-Xcode"),
             ],
             resources: [.copy("Fixtures")],
 //            swiftSettings: defaultSwiftSettings

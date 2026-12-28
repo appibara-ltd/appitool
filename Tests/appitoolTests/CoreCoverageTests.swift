@@ -78,34 +78,70 @@ struct CredentialsOptionsCoverageTests {
         #expect(FirebaseCredentialsOptions.Platform.allCases.count == 2)
     }
 
-    @Test("Notification options prefer explicit flags and drop empty values")
-    func notifications() throws {
-        let explicit = try NotificationOptions.parse(["--slack-url", "https://s", "--kokono-url", "https://k?token=t"])
-        let resolved = explicit.resolve()
-        #expect(resolved.slackUrl == "https://s")
-        #expect(resolved.kokonoUrl == "https://k?token=t")
-        #expect(resolved.kokonoPublicKey == nil)
-
-        let withKey = try NotificationOptions.parse(["--kokono-url", "https://k?token=t", "--kokono-public-key", "KEY"])
-        #expect(withKey.resolve().kokonoPublicKey == "KEY")
-
-        let empty = try NotificationOptions.parse(["--slack-url", "", "--kokono-url", "", "--kokono-public-key", ""])
-        let none = empty.resolve()
-        #expect(none.slackUrl == nil && none.kokonoUrl == nil && none.kokonoPublicKey == nil)
+    private func kokono(_ args: [String], env: [String: String] = [:]) throws -> KokonoConnection {
+        try NotificationOptions.parse(args).resolveKokono(env: { env[$0] })
     }
 
-    @Test("The KokoNo format comes from the option, then KOKONO_FORMAT, then JSON; a URL option ignores KOKONO_FORMAT")
+    @Test("The Slack URL comes from the option, then SLACK_URL; empty values count as unset")
+    func slackUrl() throws {
+        func resolve(_ args: [String], env: String? = nil) throws -> String? {
+            try NotificationOptions.parse(args).resolveSlackUrl(env: { $0 == "SLACK_URL" ? env : nil })
+        }
+        #expect(try resolve(["--slack-url", "https://s"], env: "https://env") == "https://s")
+        #expect(try resolve([], env: "https://env") == "https://env")
+        #expect(try resolve(["--slack-url", ""], env: "https://env") == nil)
+        #expect(try resolve([]) == nil)
+    }
+
+    @Test("The KokoNo connection comes from the options, then KOKONO_TOKEN, then KOKONO_URL")
+    func kokonoConnection() throws {
+        let url = ["KOKONO_URL": "https://k?token=env"]
+        let both = url.merging(["KOKONO_TOKEN": "env-token"]) { $1 }
+        #expect(try kokono([]).url == nil)
+        #expect(try kokono([], env: url).url == "https://k?token=env")
+        #expect(try kokono([], env: both).url == "https://notify.kokono.me?token=env-token")
+        #expect(try kokono([], env: url.merging(["KOKONO_TOKEN": " "]) { $1 }).url == "https://k?token=env")
+        #expect(try kokono(["--kokono-token", "Ab_-+/9="], env: both).url == "https://notify.kokono.me?token=Ab_-+/9=")
+        #expect(try kokono(["--kokono-url", "https://k?token=t"], env: both).url == "https://k?token=t")
+        // An empty option turns off the connection of the environment.
+        #expect(try kokono(["--kokono-url", ""], env: both).url == nil)
+        #expect(try kokono(["--kokono-token", ""], env: both).url == nil)
+        #expect(throws: ValidationError.self) { try kokono(["--kokono-url", "https://k?token=t", "--kokono-token", "t"]) }
+    }
+
+    @Test("A URL instead of a token is refused without showing it")
+    func kokonoTokenIsNoUrl() throws {
+        for (args, env) in [(["--kokono-token", "https://k?token=secret"], [:]), ([], ["KOKONO_TOKEN": "https://k?token=secret"])] {
+            let error = #expect(throws: ValidationError.self) { try kokono(args, env: env) }
+            #expect(error?.message.contains("only the token") == true)
+            #expect(error?.message.contains("secret") == false)
+        }
+    }
+
+    @Test("KOKONO_E2E_PUBLIC_KEY is ignored for a connection given by an option", arguments: [["--kokono-url", "https://k?token=t"], ["--kokono-token", "t"]])
+    func kokonoPublicKey(connection: [String]) throws {
+        let env = ["KOKONO_TOKEN": "env", "KOKONO_E2E_PUBLIC_KEY": "ENVKEY"]
+        #expect(try kokono([], env: env).publicKey == "ENVKEY")
+        #expect(try kokono(["--kokono-public-key", "KEY"], env: env).publicKey == "KEY")
+        #expect(try kokono(connection, env: env).publicKey == nil)
+        #expect(try kokono(connection + ["--kokono-public-key", "KEY"], env: env).publicKey == "KEY")
+        #expect(try kokono(connection + ["--kokono-public-key", ""], env: env).publicKey == nil)
+    }
+
+    @Test("The KokoNo format comes from the option, then KOKONO_FORMAT, then protobuf; a connection option ignores KOKONO_FORMAT")
     func kokonoFormat() throws {
         func resolve(_ args: [String], env: String? = nil) throws -> NotifyTask.KokonoFormat {
-            try NotificationOptions.parse(args).resolveKokonoFormat(env: { $0 == "KOKONO_FORMAT" ? env : nil })
+            try kokono(args, env: env.map { ["KOKONO_FORMAT": $0] } ?? [:]).format
         }
-        #expect(try resolve([]) == .json)
-        #expect(try resolve([], env: "") == .json)
-        #expect(try resolve([], env: "protobuf") == .protobuf)
-        #expect(try resolve(["--kokono-format", "json"], env: "protobuf") == .json)
-        #expect(try resolve(["--kokono-url", "https://k?token=t"], env: "protobuf") == .json)
-        #expect(try resolve(["--kokono-url", "https://k?token=t"], env: "xml") == .json)
-        #expect(try resolve(["--kokono-url", "https://k?token=t", "--kokono-format", "protobuf"]) == .protobuf)
+        #expect(try resolve([]) == .protobuf)
+        #expect(try resolve([], env: "") == .protobuf)
+        #expect(try resolve([], env: "json") == .json)
+        #expect(try resolve(["--kokono-format", "protobuf"], env: "json") == .protobuf)
+        for connection in [["--kokono-url", "https://k?token=t"], ["--kokono-token", "t"]] {
+            #expect(try resolve(connection, env: "json") == .protobuf)
+            #expect(try resolve(connection, env: "xml") == .protobuf)
+            #expect(try resolve(connection + ["--kokono-format", "json"]) == .json)
+        }
         #expect(throws: ValidationError.self) { try resolve([], env: "xml") }
         #expect(throws: (any Error).self) { try resolve(["--kokono-format", "xml"]) }
     }

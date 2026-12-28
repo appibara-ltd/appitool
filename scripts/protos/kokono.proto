@@ -28,10 +28,15 @@ message PushRequest {
     string message_string = 5;
     EncryptedPayload message_encrypted = 6;
   }
+
+  // Asks devices to make a sound even when they are silent.
+  bool critical = 8;
 }
 
 message PushResponse {
   bool success = 1;
   // Empty on success.
   string error = 2;
+  // What was left out of a sent notification, and why.
+  string warning = 3;
 }

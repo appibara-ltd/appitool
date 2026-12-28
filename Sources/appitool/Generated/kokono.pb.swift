@@ -85,6 +85,9 @@ nonisolated struct KokonoPushRequest: Sendable {
     set {messagePayload = .messageEncrypted(newValue)}
   }
 
+  /// Asks devices to make a sound even when they are silent.
+  var critical: Bool = false
+
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   nonisolated enum OneOf_TitlePayload: Equatable, Sendable {
@@ -111,6 +114,9 @@ nonisolated struct KokonoPushResponse: Sendable {
 
   /// Empty on success.
   var error: String = String()
+
+  /// What was left out of a sent notification, and why.
+  var warning: String = String()
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -166,7 +172,7 @@ nonisolated extension KokonoEncryptedPayload: SwiftProtobuf.Message, SwiftProtob
 
 nonisolated extension KokonoPushRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = "PushRequest"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}token\0\u{1}encrypted\0\u{3}title_string\0\u{3}title_encrypted\0\u{3}message_string\0\u{3}message_encrypted\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}token\0\u{1}encrypted\0\u{3}title_string\0\u{3}title_encrypted\0\u{3}message_string\0\u{3}message_encrypted\0\u{2}\u{2}critical\0")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -218,6 +224,7 @@ nonisolated extension KokonoPushRequest: SwiftProtobuf.Message, SwiftProtobuf._M
           self.messagePayload = .messageEncrypted(v)
         }
       }()
+      case 8: try { try decoder.decodeSingularBoolField(value: &self.critical) }()
       default: break
       }
     }
@@ -256,6 +263,9 @@ nonisolated extension KokonoPushRequest: SwiftProtobuf.Message, SwiftProtobuf._M
     }()
     case nil: break
     }
+    if self.critical != false {
+      try visitor.visitSingularBoolField(value: self.critical, fieldNumber: 8)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -264,6 +274,7 @@ nonisolated extension KokonoPushRequest: SwiftProtobuf.Message, SwiftProtobuf._M
     if lhs.encrypted != rhs.encrypted {return false}
     if lhs.titlePayload != rhs.titlePayload {return false}
     if lhs.messagePayload != rhs.messagePayload {return false}
+    if lhs.critical != rhs.critical {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -271,7 +282,7 @@ nonisolated extension KokonoPushRequest: SwiftProtobuf.Message, SwiftProtobuf._M
 
 nonisolated extension KokonoPushResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = "PushResponse"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}success\0\u{1}error\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}success\0\u{1}error\0\u{1}warning\0")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -281,6 +292,7 @@ nonisolated extension KokonoPushResponse: SwiftProtobuf.Message, SwiftProtobuf._
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularBoolField(value: &self.success) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.error) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.warning) }()
       default: break
       }
     }
@@ -293,12 +305,16 @@ nonisolated extension KokonoPushResponse: SwiftProtobuf.Message, SwiftProtobuf._
     if !self.error.isEmpty {
       try visitor.visitSingularStringField(value: self.error, fieldNumber: 2)
     }
+    if !self.warning.isEmpty {
+      try visitor.visitSingularStringField(value: self.warning, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   static func ==(lhs: KokonoPushResponse, rhs: KokonoPushResponse) -> Bool {
     if lhs.success != rhs.success {return false}
     if lhs.error != rhs.error {return false}
+    if lhs.warning != rhs.warning {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

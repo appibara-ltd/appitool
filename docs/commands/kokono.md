@@ -1,23 +1,52 @@
 # `appitool kokono`
 
-Dispatches a push notification to a KokoNo webhook endpoint (`?token=<token>`), with optional end-to-end (E2E) encryption.
+Dispatches a push notification to a KokoNo connection, with optional end-to-end (E2E) encryption.
+
+## Connection
+
+| Way | Option | `.env` | Sent to |
+|:---|:---|:---|:---|
+| Token | `--token` | `KOKONO_TOKEN` | `https://notify.kokono.me` |
+| URL | `--url` | `KOKONO_URL` | The address in the URL, for example `https://kokono.me/notify?token=<token>` |
+
+The token is the part after `?token=` in the URL of your connection.
+
+1. `--url` and `--token` together is an error.
+2. `--token` or `--url` replaces the connection from `.env`.
+3. Otherwise `KOKONO_TOKEN` takes precedence over `KOKONO_URL`.
+
+`flow` follows the same rules with `--kokono-token` and `--kokono-url`.
 
 ## End-to-End Encryption & Keypair Isolation
 
 - When an E2E public key is resolved (Base64-encoded 32-byte Curve25519 / X25519 public key), `NotifyTask` encrypts both `title` and `message` using an ephemeral X25519 key pair + `HKDF-SHA256` (`salt: "kokono-salt-v1"`, `info: "kokono-info-v1"`) + `AES-256-GCM`.
-- **Per-URL Keypair Isolation**: If `--url` is explicitly passed on the command line, `appitool kokono` will **not** fall back to `KOKONO_E2E_PUBLIC_KEY` from `.env`—you must also pass `--e2e` explicitly if you want encryption for that custom URL.
+- **Per-Connection Keypair Isolation**: If `--url` or `--token` is explicitly passed on the command line, `appitool kokono` will **not** fall back to `KOKONO_E2E_PUBLIC_KEY` from `.env`—you must also pass `--e2e` explicitly if you want encryption for that connection.
 
 ## Request Format
 
-Requests are JSON by default. `--format protobuf` or `KOKONO_FORMAT=protobuf` sends protobuf instead. Both formats carry the same notification, encrypted or not, but not every address accepts protobuf:
+Requests are protobuf by default. `--format json` or `KOKONO_FORMAT=json` sends JSON instead. KokoNo accepts both, and both carry the same notification, encrypted or not.
 
-| Address | JSON | Protobuf |
-|:---|:---|:---|
-| `https://kokono.me/notify?token=...` | Yes | No |
-| `https://notify.kokono.me?token=...` | Yes | Yes |
+- If `--url` or `--token` is passed on the command line, `KOKONO_FORMAT` from `.env` is ignored, like the public key: also pass `--format json` if you want it for that connection.
+- A server that does not accept protobuf makes the command fail with a message that says so. Use `--format json` for it.
 
-- If `--url` is passed on the command line, `KOKONO_FORMAT` from `.env` is ignored, like the public key: also pass `--format protobuf` if that address accepts it.
-- An address that does not accept protobuf makes the command fail with a message that says so.
+## Photos
+
+`--image` adds one photo to the notification: a JPEG, PNG, WebP or GIF file, or an `https` link to one. The KokoNo server downloads the link, or your machine if you use E2E encryption.
+
+- Files are converted to WebP with a longest side of at most 2048 pixels, or 1024 if the photo would still be larger than 3 MB. This also removes the location and other details of the original. Transparent areas become white.
+- GIFs and animated WebP files are sent as they are, to keep the animation, and may have up to 3 MB. So may linked photos without E2E encryption, which are not converted either.
+- The owner of the connection needs **KokoNo Pro**, and the devices need version 2.0.0 of the KokoNo app or later. Older versions show only the text.
+- With an E2E public key, the photo is encrypted on your machine with a new key (AES-256-GCM), and that key is encrypted like the title. A link is downloaded on your machine, then converted and encrypted like a file, so the server sees neither the photo nor the link. If the download fails, nothing is sent.
+- Requests with a photo are sent as `multipart/form-data`, whatever `--format` is.
+- If the server cannot use the photo, for example without KokoNo Pro, it sends only the text. The command then prints the reason as a warning and still succeeds.
+
+## Critical Alerts
+
+`--critical` marks the notification as critical: it makes a sound even when the device is silent.
+
+- Each user decides in the KokoNo app, for each connection, whether it may do that. Without that permission, or with a version of the app that does not support critical alerts, it is a normal notification.
+- The owner of the connection needs **KokoNo Pro**. Without it, the notification is sent as a normal one. The command then prints a warning and still succeeds.
+- It works with both formats, `--e2e` and `--image`. With E2E encryption, the server sees that a notification is critical, but not what it says.
 
 ## Length Limits
 
@@ -67,18 +96,27 @@ appitool kokono [-m <message>] [options]
 | `--project-dir <path>` | Current directory | Project root for `-p` and the Git variables. |
 | `--var <key=value>` | — | Template variable (repeatable); keys use letters, digits and `_`. |
 | `--url <url>` | `KOKONO_URL` | KokoNo notification webhook URL (`https://kokono.me/notify?token=...`). |
-| `--e2e <public-key>` | `KOKONO_E2E_PUBLIC_KEY` (when `--url` is omitted) | Base64 X25519 public key for E2E encryption. |
-| `--format <format>` | `KOKONO_FORMAT` (when `--url` is omitted), then `json` | Request format: `json` or `protobuf`. See [Request Format](#request-format). |
+| `--token <token>` | `KOKONO_TOKEN` (when `--url` is omitted) | Token of a KokoNo connection, instead of its URL. See [Connection](#connection). |
+| `--e2e <public-key>` | `KOKONO_E2E_PUBLIC_KEY` (when `--url` and `--token` are omitted) | Base64 X25519 public key for E2E encryption. |
+| `--format <format>` | `KOKONO_FORMAT` (when `--url` and `--token` are omitted), then `protobuf` | Request format: `protobuf` or `json`. See [Request Format](#request-format). |
+| `--image <path-or-link>` | — | One photo: a JPEG, PNG, WebP or GIF file, or an `https` link to one. Files are converted to a small WebP. Needs KokoNo Pro. See [Photos](#photos). |
+| `--critical` | — | Critical alert: makes a sound even on a silent device, if its owner allows that. Needs KokoNo Pro. See [Critical Alerts](#critical-alerts). |
 
 ## Examples
 
 ```bash
-# Send plain notification using KOKONO_URL from .env
+# Send plain notification using KOKONO_TOKEN or KOKONO_URL from .env
 appitool kokono -m "Release v0.9.0 deployed to TestFlight."
 
 # Send E2E encrypted notification with explicit title
 appitool kokono --title "CI Alert" -m "Build #128 succeeded." --e2e "<base64_x25519_public_key>"
 
-# Send protobuf instead of JSON
-appitool kokono -m "Build #128 succeeded." --format protobuf --url "https://notify.kokono.me?token=<token>"
+# Send JSON instead of protobuf
+appitool kokono -m "Build #128 succeeded." --format json
+
+# Send a photo
+appitool kokono -m "UI test failed." --status failure --image ./screenshot.png
+
+# Send a critical alert
+appitool kokono -m "Production is down." --status failure --critical
 ```

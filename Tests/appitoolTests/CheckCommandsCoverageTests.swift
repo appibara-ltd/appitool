@@ -343,10 +343,10 @@ struct KokonoCommandCoverageTests {
         try await DefaultNetworkStub.with(router) { _ in try await cmd.execute() }
     }
 
-    @Test("Sends plaintext and E2E-encrypted notifications to the explicit URL")
+    @Test("--format json sends plaintext and E2E-encrypted notifications to the explicit URL")
     func sends() async throws {
         let router = StubRouter().on("POST", "kokono.test/notify", .ok(#"{"success":true}"#))
-        try await run(router, ["-m", "Hello", "--title", "T", "--url", "https://kokono.test/notify?token=tok"])
+        try await run(router, ["-m", "Hello", "--title", "T", "--url", "https://kokono.test/notify?token=tok", "--format", "json"])
         let plain = try #require(router.log.requests.first)
         #expect(plain.json()["token"] as? String == "tok")
         #expect(plain.json()["message"] as? String == "Hello")
@@ -354,28 +354,216 @@ struct KokonoCommandCoverageTests {
         #expect(plain.query.isEmpty)
 
         let publicKey = Curve25519.KeyAgreement.PrivateKey().publicKey.rawRepresentation.base64EncodedString()
-        try await run(router, ["-m", "Secret", "--url", "https://kokono.test/notify?token=tok", "--e2e", publicKey])
+        try await run(router, ["-m", "Secret", "--url", "https://kokono.test/notify?token=tok", "--e2e", publicKey, "--format", "json"])
         let encrypted = try #require(router.log.requests.last)
         #expect(encrypted.json()["encrypted"] as? Int == 1)
         #expect((encrypted.json()["message"] as? [String: Any])?["ciphertext"] != nil)
     }
 
-    @Test("--format protobuf sends plain and encrypted messages")
+    @Test("Sends plain and encrypted messages as protobuf by default")
     func protobuf() async throws {
         let router = StubRouter().on("POST", "kokono.test", .protobuf(200, try KokonoPushResponse.with { $0.success = true }.serializedData()))
         let url = "https://kokono.test?token=tok"
-        try await run(router, ["-m", "Hello", "--title", "T", "--url", url, "--format", "protobuf"])
+        try await run(router, ["-m", "Hello", "--title", "T", "--url", url])
         let plain = try KokonoPushRequest(serializedBytes: try #require(router.log.requests.first?.body))
         #expect(plain.token == "tok" && plain.encrypted == 0)
         #expect(plain.titlePayload == .titleString("T") && plain.messagePayload == .messageString("Hello"))
 
         let recipient = Curve25519.KeyAgreement.PrivateKey()
         let publicKey = recipient.publicKey.rawRepresentation.base64EncodedString()
-        try await run(router, ["-m", "Secret", "--title", "T", "--url", url, "--e2e", publicKey, "--format", "protobuf"])
+        try await run(router, ["-m", "Secret", "--title", "T", "--url", url, "--e2e", publicKey])
         let encrypted = try KokonoPushRequest(serializedBytes: try #require(router.log.requests.last?.body))
         #expect(encrypted.token == "tok" && encrypted.encrypted == 1)
         #expect(try decrypt(encrypted.titleEncrypted, with: recipient) == "T")
         #expect(try decrypt(encrypted.messageEncrypted, with: recipient) == "Secret")
+    }
+
+    @Test("--token sends to KokoNo's own address, with the token only in the body")
+    func token() async throws {
+        let answer = try KokonoPushResponse.with { $0.success = true }.serializedData()
+        let router = StubRouter().on("POST", "notify.kokono.me", .protobuf(200, answer))
+        try await run(router, ["-m", "Hello", "--token", "tok"])
+        let request = try #require(router.log.requests.first)
+        #expect(request.url.absoluteString == "https://notify.kokono.me")
+        #expect(try KokonoPushRequest(serializedBytes: try #require(request.body)).token == "tok")
+        await #expect(throws: ValidationError.self) {
+            try await run(router, ["-m", "x", "--token", "tok", "--url", "https://kokono.test?token=tok"])
+        }
+        #expect(router.log.count == 1)
+    }
+
+    @Test("--critical is sent in every format, and left out otherwise")
+    func critical() async throws {
+        let answer = try KokonoPushResponse.with { $0.success = true }.serializedData()
+        let router = StubRouter().on("POST", "json.test", .ok(#"{"success":true}"#)).on("POST", "protobuf.test", .protobuf(200, answer))
+        let publicKey = Curve25519.KeyAgreement.PrivateKey().publicKey.rawRepresentation.base64EncodedString()
+        for encryption in [[], ["--e2e", publicKey]] {
+            let json = ["-m", "x", "--url", "https://json.test?token=tok", "--format", "json"] + encryption
+            try await run(router, json)
+            #expect(try #require(router.log.requests.last).json()["critical"] == nil)
+            try await run(router, json + ["--critical"])
+            #expect(try #require(router.log.requests.last).json()["critical"] as? Int == 1)
+
+            let protobuf = ["-m", "x", "--url", "https://protobuf.test?token=tok"] + encryption
+            try await run(router, protobuf)
+            #expect(try !KokonoPushRequest(serializedBytes: try #require(router.log.requests.last?.body)).critical)
+            try await run(router, protobuf + ["--critical"])
+            #expect(try KokonoPushRequest(serializedBytes: try #require(router.log.requests.last?.body)).critical)
+        }
+        // The server reads field 8.
+        let body = try #require(router.log.requests.last?.body)
+        #expect(body.suffix(2) == Data([8 << 3, 1]))
+    }
+
+    @Test("Reads the warning of both formats")
+    func warnings() throws {
+        let json = Data(#"{"success":true,"warning":"Needs Pro"}"#.utf8)
+        #expect(NotifyTask.kokonoWarning(json, format: .json) == "Needs Pro")
+        #expect(NotifyTask.kokonoWarning(Data(#"{"success":true}"#.utf8), format: .json) == nil)
+        let protobuf = KokonoPushResponse.with { $0.success = true; $0.warning = "Needs Pro" }
+        #expect(NotifyTask.kokonoWarning(try protobuf.serializedData(), format: .protobuf) == "Needs Pro")
+        #expect(NotifyTask.kokonoWarning(try KokonoPushResponse.with { $0.success = true }.serializedData(), format: .protobuf) == nil)
+    }
+
+    /// Passes as a GIF, which is sent as it is, with bytes that are not text.
+    private static let gif = Data("GIF89a".utf8) + Data([0x00, 0xFF, 0x0D, 0x0A, 0x2D, 0x2D])
+
+    private func withFile(_ data: Data, _ body: (String) async throws -> Void) async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("kokono-\(UUID().uuidString)")
+        try data.write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        try await body(file.path)
+    }
+
+    /// The parts of a `multipart/form-data` body in order.
+    private func formParts(_ request: StubRequest) throws -> [(name: String, headers: String, value: Data)] {
+        let type = try #require(request.headers.first { $0.key.lowercased() == "content-type" }?.value)
+        let boundary = try #require(type.components(separatedBy: "multipart/form-data; boundary=").last)
+        var rest = try #require(request.body)
+        #expect(rest.starts(with: Data("--\(boundary)\r\n".utf8)))
+        rest = Data("\r\n".utf8) + rest
+        var parts: [(name: String, headers: String, value: Data)] = []
+        let delimiter = Data("\r\n--\(boundary)".utf8)
+        while let start = rest.range(of: delimiter), let end = rest.range(of: delimiter, in: start.upperBound..<rest.endIndex) {
+            let part = rest[start.upperBound..<end.lowerBound]
+            let separator = try #require(part.range(of: Data("\r\n\r\n".utf8)))
+            let headers = String(decoding: part[part.startIndex..<separator.lowerBound], as: UTF8.self)
+            let name = try #require(headers.components(separatedBy: "; name=\"").last?.components(separatedBy: "\"").first)
+            parts.append((name, headers, Data(part[separator.upperBound...])))
+            rest = Data(rest[end.lowerBound...])
+        }
+        #expect(rest == delimiter + Data("--\r\n".utf8))
+        return parts
+    }
+
+    @Test("--image sends a file as the last field of a form, also with --format protobuf", arguments: ["json", "protobuf"])
+    func imageFile(format: String) async throws {
+        let router = StubRouter().on("POST", "kokono.test", .ok(#"{"success":true,"warning":"Sent without the photo"}"#))
+        try await withFile(Self.gif) { path in
+            try await run(router, ["-m", "Hello ğ", "--title", "T", "--url", "https://kokono.test?token=tok", "--format", format, "--image", path])
+        }
+        let parts = try formParts(try #require(router.log.requests.first))
+        #expect(parts.map(\.name) == ["token", "title", "message", "image"])
+        #expect(parts.map(\.value) == [Data("tok".utf8), Data("T".utf8), Data("Hello ğ".utf8), Self.gif])
+        #expect(parts.last?.headers.contains("filename=\"photo\"") == true)
+    }
+
+    @Test("--image with --e2e encrypts the photo, its key and the text")
+    func encryptedImage() async throws {
+        let router = StubRouter().on("POST", "kokono.test", .ok(#"{"success":true}"#))
+        let recipient = Curve25519.KeyAgreement.PrivateKey()
+        let publicKey = recipient.publicKey.rawRepresentation.base64EncodedString()
+        // The longest text, in letters that take the most bytes.
+        let message = String(repeating: "あ", count: 250)
+        try await withFile(Self.gif) { path in
+            try await run(router, ["-m", message, "--title", String(repeating: "あ", count: 100), "--url", "https://kokono.test?token=\(String(repeating: "t", count: 43))", "--e2e", publicKey, "--image", path, "--critical"])
+        }
+        let request = try #require(router.log.requests.first)
+        let parts = try formParts(request)
+        #expect(parts.map(\.name) == ["token", "critical", "encrypted", "title", "message", "image_key", "image_proof", "image"])
+        let values = Dictionary(uniqueKeysWithValues: parts.map { ($0.name, $0.value) })
+        func opened(_ name: String) throws -> String? {
+            let fields = try JSONDecoder().decode([String: String].self, from: try #require(values[name]))
+            return try decrypt(.with {
+                $0.key = fields["key"] ?? ""
+                $0.iv = fields["iv"] ?? ""
+                $0.ciphertext = fields["ciphertext"] ?? ""
+                $0.tag = fields["tag"] ?? ""
+            }, with: recipient)
+        }
+        #expect(values["encrypted"] == Data("1".utf8) && values["critical"] == Data("1".utf8))
+        #expect(try opened("message") == message)
+
+        let keyText = try #require(try opened("image_key"))
+        let key = SymmetricKey(data: try #require(Data(base64Encoded: keyText)))
+        let file = try #require(values["image"])
+        #expect(try AES.GCM.open(AES.GCM.SealedBox(combined: file), using: key) == Self.gif)
+        let proof = Data(HMAC<SHA256>.authenticationCode(for: Data("kokono photo".utf8), using: key))
+        #expect(values["image_proof"] == Data(proof.base64EncodedString().utf8))
+        // The server takes at most this much besides an encrypted photo.
+        let body = try #require(request.body)
+        #expect(body.count - file.count <= 3072)
+    }
+
+    @Test("--image sends a link as text")
+    func imageLink() async throws {
+        let router = StubRouter().on("POST", "kokono.test", .ok(#"{"success":true}"#))
+        let link = "https://example.com/a.png?x=1"
+        try await run(router, ["-m", "Hello", "--url", "https://kokono.test?token=tok", "--image", link])
+        let request = try #require(router.log.requests.first)
+        let image = try #require(try formParts(request).last)
+        #expect(image.name == "image" && image.value == Data(link.utf8))
+        #expect(!image.headers.contains("filename"))
+    }
+
+    @Test("--image with --e2e downloads a link and encrypts the photo, so the server never sees the link")
+    func encryptedImageLink() async throws {
+        let router = StubRouter()
+            .on("GET", "example.com/a.gif", StubResponse(200, Self.gif, headers: ["Content-Type": "image/gif"]))
+            .on("POST", "kokono.test", .ok(#"{"success":true}"#))
+        let recipient = Curve25519.KeyAgreement.PrivateKey()
+        let publicKey = recipient.publicKey.rawRepresentation.base64EncodedString()
+        try await run(router, ["-m", "Hello", "--url", "https://kokono.test?token=tok", "--e2e", publicKey, "--image", "https://example.com/a.gif"])
+        #expect(router.log.requests.map(\.method) == ["GET", "POST"])
+
+        let request = try #require(router.log.requests.last)
+        let parts = try formParts(request)
+        let encryptedKey = try #require(parts.first { $0.name == "image_key" }?.value)
+        let fields = try JSONDecoder().decode([String: String].self, from: encryptedKey)
+        let keyText = try #require(try decrypt(.with {
+            $0.key = fields["key"] ?? ""
+            $0.iv = fields["iv"] ?? ""
+            $0.ciphertext = fields["ciphertext"] ?? ""
+            $0.tag = fields["tag"] ?? ""
+        }, with: recipient))
+        let key = SymmetricKey(data: try #require(Data(base64Encoded: keyText)))
+        let file = try #require(parts.last { $0.name == "image" }?.value)
+        let box = try AES.GCM.SealedBox(combined: file)
+        #expect(try AES.GCM.open(box, using: key) == Self.gif)
+        let body = try #require(request.body)
+        #expect(body.range(of: Data("example.com".utf8)) == nil)
+    }
+
+    @Test("--image refuses what the server would refuse, before sending")
+    func invalidImages() async throws {
+        let router = StubRouter()
+        let url = "https://kokono.test?token=tok"
+        let publicKey = Curve25519.KeyAgreement.PrivateKey().publicKey.rawRepresentation.base64EncodedString()
+        func refuses(_ image: String, _ reason: String, _ more: [String] = []) async {
+            let error = await #expect(throws: CommandError.self) {
+                try await run(router, ["-m", "x", "--url", url, "--image", image] + more)
+            }
+            #expect(error?.localizedDescription.contains(reason) == true)
+        }
+        await refuses("/nonexistent/photo.png", "Cannot read the photo")
+        await refuses("http://example.com/a.png", "https link")
+        #expect(router.log.count == 0)
+        // Downloaded here with E2E. The message is not sent without its photo.
+        router.on("GET", "example.com/missing", .status(404)).on("GET", "example.com/page", .ok("<html>"))
+        await refuses("https://example.com/missing.png", "HTTP 404", ["--e2e", publicKey])
+        await refuses("https://example.com/page", "JPEG, PNG, WebP or GIF", ["--e2e", publicKey])
+        try await withFile(Data("<svg/>".utf8)) { await refuses($0, "JPEG, PNG, WebP or GIF") }
+        #expect(!router.log.requests.contains { $0.method == "POST" })
     }
 
     private func decrypt(_ payload: KokonoEncryptedPayload, with recipient: Curve25519.KeyAgreement.PrivateKey) throws -> String? {

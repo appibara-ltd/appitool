@@ -202,20 +202,60 @@ struct FirebaseCredentialsOptions: ParsableArguments, Sendable {
     }
 }
 
-extension NotifyTask.KokonoFormat: ExpressibleByArgument {
-    /// The option, else `KOKONO_FORMAT`, else JSON.
+extension NotifyTask.KokonoFormat: ExpressibleByArgument {}
+
+/// Where KokoNo notifications go, and how they are sent.
+struct KokonoConnection: Equatable, Sendable {
+    /// `https://…?token=<token>`, or nil if none is configured.
+    let url: String?
+    let publicKey: String?
+    let format: NotifyTask.KokonoFormat
+
+    /// Options first, then `KOKONO_TOKEN`, then `KOKONO_URL`.
     ///
-    /// `KOKONO_FORMAT` belongs to `KOKONO_URL`, so it is ignored for a URL given on the command line, like
-    /// `KOKONO_E2E_PUBLIC_KEY`.
+    /// `KOKONO_E2E_PUBLIC_KEY` and `KOKONO_FORMAT` belong to the connection in the environment, so they are
+    /// ignored for a URL or token given on the command line. An empty option turns off the environment's one.
     static func resolve(
-        option: Self?, hasExplicitUrl: Bool, env: (String) -> String? = { EnvLoader.value(for: $0) }
+        url: String?, token: String?, publicKey: String?, format: NotifyTask.KokonoFormat?, optionPrefix: String = "--",
+        env: (String) -> String? = { EnvLoader.value(for: $0) }
     ) throws -> Self {
-        if let option { return option }
-        guard !hasExplicitUrl, let value = env("KOKONO_FORMAT"), !value.isEmpty else { return .json }
-        guard let format = Self(rawValue: value) else {
-            throw ValidationError("KOKONO_FORMAT must be json or protobuf, got \"\(value)\".")
+        func nonEmpty(_ value: String?) -> String? {
+            guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
+            return trimmed
         }
-        return format
+
+        let isExplicit = url != nil || token != nil
+        let resolvedUrl: String?
+        if isExplicit {
+            guard nonEmpty(url) == nil || nonEmpty(token) == nil else {
+                throw ValidationError("Use either \(optionPrefix)url or \(optionPrefix)token, not both.")
+            }
+            resolvedUrl = try nonEmpty(token).map { try Self.url(token: $0, source: "\(optionPrefix)token") } ?? nonEmpty(url)
+        } else {
+            resolvedUrl = try nonEmpty(env("KOKONO_TOKEN")).map { try Self.url(token: $0, source: "KOKONO_TOKEN") } ?? nonEmpty(env("KOKONO_URL"))
+        }
+
+        var resolvedFormat = format
+        if resolvedFormat == nil, !isExplicit, let value = nonEmpty(env("KOKONO_FORMAT")) {
+            guard let known = NotifyTask.KokonoFormat(rawValue: value) else {
+                throw ValidationError("KOKONO_FORMAT must be json or protobuf, got \"\(value)\".")
+            }
+            resolvedFormat = known
+        }
+        return Self(
+            url: resolvedUrl,
+            publicKey: nonEmpty(publicKey ?? (isExplicit ? nil : env("KOKONO_E2E_PUBLIC_KEY"))),
+            format: resolvedFormat ?? .standard
+        )
+    }
+
+    /// The address of KokoNo with a token, which is Base64.
+    private static func url(token: String, source: String) throws -> String {
+        guard token.range(of: "^[A-Za-z0-9+/_-]+=*$", options: .regularExpression) != nil else {
+            // The value may be a whole URL with a token, so it is not shown.
+            throw ValidationError("\(source) must be only the token of a KokoNo connection, not its URL.")
+        }
+        return "https://notify.kokono.me?token=\(token)"
     }
 }
 
@@ -227,10 +267,13 @@ struct NotificationOptions: ParsableArguments, Sendable {
     @Option(name: .long, help: "KokoNo notification URL (defaults to KOKONO_URL in .env).")
     var kokonoUrl: String?
 
+    @Option(name: .long, help: "Token of a KokoNo connection, instead of its URL (defaults to KOKONO_TOKEN in .env, which takes precedence over KOKONO_URL).")
+    var kokonoToken: String?
+
     @Option(name: .long, help: "Optional KokoNo public key for end-to-end (E2E) encryption (defaults to KOKONO_E2E_PUBLIC_KEY in .env).")
     var kokonoPublicKey: String?
 
-    @Option(name: .long, help: "Format of KokoNo requests (defaults to KOKONO_FORMAT in .env, then json). Only https://notify.kokono.me accepts protobuf.")
+    @Option(name: .long, help: "Format of KokoNo requests (defaults to KOKONO_FORMAT in .env, then protobuf).")
     var kokonoFormat: NotifyTask.KokonoFormat?
 
     @Option(name: .long, help: "Text appended to the Slack success title, with {{variables}} (defaults to SLACK_SUCCESS_TITLE in .env).")
@@ -292,26 +335,15 @@ struct NotificationOptions: ParsableArguments, Sendable {
         )
     }
 
-    /// Resolves the format of KokoNo requests. Throws if `KOKONO_FORMAT` is unknown.
-    func resolveKokonoFormat(env: (String) -> String? = { EnvLoader.value(for: $0) }) throws -> NotifyTask.KokonoFormat {
-        try .resolve(option: kokonoFormat, hasExplicitUrl: kokonoUrl != nil, env: env)
+    /// Resolves the Slack URL by checking the CLI flag first, falling back to the environment variable.
+    func resolveSlackUrl(env: (String) -> String? = { EnvLoader.value(for: $0) }) -> String? {
+        let url = slackUrl ?? env("SLACK_URL")
+        return url?.isEmpty == false ? url : nil
     }
 
-    /// Resolves notification URLs and keys by checking CLI flags first, falling back to environment variables.
-    func resolve() -> (slackUrl: String?, kokonoUrl: String?, kokonoPublicKey: String?) {
-        let resolvedSlack = slackUrl ?? EnvLoader.value(for: "SLACK_URL")
-        let resolvedKokono = kokonoUrl ?? EnvLoader.value(for: "KOKONO_URL")
-        let resolvedKey: String?
-        if kokonoUrl != nil {
-            resolvedKey = kokonoPublicKey
-        } else {
-            resolvedKey = kokonoPublicKey ?? EnvLoader.value(for: "KOKONO_E2E_PUBLIC_KEY")
-        }
-        return (
-            resolvedSlack?.isEmpty == false ? resolvedSlack : nil,
-            resolvedKokono?.isEmpty == false ? resolvedKokono : nil,
-            resolvedKey?.isEmpty == false ? resolvedKey : nil
-        )
+    /// Resolves the KokoNo connection (see `KokonoConnection.resolve`).
+    func resolveKokono(env: (String) -> String? = { EnvLoader.value(for: $0) }) throws -> KokonoConnection {
+        try .resolve(url: kokonoUrl, token: kokonoToken, publicKey: kokonoPublicKey, format: kokonoFormat, optionPrefix: "--kokono-", env: env)
     }
 }
 
