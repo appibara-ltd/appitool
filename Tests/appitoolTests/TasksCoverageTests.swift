@@ -296,8 +296,8 @@ struct NotifyTaskCoverageTests {
         let router = StubRouter()
             .on("POST", "kokono.test", .ok(#"{"success":true}"#), .ok(#"{"success":true}"#), .ok(#"{"success":true}"#),
                 .ok(#"{"success":true}"#), .status(404, #"{"error":"bad token"}"#), .status(502, "gateway"))
-        let longMessage = String(repeating: "m", count: 400)
-        let bigMetadata = ["Platform": String(repeating: "p", count: 300)]
+        let longMessage = String(repeating: "m", count: 3000)
+        let bigMetadata = ["Platform": String(repeating: "p", count: 3000)]
         try await DefaultNetworkStub.with(router) { _ in
             let task = NotifyTask()
             try await task.run(.init(provider: .kokono, status: .success, title: "T", message: longMessage, metadata: ["Version": "1", "Other": "o"], kokonoUrl: kokono, kokonoFormat: .json))
@@ -317,7 +317,7 @@ struct NotifyTaskCoverageTests {
         #expect(requests.count == 6)
         #expect(requests.allSatisfy { $0.url.query == nil && $0.url.path == "/notify" })
         let messages = requests.prefix(4).compactMap { $0.json()["message"] as? String }
-        #expect(messages.allSatisfy { $0.count <= 250 })
+        #expect(messages.allSatisfy { $0.count <= 2048 })
         #expect(messages[0].hasSuffix("Version: 1\nOther: o"))
         #expect(messages[1] == "Version: 1")
         #expect(messages[2].hasSuffix("..."))
@@ -367,7 +367,7 @@ struct NotifyTaskCoverageTests {
         let router = StubRouter().on("POST", "kokono.test", .ok("{}"))
         try await DefaultNetworkStub.with(router) { _ in
             try await NotifyTask().run(.init(
-                provider: .kokono, status: .success, title: hundred + "t", message: families + families,
+                provider: .kokono, status: .success, title: hundred + "t", message: String(repeating: families, count: 10),
                 metadata: ["Version": "1"], kokonoUrl: kokono, kokonoFormat: .json
             ))
         }
@@ -375,7 +375,7 @@ struct NotifyTaskCoverageTests {
         let title = try #require(json["title"] as? String)
         let message = try #require(json["message"] as? String)
         #expect(title == String(repeating: "t", count: 97) + "...")
-        #expect(message.utf16.count <= 250)
+        #expect(message.utf16.count <= 2048)
         #expect(message.hasSuffix("...\n\nVersion: 1"))
     }
 

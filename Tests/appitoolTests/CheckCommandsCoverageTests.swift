@@ -474,7 +474,7 @@ struct KokonoCommandCoverageTests {
         let recipient = Curve25519.KeyAgreement.PrivateKey()
         let publicKey = recipient.publicKey.rawRepresentation.base64EncodedString()
         // The longest text, in letters that take the most bytes.
-        let message = String(repeating: "あ", count: 250)
+        let message = String(repeating: "あ", count: 2048)
         try await withFile(Self.gif) { path in
             try await run(router, ["-m", message, "--title", String(repeating: "あ", count: 100), "--url", "https://kokono.test?token=\(String(repeating: "t", count: 43))", "--e2e", publicKey, "--image", path, "--critical"])
         }
@@ -502,7 +502,7 @@ struct KokonoCommandCoverageTests {
         #expect(values["image_proof"] == Data(proof.base64EncodedString().utf8))
         // The server takes at most this much besides an encrypted photo.
         let body = try #require(request.body)
-        #expect(body.count - file.count <= 3072)
+        #expect(body.count - file.count <= 10_000)
     }
 
     @Test("--image sends a link as text")

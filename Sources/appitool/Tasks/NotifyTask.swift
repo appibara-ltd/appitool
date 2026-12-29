@@ -424,7 +424,7 @@ struct NotifyTask: Task {
 
     /// The server cuts longer texts itself, but it cannot cut encrypted ones.
     private static let maxKokonoTitleLength = 100
-    private static let maxKokonoMessageLength = 250
+    private static let maxKokonoMessageLength = 2048
 
     private func sendKokoNoNotification(_ input: Input) async throws {
         let (url, token) = try kokonoEndpoint(input.kokonoUrl)

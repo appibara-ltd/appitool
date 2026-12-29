@@ -50,7 +50,7 @@ Requests are protobuf by default. `--format json` or `KOKONO_FORMAT=json` sends 
 
 ## Length Limits
 
-Titles longer than 100 and messages longer than 250 characters are truncated with `...`, also when they are encrypted. The limits count UTF-16 units like the KokoNo servers do, so most emoji count as two or more.
+Titles longer than 100 and messages longer than 2,048 characters are truncated with `...`, also when they are encrypted. The limits count UTF-16 units like the KokoNo servers do, so most emoji count as two or more.
 
 ## Templates
 
