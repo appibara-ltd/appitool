@@ -57,6 +57,7 @@ struct PrebuildsFlowTests {
         printf '%s\\n' "$@" > args.txt
         cat "$APPITOOL_PREBUILDS/files.json" > files.txt
         cat ../rnrepo.config.json > config.txt
+        echo '{"library":"screens","name":"screens-1.0.0-rn0.88.1.aar","sha256":"abc","uri":"https://packages.rnrepo.org/s.aar"}' > "$APPITOOL_PREBUILDS/server.jsonl"
         mkdir -p app/build/outputs/bundle/release
         echo aab > app/build/outputs/bundle/release/app-release.aab
         """)
@@ -84,7 +85,10 @@ struct PrebuildsFlowTests {
                 try await AndroidPresetHelpers.build(context: &context, format: .aab)
 
                 let args = try? String(contentsOf: sample.root.appendingPathComponent("android/args.txt"), encoding: .utf8)
-                #expect(context.prebuiltFiles == (dryRun ? [] : [.init(name: "\(unit.fileName).zip", sha256: digest)]))
+                #expect(context.prebuiltFiles == (dryRun ? [] : [
+                    .init(name: "\(unit.fileName).zip", sha256: digest),
+                    .init(name: "screens-1.0.0-rn0.88.1.aar", sha256: "abc", uri: "https://packages.rnrepo.org/s.aar"),
+                ]))
                 #expect(context.artifactPaths.count == (dryRun ? 0 : 1))
                 #expect(args?.contains("--init-script") == (dryRun ? nil : true))
                 #expect(try Data(contentsOf: config) == before)
@@ -94,7 +98,7 @@ struct PrebuildsFlowTests {
             let files = try String(contentsOf: sample.root.appendingPathComponent("android/files.txt"), encoding: .utf8)
             #expect(files.contains(unit.fileName))
             let denied = try String(contentsOf: sample.root.appendingPathComponent("android/config.txt"), encoding: .utf8)
-            #expect(denied.contains("screens") && !denied.contains("\"zip\""))
+            #expect(denied.contains("firebase") && !denied.contains("screens") && !denied.contains("\"zip\""))
         }
     }
     #endif

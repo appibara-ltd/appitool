@@ -190,7 +190,7 @@ struct BuildProvenanceTests {
         let dir = try TestFiles.makeTempDir("appitool-attest-prebuilds")
         defer { try? FileManager.default.removeItem(at: dir) }
         var (context, ipa) = try iosContext(dir: dir)
-        context.prebuiltFiles = [.init(name: "a-1.0.0-1f.zip", sha256: "aa"), .init(name: "b-2.0.0-2e.zip", sha256: "bb")]
+        context.prebuiltFiles = [.init(name: "a-1.0.0-1f.zip", sha256: "aa"), .init(name: "b-2.0.0-2e.zip", sha256: "bb", uri: "https://x/b.zip")]
         let provenance = try AttestationPresetHelpers.makeProvenance(
             context: context, artifact: ipa, environment: environment, finishedOn: Date(), executableSHA256: nil)
         let statement = try statementObject(provenance)
@@ -198,6 +198,7 @@ struct BuildProvenanceTests {
         let dependencies = try #require(definition["resolvedDependencies"] as? [[String: Any]])
         #expect(dependencies.dropFirst(2).map { $0["name"] as? String } == ["a-1.0.0-1f.zip", "b-2.0.0-2e.zip"])
         #expect(dependencies.dropFirst(2).map { ($0["digest"] as? [String: String])?["sha256"] } == ["aa", "bb"])
+        #expect(dependencies.dropFirst(2).map { $0["uri"] as? String } == [nil, "https://x/b.zip"])
         let expected = try #require(try ProvenanceExpectations.resolve(
             buildType: nil, bundleId: "com.acme.myapp", packageName: nil, distribution: "appstore"))
         #expect(expected.mismatch(predicateJSON: try predicateJSON(provenance.statementJSON())) == nil)

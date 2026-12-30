@@ -229,7 +229,7 @@ struct PrebuildsAndroidTests {
         #expect(try missing() == nil)
     }
 
-    @Test("A build gets the stored files, the others stay with the app, and everything is undone", arguments: [true, false])
+    @Test("A build gets the stored files, only allowed ones come from the server, and everything is undone", arguments: [true, false])
     func overlay(hasConfig: Bool) throws {
         let sample = try SampleProject()
         let config = sample.root.appendingPathComponent(RnrepoConfig.fileName)
@@ -240,12 +240,14 @@ struct PrebuildsAndroidTests {
             let prebuilds = try AndroidPrebuilds(project: try #require(ReactNativePrebuilds(root: sample.root)))
             let restorer = TemporaryFileRestorer(enableSignalHandlers: false)
             let work = root.appendingPathComponent("work")
-            let units = [unit("a"), unit("b"), unit("c", skip: "rule")]
-            #expect(try prebuilds.overlay(units, work: work, restorer: restorer) == nil)
-            #expect(!restorer.hasPendingBackups)
+            let units = [unit("a"), unit("b"), unit("c", skip: "rule"), unit("d")]
+            let empty = try prebuilds.overlay(units, server: ["a", "d"], work: work, restorer: restorer)
+            #expect(empty.files.isEmpty && empty.dependencies.isEmpty)
+            #expect(try RnrepoConfig(root: sample.root).list(.deny, .android)?.contains("a") == false)
+            restorer.restoreAll()
 
             let file = try store("a", in: prebuilds.folder).fileName
-            let overlay = try #require(try prebuilds.overlay(units, work: work, restorer: restorer))
+            let overlay = try prebuilds.overlay(units, server: ["a", "d"], work: work, restorer: restorer)
             #expect(overlay.files == [file])
             #expect(prebuilds.folder.stored(units).map(\.fileName) == [file])
             #expect(overlay.dependencies == [.init(name: "\(file).zip", sha256: try BuildProvenance.sha256(of: prebuilds.folder.zip(file)))])

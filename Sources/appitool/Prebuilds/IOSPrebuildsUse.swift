@@ -35,15 +35,11 @@ struct IOSPrebuildsUse {
             let libraries = try await project.libraries()
             let units = try await project.units(.ios, libraries: libraries, toolchain: .ios(), variant: variant)
             let reused = dryRun ? prebuilds.folder.stored(units) : prebuilds.folder.usable(units)
-            let withApp = units.count { $0.skipReason != nil }
-            let missing = units.count - withApp - reused.count
-            Log("   Prebuilds:   ".dim + "\(reused.count) reused, \(missing) missing, \(withApp) with the app".bold)
-            if missing > 0 {
-                Log("   💡 Missing libraries are compiled with the app. Prepare them with 'appitool prebuilds build -p ios\(variant.options)'.".dim)
-            }
-            guard !reused.isEmpty, !dryRun else { return nil }
+            PrebuildServer.logPlan(units, reused: reused.count, command: "appitool prebuilds build -p ios\(variant.options)")
+            // Also without a file of ours: the project's own pods can have a patched library from the server.
+            guard !dryRun else { return nil }
             let files = reused.map(\.fileName)
-            let dependencies = try prebuilds.folder.dependencies(files)
+            var dependencies = try prebuilds.folder.dependencies(files)
 
             // The same path each time, so that paths in the derived data stay valid.
             let work = FileManager.default.temporaryDirectory.appendingPathComponent("appitool-ios-\(key)")
@@ -54,7 +50,11 @@ struct IOSPrebuildsUse {
             Log("   Clone:       ".dim + work.path.dim)
             let clone = try prebuilds.cloneToBuild(in: work.appendingPathComponent("project"))
             Log("📦 Installing pods in the clone...".dim)
-            try await prebuilds.install(reused, libraries: libraries, clone: clone, work: work)
+            let downloaded = try await prebuilds.install(
+                reused, server: project.serverCandidates(units), libraries: libraries, clone: clone, work: work
+            )
+            PrebuildServer.log(downloaded)
+            dependencies += downloaded.map(\.dependency)
             return IOSPrebuildsUse(clone: clone, files: files, dependencies: dependencies, folder: prebuilds.folder)
         } catch {
             return notUsed(error.localizedDescription)
@@ -72,7 +72,7 @@ struct IOSPrebuildsUse {
     }
 
     private static func notUsed(_ reason: String, hint: String? = nil) -> IOSPrebuildsUse? {
-        Log("🟡 Prebuilt libraries aren't used: \(reason). Everything is compiled with the app.".yellow)
+        Log("🟡 Prebuilt libraries aren't used: \(reason). The app is built as without --prebuilds.".yellow)
         if let hint { Log("   💡 \(hint)") }
         return nil
     }

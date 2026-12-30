@@ -43,7 +43,7 @@ struct BuildIOSCommand: BaseCommand {
     @Flag(name: .long, help: BuildIOSCommand.compilationCacheHelp)
     var compilationCache: Bool = false
 
-    @Flag(name: .long, help: "Use the native libraries that 'appitool prebuilds build' compiled, and compile only the missing ones. The app is built in a temporary clone of the project. React Native only.")
+    @Flag(name: .long, help: "Use the native libraries that 'appitool prebuilds build' compiled. Missing ones come from rnrepo's server if it has them, and are compiled with the app if not. The app is built in a temporary clone of the project. React Native only.")
     var prebuilds: Bool = false
 
     @Flag(name: .long, help: "Skip compiling archive (only export IPA from existing archive).")

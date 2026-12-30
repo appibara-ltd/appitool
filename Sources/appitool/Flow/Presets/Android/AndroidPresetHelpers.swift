@@ -302,7 +302,7 @@ enum AndroidPresetHelpers {
         )
 
         use?.recordUse()
-        context.prebuiltFiles = use?.overlay.dependencies ?? []
+        context.prebuiltFiles = use?.dependencies ?? []
 
         if let artifactPath = (format == .aab) ? output.aabPath : output.apkPath {
             let artifactUrl = URL(fileURLWithPath: artifactPath)

@@ -30,7 +30,7 @@ Executes the automated release flow for iOS.
 | `-b, --bundle-id <id>` | `APPLE_BUNDLE_ID` | Target iOS bundle identifier. Auto-detected from Xcode project if omitted. |
 | `-s, --scheme <scheme>` | `XCODE_SCHEME` | Xcode scheme to build. Auto-inferred if omitted. |
 | `-c, --configuration <config>` | `XCODE_CONFIGURATION` | Build configuration (`Debug`, `Release`). |
-| `--prebuilds` | `false` | Use the React Native libraries that [`prebuilds build`](/commands/prebuilds#appitool-prebuilds-build) compiled. Missing ones are compiled with the app. Prepare them with the same `-c`. See [Prebuilt libraries](#prebuilt-libraries-prebuilds). |
+| `--prebuilds` | `false` | Use the React Native libraries that [`prebuilds build`](/commands/prebuilds#appitool-prebuilds-build) compiled. Missing ones come from [rnrepo's server](/commands/prebuilds#using-the-libraries) if it has them, and are compiled with the app if not. Prepare them with the same `-c`. See [Prebuilt libraries](#prebuilt-libraries-prebuilds). |
 | `--compilation-cache` | `false` | Keep Xcode's compiled files under `~/.appitool/ios/<BundleId>/compilationCache/` and reuse them in later builds (Xcode 26 or later). See [Compilation cache](/commands/build#compilation-cache). |
 | `--firebase-app-id <id>` | `FIREBASE_IOS_APP_ID` | Firebase App ID for iOS (used for Ad-Hoc / Firebase distribution). |
 | `--app-version <version>` | project `MARKETING_VERSION` | Marketing version (`CFBundleShortVersionString`) to build, e.g. `1.2.0`: one to three period-separated integers. Passed to `xcodebuild archive` as `MARKETING_VERSION=<version>`, so `Info.plist` must use `$(MARKETING_VERSION)` (the Xcode default). The project file is not changed. |
@@ -104,7 +104,7 @@ Executes the automated release flow for Android.
 | `--app-version <name>` | project `versionName` | `versionName` to build, e.g. `1.2.0`. Set on every variant output, replacing flavor or build type `versionNameSuffix`. Without it the project's `versionName` is kept as is. |
 | `--build-number <code>` | `max(project, store) + 1` | `versionCode` to build: an integer from `1` to `2100000000`. Skips the automatic increment. When it is not above the latest store `versionCode`, the flow logs it and uses latest + 1 instead. |
 | `--silent` / `--no-silent` | `true` (`--silent`) | Suppress (`--silent`) or show (`--no-silent`) Gradle and Match output. |
-| `--prebuilds` | `false` | Use the React Native libraries that [`prebuilds build`](/commands/prebuilds#appitool-prebuilds-build) compiled. Missing ones are compiled with the app. Prepare them with the same `--flavor`, and with `-c Debug` for `-d development`. See [Prebuilt libraries](#prebuilt-libraries-prebuilds). |
+| `--prebuilds` | `false` | Use the React Native libraries that [`prebuilds build`](/commands/prebuilds#appitool-prebuilds-build) compiled. Missing ones come from [rnrepo's server](/commands/prebuilds#using-the-libraries) if it has them, and are compiled with the app if not. Prepare them with the same `--flavor`, and with `-c Debug` for `-d development`. See [Prebuilt libraries](#prebuilt-libraries-prebuilds). |
 | `--max-workers <n>` | `ANDROID_MAX_WORKERS`, else Gradle's default (CPU cores) | Maximum parallel Gradle workers, passed as Gradle `--max-workers`. Lower it (e.g. `2`) when a small CI runner runs out of memory; overrides `org.gradle.workers.max`. Must be at least `1`. |
 | `--version-check` / `--no-version-check` | `true` (`--version-check`) | With `-d appstore`, stop before building when the `versionName` was already released on production (see [Released versionName check](#released-versionname-check-d-appstore)). `--no-version-check` skips it. |
 | `--attest` | `false` | Sign SLSA build provenance for the `.aab`/`.apk` with Sigstore and write `<artifact>.sigstore.json` (see [Build provenance](#build-provenance-attest)). GitHub Actions only. |
@@ -244,7 +244,7 @@ Recorded by the stages as the flow runs; empty when the stage that sets them did
 
 ## Prebuilt libraries (`--prebuilds`)
 
-For React Native apps. The `build` stage uses the libraries that [`prebuilds build`](/commands/prebuilds) compiled, and compiles the missing ones with the app.
+For React Native apps. The `build` stage uses the libraries that [`prebuilds build`](/commands/prebuilds) compiled. Missing ones come from rnrepo's server if it has them, and are compiled with the app if not. [Check which libraries come from there](/commands/prebuilds#using-the-libraries), and use the `denyList` for those that must not.
 
 ```bash
 appitool prebuilds build
@@ -265,7 +265,7 @@ appitool flow android --prebuilds
   Without `-c` and `XCODE_CONFIGURATION`, `flow ios` takes the configuration from the Xcode project. The log names the matching `prebuilds build` command when libraries are missing.
 - **iOS:** the app is built in a [temporary clone](/commands/prebuilds#ios-app-builds), made after the flow has set signing and the build number.
 - **Dry run:** `--dry-run` shows how many libraries would be reused.
-- **With `--attest`:** the provenance lists each prebuilt file with its SHA-256.
+- **With `--attest`:** the provenance lists each prebuilt file with its SHA-256, and those from rnrepo's server also with their address.
 - **In CI:** see the [GitHub Actions example](/commands/prebuilds#github-actions).
 
 ---

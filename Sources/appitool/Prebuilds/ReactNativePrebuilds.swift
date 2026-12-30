@@ -314,6 +314,52 @@ struct ReactNativePrebuilds {
         }
     }
 
+    /// Libraries that rnrepo's server may supply. It finds them by name and version, and compiled them without patches.
+    /// So those with a patch, or compiled with a patched one, come from their source.
+    func serverCandidates(_ units: [PrebuildUnit]) -> Set<String> {
+        let patches = patchNames()
+        func isPatched(_ library: String) -> Bool { patches.contains { Self.isPatch($0, of: library) } }
+        return Set(units.filter { unit in
+            unit.skipReason == nil && !isPatched(unit.name) && !unit.inputs.contains { $0.version != nil && isPatched($0.label) }
+        }.map(\.name))
+    }
+
+    /// Whether a patch file or an entry in the project's settings is for the library. Each package manager writes
+    /// `@scope/name` in another way.
+    static func isPatch(_ patch: String, of library: String) -> Bool {
+        let patch = patch.replacing(/%2F/.ignoresCase(), with: "/")
+        return ["/", "+", "__", "-"].contains { separator in
+            let name = library.replacingOccurrences(of: "/", with: separator)
+            // The third is patch-package's name for a package inside another one.
+            return patch == name || ["@", "+", "-npm-"].contains { patch.hasPrefix(name + $0) } || patch.contains("++\(name)+")
+        }
+    }
+
+    /// Names of the patch files, and the packages for which the project names a patch.
+    private func patchNames() -> [String] {
+        let packagesRoot = URL(fileURLWithPath: reactNative.folder.path.components(separatedBy: "/node_modules/")[0])
+        return Set([root, packagesRoot]).flatMap { root -> [String] in
+            let files = ["patches", ".yarn/patches"].flatMap { folder in
+                let url = root.appendingPathComponent(folder)
+                // Bun and patch-package keep the scope in the file name, others in a folder.
+                return PackageFiles.list(url).flatMap { [$0, URL(fileURLWithPath: $0).lastPathComponent] }
+            }
+            let data = (try? Data(contentsOf: root.appendingPathComponent("package.json"))) ?? Data()
+            let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+            let patched = [json, json["pnpm"] as? [String: Any] ?? [:]].flatMap { Array(($0["patchedDependencies"] as? [String: Any] ?? [:]).keys) }
+            let resolved = ["resolutions", "dependencies"].flatMap { key in
+                (json[key] as? [String: String] ?? [:]).filter { $0.value.hasPrefix("patch:") }.map(\.key)
+            }
+            // pnpm: `patchedDependencies:` with one line for each package.
+            let workspace = (try? String(contentsOf: root.appendingPathComponent("pnpm-workspace.yaml"), encoding: .utf8)) ?? ""
+            let lines = workspace.components(separatedBy: "\n").drop { !$0.hasPrefix("patchedDependencies:") }.dropFirst()
+                .prefix { $0.isEmpty || $0.hasPrefix(" ") || $0.hasPrefix("#") }
+                .map { $0.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "'\"")) }
+                .map { $0.replacing(/['"]?:\s.*$/, with: "") }
+            return files + patched + resolved + lines
+        }
+    }
+
     /// The fields of `package.json` a library's build can read, without those that say nothing about compiling.
     private func packageSettings() throws -> FingerprintInput {
         let ignored: Set<String> = [

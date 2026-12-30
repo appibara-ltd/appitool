@@ -24,14 +24,10 @@ struct AndroidPrebuildsUse {
             let variant = try PrebuildVariant.resolve(.android, configuration: configuration, flavor: flavor, root: project.root)
             let units = try await project.units(.android, libraries: try await project.libraries(), toolchain: .android(), variant: variant)
             let work = FileManager.default.temporaryDirectory.appendingPathComponent("appitool-prebuilds-\(UUID().uuidString)")
-            let overlay = dryRun ? nil : try prebuilds.overlay(units, work: work, restorer: restorer)
+            let server = project.serverCandidates(units)
+            let overlay = dryRun ? nil : try prebuilds.overlay(units, server: server, work: work, restorer: restorer)
             let reused = dryRun ? prebuilds.folder.stored(units).count : overlay?.files.count ?? 0
-            let withApp = units.count { $0.skipReason != nil }
-            let missing = units.count - withApp - reused
-            Log("   Prebuilds:   ".dim + "\(reused) reused, \(missing) missing, \(withApp) with the app".bold)
-            if missing > 0 {
-                Log("   💡 Missing libraries are compiled with the app. Prepare them with 'appitool prebuilds build -p android\(variant.options)'.".dim)
-            }
+            PrebuildServer.logPlan(units, reused: reused, command: "appitool prebuilds build -p android\(variant.options)")
             return overlay.map { AndroidPrebuildsUse(overlay: $0, prebuilds: prebuilds) }
         } catch {
             return notUsed(error.localizedDescription)
@@ -39,12 +35,19 @@ struct AndroidPrebuildsUse {
     }
 
     private static func notUsed(_ reason: String, hint: String? = nil) -> AndroidPrebuildsUse? {
-        Log("🟡 Prebuilt libraries aren't used: \(reason). Everything is compiled with the app.".yellow)
+        Log("🟡 Prebuilt libraries aren't used: \(reason). The app is built as without --prebuilds.".yellow)
         if let hint { Log("   💡 \(hint)") }
         return nil
     }
 
+    /// After the build.
     func recordUse() {
         try? PrebuildUsage.add(overlay.files, app: prebuilds.app, in: prebuilds.folder.url)
+        PrebuildServer.log(PrebuildServer.read(overlay.serverFiles))
+    }
+
+    /// All files of the build that were compiled before it. Complete after the build.
+    var dependencies: [BuildProvenance.PrebuiltFile] {
+        overlay.dependencies + PrebuildServer.read(overlay.serverFiles).map(\.dependency)
     }
 }

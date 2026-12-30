@@ -203,17 +203,37 @@ struct IOSPrebuilds {
 
     // MARK: - Use
 
-    /// Puts the files into the clone and installs its pods.
-    func install(_ units: [PrebuildUnit], libraries: [ReactNativePrebuilds.Library], clone: ProjectClone, work: URL) async throws {
-        try await place(units, libraries: libraries, clone: clone)
-        let hook = work.appendingPathComponent("pods.rb")
+    /// Puts the files into the clone and installs its pods. rnrepo's plugin then downloads what its server has.
+    /// - Parameter server: the libraries rnrepo's server may supply.
+    /// - Returns: the files that came from there.
+    func install(
+        _ units: [PrebuildUnit], server: Set<String>, libraries: [ReactNativePrebuilds.Library], clone: ProjectClone, work: URL
+    ) async throws -> [PrebuildServer.File] {
+        try await place(units, server: server, libraries: libraries, clone: clone)
+        let hook = work.appendingPathComponent("pods.rb"), list = work.appendingPathComponent("server.jsonl")
         try Self.hook.write(to: hook, atomically: true, encoding: .utf8)
-        guard let root = clone.url(of: project.root) else { return }
-        try await installPods(in: root, environment: ["APPITOOL_PODS_HOOK": hook.path], silent: true)
+        guard let root = clone.url(of: project.root) else { return [] }
+        let own = Set(units.map(\.name))
+        try await installPods(in: root, environment: [
+            "APPITOOL_PODS_HOOK": hook.path, "APPITOOL_PODS_SERVER_LIST": list.path,
+            "APPITOOL_PODS_OWN": libraries.filter { own.contains($0.name) }.compactMap(\.pod).joined(separator: ","),
+        ], silent: true)
+        // It uses a library only when the server has it for Debug and for Release.
+        let complete = try libraries.filter { library in
+            guard server.contains(library.name), !own.contains(library.name), library.pod != nil else { return false }
+            let cache = try folder(of: library, in: clone).appendingPathComponent(".rnrepo-cache")
+            return ["Debug", "Release"].allSatisfy { name in
+                let files = try? FileManager.default.contentsOfDirectory(atPath: cache.appendingPathComponent(name).path)
+                return files?.contains { $0.hasSuffix(".xcframework") } == true
+            }
+        }.compactMap(\.pod)
+        return PrebuildServer.read(list).filter { complete.contains($0.library) }
     }
 
     /// Puts the files where rnrepo's plugin looks for what it has downloaded before.
-    func place(_ units: [PrebuildUnit], libraries: [ReactNativePrebuilds.Library], clone: ProjectClone) async throws {
+    func place(
+        _ units: [PrebuildUnit], server: Set<String>, libraries: [ReactNativePrebuilds.Library], clone: ProjectClone
+    ) async throws {
         let fm = FileManager.default
         guard let root = clone.url(of: project.root) else { throw CommandError("The clone of the project is incomplete.") }
         for library in libraries where library.pod != nil {
@@ -237,32 +257,56 @@ struct IOSPrebuilds {
             try? fm.removeItem(at: resources)
             try fm.copyItem(at: release, to: target.appendingPathComponent(".rnrepo-cache/Debug"))
         }
-        // Otherwise rnrepo looks for the others on its own server.
-        let used = Set(units.map(\.name))
+        // rnrepo looks for all others on its server.
+        let used = Set(units.map(\.name)).union(server)
         let others = libraries.filter { $0.pod != nil && !used.contains($0.name) }.map(\.name)
         let config = try RnrepoConfig(root: root)
         try config.leaving(others, toAppOn: Self.platform).write(to: config.url, options: .atomic)
     }
 
-    /// Loaded into CocoaPods. A prebuilt dynamic library has all its headers in its framework, and CocoaPods would link
-    /// the public ones a second time.
+    /// Loaded into CocoaPods. A prebuilt dynamic library of ours has all its headers in its framework, and CocoaPods
+    /// would link the public ones a second time. It also notes what rnrepo's plugin takes from its server.
     static let hook = #"""
     module AppitoolPrebuilds
       def run_podfile_pre_install_hooks
         pod_targets.each do |target|
-          next if target.should_build? || !DYNAMIC.include?(target.name)
+          next if target.should_build? || !DYNAMIC.include?(target.name) || !OWN.include?(target.name)
           target.root_spec.attributes_hash.delete('public_header_files')
         end
         super
       end
       DYNAMIC = ['NitroModules'].freeze
+      OWN = ENV['APPITOOL_PODS_OWN'].to_s.split(',').freeze
     end
-    TracePoint.new(:end) do |point|
-      if point.self.is_a?(Class) && point.self.name == 'Pod::Installer' && point.self.method_defined?(:install!)
-        point.self.prepend(AppitoolPrebuilds)
-        point.disable
+    module AppitoolServerList
+      def download_file(spec)
+        path = super
+        if path
+          require 'digest'
+          require 'json'
+          uri = build_artifact_url(spec)
+          line = JSON.generate(library: spec[:package], name: File.basename(uri), sha256: Digest::SHA256.file(path).hexdigest, uri: uri)
+          File.open(ENV['APPITOOL_PODS_SERVER_LIST'], 'a') { |file| file.syswrite(line + "\n") }
+        end
+        path
       end
-    end.enable
+    end
+    added = []
+    trace = TracePoint.new(:end) do |point|
+      next unless point.self.is_a?(Class)
+      case point.self.name
+      when 'Pod::Installer'
+        if !added.include?(:installer) && point.self.method_defined?(:install!)
+          point.self.prepend(AppitoolPrebuilds)
+          added << :installer
+        end
+      when 'CocoapodsRnrepo::Downloader'
+        point.self.singleton_class.prepend(AppitoolServerList)
+        added << :server
+      end
+      trace.disable if added.length == 2
+    end
+    trace.enable
     """#
 
     /// Runs `pod install`, with Bundler when the project has a Gemfile and its gems are installed.

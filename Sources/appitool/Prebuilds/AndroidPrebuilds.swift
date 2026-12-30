@@ -240,14 +240,17 @@ struct AndroidPrebuilds {
         let environment: [String: String]
         /// File names without extension.
         let files: [String]
+        /// Our files.
         let dependencies: [BuildProvenance.PrebuiltFile]
+        /// Written by the script: what comes from rnrepo's server.
+        let serverFiles: URL
     }
 
-    /// Prepares an app build. `restorer` undoes everything after it.
-    /// - Returns: `nil` when no file can be used.
-    func overlay(_ units: [PrebuildUnit], work: URL, restorer: TemporaryFileRestorer) throws -> Overlay? {
+    /// Prepares an app build: our files first, then those of rnrepo's server, and the source of the others.
+    /// `restorer` undoes everything after it.
+    /// - Parameter server: the libraries rnrepo's server may supply.
+    func overlay(_ units: [PrebuildUnit], server: Set<String>, work: URL, restorer: TemporaryFileRestorer) throws -> Overlay {
         let reused = folder.usable(units)
-        guard !reused.isEmpty else { return nil }
         let files = reused.map(\.fileName)
         let dependencies = try folder.dependencies(files)
 
@@ -257,8 +260,8 @@ struct AndroidPrebuilds {
         let script = work.appendingPathComponent("use.gradle")
         try Self.useScript.write(to: script, atomically: true, encoding: .utf8)
 
-        // Otherwise rnrepo looks for the others on its own server.
-        let others = Set(units.map(\.name)).subtracting(reused.map(\.name)).sorted()
+        // rnrepo looks for all others on its server.
+        let others = Set(units.map(\.name)).subtracting(reused.map(\.name)).subtracting(server).sorted()
         if !others.isEmpty {
             let config = try RnrepoConfig(root: project.root)
             let content = try config.leaving(others, toAppOn: Self.platform)
@@ -267,7 +270,7 @@ struct AndroidPrebuilds {
         }
         return Overlay(
             flags: ["--init-script", script.path], environment: [Self.environmentKey: work.path], files: files,
-            dependencies: dependencies
+            dependencies: dependencies, serverFiles: work.appendingPathComponent("server.jsonl")
         )
     }
 
@@ -288,7 +291,7 @@ struct AndroidPrebuilds {
       def names = packages.collect { it.parentFile.parentFile.name }.unique()
       app.rootProject.allprojects { project ->
         project.repositories {
-          maven {
+          if (names) maven {
             url = repository.toURI()
             content { names.each { includeModule('org.rnrepo.public', it) } }
           }
@@ -312,12 +315,40 @@ struct AndroidPrebuilds {
         folder.mkdirs()
         new File(folder, file.name).createNewFile()
       }
+      // It still asks the server for other variants and revisions of a library in the cache, and would then want those
+      // from our folder. So questions about ours fail, which it takes for a no.
+      def proxies = ProxySelector.getDefault()
+      ProxySelector.setDefault(new ProxySelector() {
+        List<Proxy> select(URI uri) {
+          if (names.any { uri.path?.contains("/org/rnrepo/public/${it}/") }) throw new IllegalArgumentException('prebuilt by appitool')
+          proxies == null ? [Proxy.NO_PROXY] : proxies.select(uri)
+        }
+        void connectFailed(URI uri, SocketAddress address, IOException error) { proxies?.connectFailed(uri, address, error) }
+      })
       def realHome = System.getProperty('user.home')
       System.setProperty('user.home', home.path)
       try {
         app.apply plugin: 'org.rnrepo.tools.prebuilds-plugin'
       } finally {
         System.setProperty('user.home', realHome)
+        ProxySelector.setDefault(proxies)
+      }
+
+      // The libraries the server had.
+      app.afterEvaluate {
+        def others = app.configurations.implementation.dependencies.findAll { it.group == 'org.rnrepo.public' && !names.contains(it.name) }
+        if (!others) return
+        def configuration = app.configurations.detachedConfiguration(others.collect { it.copy() } as org.gradle.api.artifacts.Dependency[])
+        configuration.transitive = false
+        def list = new File(work, 'server.jsonl')
+        configuration.resolvedConfiguration.resolvedArtifacts.each {
+          def id = it.moduleVersion.id
+          def digest = java.security.MessageDigest.getInstance('SHA-256').digest(it.file.bytes).encodeHex()
+          list << groovy.json.JsonOutput.toJson([
+            library: id.name, name: it.file.name, sha256: digest.toString(),
+            uri: "https://packages.rnrepo.org/releases/org/rnrepo/public/${id.name}/${id.version}/${it.file.name}".toString(),
+          ]) + '\n'
+        }
       }
     } }
     """#

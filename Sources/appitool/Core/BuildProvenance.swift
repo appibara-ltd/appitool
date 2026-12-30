@@ -34,6 +34,8 @@ struct BuildProvenance: Sendable, Equatable {
     struct PrebuiltFile: Sendable, Equatable {
         let name: String
         let sha256: String
+        /// Where it was downloaded from, for a file of rnrepo's server.
+        var uri: String?
     }
 
     /// Who ran the build (`runDetails`).
@@ -87,7 +89,11 @@ struct BuildProvenance: Sendable, Equatable {
                     "resolvedDependencies": [
                         ["uri": sourceURI, "digest": ["gitCommit": source.commit]],
                         appitool,
-                    ] + prebuiltFiles.map { ["name": $0.name, "digest": ["sha256": $0.sha256]] },
+                    ] + prebuiltFiles.map { file in
+                        var entry: [String: Any] = ["name": file.name, "digest": ["sha256": file.sha256]]
+                        entry["uri"] = file.uri
+                        return entry
+                    },
                 ],
                 "runDetails": [
                     "builder": ["id": run.builderId],

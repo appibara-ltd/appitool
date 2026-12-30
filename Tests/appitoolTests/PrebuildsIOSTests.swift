@@ -91,10 +91,10 @@ struct PrebuildsIOSTests {
     }
     #endif
 
-    @Test("Stored files go where rnrepo looks for them, old ones go away, and the others stay with the app")
+    @Test("Stored files go where rnrepo looks for them, old ones go away, and the others stay with the app unless the server may have them")
     func place() async throws {
         let sample = try SampleProject()
-        for name in ["zip", "screens"] { try sample.write("node_modules/\(name)/.rnrepo-cache/Release/Old.xcframework/a", "") }
+        for name in ["zip", "screens", "worklets"] { try sample.write("node_modules/\(name)/.rnrepo-cache/Release/Old.xcframework/a", "") }
         try sample.write("made/New.xcframework/a", "new")
         try sample.write("made/resources/Fonts.bundle/f", "font")
         let packed = try await ProcessRunner.run(
@@ -108,16 +108,16 @@ struct PrebuildsIOSTests {
         let prebuilds = AppitoolPaths.$testRoot.withValue(sample.root.appendingPathComponent("appitool")) { IOSPrebuilds(project: project) }
         let unit = PrebuildUnit(name: "zip", version: "1.0.0", inputs: [], skipReason: nil)
         try prebuilds.folder.store(sample.root.appendingPathComponent("a.zip"), for: unit)
-        let libraries = ["zip", "screens"].map {
+        let libraries = ["zip", "screens", "worklets"].map {
             ReactNativePrebuilds.Library(name: $0, folder: sample.root.appendingPathComponent("node_modules/\($0)"), pod: $0, isAndroid: true)
         }
         let clone = try ProjectClone(of: sample.root, to: work)
-        try await prebuilds.place([unit], libraries: libraries, clone: clone)
+        try await prebuilds.place([unit], server: ["worklets"], libraries: libraries, clone: clone)
 
         for path in ["Release", "Debug"].map({ ".rnrepo-cache/\($0)/New.xcframework/a" }) + ["Fonts.bundle/f"] {
             #expect(exists("node_modules/zip/\(path)", in: clone.folder), "\(path)")
         }
-        for path in ["zip/.rnrepo-cache/Release/Old.xcframework", "zip/.rnrepo-cache/Debug/resources", "screens/.rnrepo-cache"] {
+        for path in ["zip/.rnrepo-cache/Release/Old.xcframework", "zip/.rnrepo-cache/Debug/resources", "screens/.rnrepo-cache", "worklets/.rnrepo-cache"] {
             #expect(!exists("node_modules/\(path)", in: clone.folder), "\(path)")
         }
         #expect(try RnrepoConfig(root: clone.folder).list(.deny, .ios) == ["firebase", "screens"])

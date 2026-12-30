@@ -31,7 +31,7 @@ Artifacts are written under `~/.appitool/ios/<BundleId>/build/<version>_<build>[
 | `--simulator` | `false` | Build a `.app` for the iOS Simulator (`xcodebuild build -sdk iphonesimulator`, signed to run locally) instead of an archive and IPA. Cannot be used with `--skip-build-archive` or `--skip-package-ipa`. See [Simulator builds](#simulator-builds). |
 | `--simulator-signing <local\|development>` | `local` | How `--simulator` signs the app. `local` signs ad hoc; `development` signs with the Apple Development certificate in the keychain (or `--codesigning-identity`) and `--team-id`. Only with `--simulator`. |
 | `--clean` | `false` | Clean build folder before building. |
-| `--prebuilds` | `false` | Use the React Native libraries that [`prebuilds build`](/commands/prebuilds#appitool-prebuilds-build) compiled. Missing ones are compiled with the app. Prepare them with the same `-c` (and `--flavor` on Android). |
+| `--prebuilds` | `false` | Use the React Native libraries that [`prebuilds build`](/commands/prebuilds#appitool-prebuilds-build) compiled. Missing ones come from [rnrepo's server](/commands/prebuilds#using-the-libraries) if it has them, and are compiled with the app if not. Prepare them with the same `-c` (and `--flavor` on Android). |
 | `--compilation-cache` | `false` | Keep Xcode's compiled files and reuse them in later builds. Needs Xcode 26 or later. See [Compilation cache](#compilation-cache). |
 | `--skip-build-archive` | `false` | Skip compiling `.xcarchive` and export an IPA from the latest `.xcarchive` found under `~/.appitool/ios/<BundleId>/build/`. |
 | `--skip-package-ipa` | `false` | Only compile `.xcarchive` and skip IPA packaging. |
@@ -50,7 +50,7 @@ Plus [`AppleCredentialsOptions`](/commands/overview#applecredentialsoptions) (`-
 
 ### Prebuilt React Native libraries
 
-`--prebuilds` uses the libraries that [`prebuilds build`](/commands/prebuilds) compiled, and compiles only the missing ones with the app. The app is built in a [temporary clone](/commands/prebuilds#ios-app-builds), so your project and its pods don't change. The libraries must be compiled for the same [configuration](/commands/prebuilds#configurations-and-flavors). It can't be used with `--skip-build-archive`.
+`--prebuilds` uses the libraries that [`prebuilds build`](/commands/prebuilds) compiled. Missing ones come from [rnrepo's server](/commands/prebuilds#using-the-libraries) if it has them, and are compiled with the app if not. The app is built in a [temporary clone](/commands/prebuilds#ios-app-builds), so your project and its pods don't change. The libraries must be compiled for the same [configuration](/commands/prebuilds#configurations-and-flavors). It can't be used with `--skip-build-archive`.
 
 ### Compilation cache
 
@@ -133,7 +133,7 @@ Artifacts are written under `~/.appitool/android/<PackageName>/build/<version>_<
 | `--key-password <pass>` | `ANDROID_KEY_PASSWORD` | Key password. |
 | `--gradle-opts <opts>` | — | Custom JVM options passed via `GRADLE_OPTS` (automatically appends `-Dorg.gradle.daemon=false` if omitted). |
 | `--max-workers <n>` | `ANDROID_MAX_WORKERS`, else Gradle's default (CPU cores) | Maximum parallel Gradle workers, passed as Gradle `--max-workers`. Lower it (e.g. `2`) when a small CI runner runs out of memory; overrides `org.gradle.workers.max`. Must be at least `1`. |
-| `--prebuilds` | `false` | Use the React Native libraries that [`prebuilds build`](/commands/prebuilds#appitool-prebuilds-build) compiled. Missing ones are compiled with the app. Prepare them with the same `-c` (and `--flavor` on Android). |
+| `--prebuilds` | `false` | Use the React Native libraries that [`prebuilds build`](/commands/prebuilds#appitool-prebuilds-build) compiled. Missing ones come from [rnrepo's server](/commands/prebuilds#using-the-libraries) if it has them, and are compiled with the app if not. Prepare them with the same `-c` (and `--flavor` on Android). |
 | `--match` | `false` | Fetch signing keystore from Match Git repository. |
 
 Plus [`MatchStorageOptions`](/commands/overview#matchstorageoptions).

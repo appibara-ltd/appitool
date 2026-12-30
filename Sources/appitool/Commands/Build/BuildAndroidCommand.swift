@@ -66,7 +66,7 @@ struct BuildAndroidCommand: BaseCommand {
 
     @OptionGroup var matchOptions: MatchStorageOptions
 
-    static let prebuildsHelp: ArgumentHelp = "Use the React Native libraries that 'prebuilds build' compiled. Missing ones are compiled with the app."
+    static let prebuildsHelp: ArgumentHelp = "Use the React Native libraries that 'prebuilds build' compiled. Missing ones come from rnrepo's server if it has them, and are compiled with the app if not."
 
     static let maxWorkersHelp: ArgumentHelp = "Maximum parallel Gradle workers (Gradle --max-workers), e.g. 2 to limit memory on small CI runners. Defaults to ANDROID_MAX_WORKERS in .env, else Gradle's default (CPU cores)."
 
