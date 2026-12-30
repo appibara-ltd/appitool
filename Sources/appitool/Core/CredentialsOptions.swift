@@ -208,6 +208,7 @@ extension NotifyTask.KokonoFormat: ExpressibleByArgument {}
 struct KokonoConnection: Equatable, Sendable {
     /// `https://…?token=<token>`, or nil if none is configured.
     let url: String?
+    /// One key, or several separated by commas.
     let publicKey: String?
     let format: NotifyTask.KokonoFormat
 
@@ -270,7 +271,7 @@ struct NotificationOptions: ParsableArguments, Sendable {
     @Option(name: .long, help: "Token of a KokoNo connection, instead of its URL (defaults to KOKONO_TOKEN in .env, which takes precedence over KOKONO_URL).")
     var kokonoToken: String?
 
-    @Option(name: .long, help: "Optional KokoNo public key for end-to-end (E2E) encryption (defaults to KOKONO_E2E_PUBLIC_KEY in .env).")
+    @Option(name: .long, help: "KokoNo public key for end-to-end (E2E) encryption: the connection's own key, or the keys of its devices separated by commas (defaults to KOKONO_E2E_PUBLIC_KEY in .env).")
     var kokonoPublicKey: String?
 
     @Option(name: .long, help: "Format of KokoNo requests (defaults to KOKONO_FORMAT in .env, then protobuf).")

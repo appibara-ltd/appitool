@@ -17,6 +17,7 @@ struct KokonoCommand: BaseCommand {
           appitool kokono -m "Done" --format json
           appitool kokono -m "Build failed" --status failure --image ./screenshot.png
           appitool kokono -m "Production is down" --status failure --critical
+          appitool kokono -m "**Nightly** build: [log](https://ci.example.com/7)" --markdown
         """
     )
 
@@ -37,7 +38,7 @@ struct KokonoCommand: BaseCommand {
     @Option(name: .long, help: "Token of a KokoNo connection, instead of its URL (defaults to KOKONO_TOKEN in .env, which takes precedence over KOKONO_URL).")
     var token: String?
 
-    @Option(name: .long, help: "Optional KokoNo public key for end-to-end (E2E) encryption (defaults to KOKONO_E2E_PUBLIC_KEY in .env).")
+    @Option(name: .long, help: "KokoNo public key for end-to-end (E2E) encryption: the connection's own key, or the keys of its devices separated by commas (defaults to KOKONO_E2E_PUBLIC_KEY in .env).")
     var e2e: String?
 
     @Option(name: .long, help: "Request format (defaults to KOKONO_FORMAT in .env, then protobuf).")
@@ -48,6 +49,12 @@ struct KokonoCommand: BaseCommand {
 
     @Flag(name: .long, help: "Critical alert: makes a sound even on a silent device, if its owner allows that in the KokoNo app. The owner of the connection needs KokoNo Pro.")
     var critical = false
+
+    @Flag(name: .long, help: "The title and message are Markdown, which the KokoNo app shows formatted. Notifications show the text without the marks.")
+    var markdown = false
+
+    @Option(name: .long, help: "A website that opens when the notification is tapped, starting with https:// or http://. Up to 500 characters.")
+    var link: String?
 
     func execute() async throws {
         let connection = try KokonoConnection.resolve(url: url, token: token, publicKey: e2e, format: format)
@@ -75,7 +82,9 @@ struct KokonoCommand: BaseCommand {
                 kokonoPublicKey: connection.publicKey,
                 kokonoFormat: connection.format,
                 kokonoPhoto: photo,
-                kokonoCritical: critical
+                kokonoCritical: critical,
+                kokonoMarkdown: markdown,
+                kokonoLink: link
             ))
             Log("🟢 KokoNo notification sent successfully.".bold)
         } catch {

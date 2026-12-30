@@ -415,6 +415,33 @@ struct KokonoCommandCoverageTests {
         #expect(body.suffix(2) == Data([8 << 3, 1]))
     }
 
+    @Test("--markdown is sent in every format, and left out otherwise")
+    func markdown() async throws {
+        let answer = try KokonoPushResponse.with { $0.success = true }.serializedData()
+        let router = StubRouter().on("POST", "json.test", .ok(#"{"success":true}"#)).on("POST", "protobuf.test", .protobuf(200, answer))
+        for encryption in [[], ["--e2e", devices().publicKeys[0]], ["--e2e", devices().publicKeys.joined(separator: ",")]] {
+            let json = ["-m", "**x**", "--url", "https://json.test?token=tok", "--format", "json"] + encryption
+            try await run(router, json)
+            #expect(try #require(router.log.requests.last).json()["markdown"] == nil)
+            try await run(router, json + ["--markdown"])
+            #expect(try #require(router.log.requests.last).json()["markdown"] as? Int == 1)
+
+            let protobuf = ["-m", "**x**", "--url", "https://protobuf.test?token=tok"] + encryption
+            try await run(router, protobuf)
+            #expect(try !KokonoPushRequest(serializedBytes: try #require(router.log.requests.last?.body)).markdown)
+            try await run(router, protobuf + ["--markdown"])
+            #expect(try KokonoPushRequest(serializedBytes: try #require(router.log.requests.last?.body)).markdown)
+
+            try await withFile(Self.gif) { try await run(router, json + ["--markdown", "--image", $0]) }
+            let field = try formParts(try #require(router.log.requests.last)).first { $0.name == "markdown" }
+            #expect(field?.value == Data("1".utf8))
+        }
+        // The server reads field 11.
+        try await run(router, ["-m", "x", "--url", "https://protobuf.test?token=tok", "--markdown"])
+        let body = try #require(router.log.requests.last?.body)
+        #expect(body.suffix(2) == Data([11 << 3, 1]))
+    }
+
     @Test("Reads the warning of both formats")
     func warnings() throws {
         let json = Data(#"{"success":true,"warning":"Needs Pro"}"#.utf8)
@@ -476,7 +503,7 @@ struct KokonoCommandCoverageTests {
         // The longest text, in letters that take the most bytes.
         let message = String(repeating: "あ", count: 2048)
         try await withFile(Self.gif) { path in
-            try await run(router, ["-m", message, "--title", String(repeating: "あ", count: 100), "--url", "https://kokono.test?token=\(String(repeating: "t", count: 43))", "--e2e", publicKey, "--image", path, "--critical"])
+            try await run(router, ["-m", message, "--title", String(repeating: "あ", count: 100), "--url", "https://kokono.test?token=\(String(repeating: "t", count: 43))", "--e2e", publicKey, "--image", path, "--critical", "--link", "https://a.test/" + String(repeating: "x", count: 480)])
         }
         let request = try #require(router.log.requests.first)
         let parts = try formParts(request)
@@ -503,6 +530,191 @@ struct KokonoCommandCoverageTests {
         // The server takes at most this much besides an encrypted photo.
         let body = try #require(request.body)
         #expect(body.count - file.count <= 10_000)
+    }
+
+    /// Two devices, and their public keys as the option takes them.
+    private func devices() -> (keys: [Curve25519.KeyAgreement.PrivateKey], publicKeys: [String]) {
+        let keys = [Curve25519.KeyAgreement.PrivateKey(), Curve25519.KeyAgreement.PrivateKey()]
+        return (keys, keys.map { $0.publicKey.rawRepresentation.base64EncodedString() })
+    }
+
+    private func payload(_ fields: Any?) throws -> KokonoEncryptedPayload {
+        let fields = try #require(fields as? [String: String])
+        return .with {
+            $0.key = fields["key"] ?? ""
+            $0.iv = fields["iv"] ?? ""
+            $0.ciphertext = fields["ciphertext"] ?? ""
+            $0.tag = fields["tag"] ?? ""
+        }
+    }
+
+    @Test("--link is sent in every format, encrypted like the message", arguments: ["json", "protobuf", "image"])
+    func link(format: String) async throws {
+        let answer = try KokonoPushResponse.with { $0.success = true }.serializedData()
+        let router = StubRouter().on("POST", "kokono.test", format == "protobuf" ? .protobuf(200, answer) : .ok(#"{"success":true}"#))
+        let link = "https://ci.example.com/7?a=1&b=2"
+        let (keys, publicKeys) = devices()
+
+        func send(_ link: String, to publicKeys: [String]) async throws -> StubRequest {
+            let arguments = ["-m", "Hi", "--url", "https://kokono.test?token=tok", "--link", link]
+                + (publicKeys.isEmpty ? [] : ["--e2e", publicKeys.joined(separator: ",")])
+            if format == "image" {
+                try await withFile(Self.gif) { try await run(router, arguments + ["--image", $0]) }
+            } else {
+                try await run(router, arguments + ["--format", format])
+            }
+            return try #require(router.log.requests.last)
+        }
+        /// The fields that are not Protobuf, with JSON texts parsed.
+        func fields(_ request: StubRequest) throws -> [String: Any] {
+            guard format == "image" else { return request.json() }
+            return Dictionary(uniqueKeysWithValues: try formParts(request).map { part in
+                (part.name, (try? JSONSerialization.jsonObject(with: part.value)) ?? String(decoding: part.value, as: UTF8.self))
+            })
+        }
+
+        let plain = try await send(link, to: [])
+        let single = try await send(link, to: [publicKeys[0]])
+        let several = try await send(link, to: publicKeys)
+        // Sent without a link that cannot be opened.
+        var others: [StubRequest] = []
+        for wrong in ["kokono://x", "ci.example.com", "", "https://a.test/" + String(repeating: "x", count: 500)] {
+            others.append(try await send(wrong, to: []))
+        }
+        if format == "protobuf" {
+            func read(_ request: StubRequest) throws -> KokonoPushRequest { try .init(serializedBytes: try #require(request.body)) }
+            #expect(try read(plain).urlPayload == .urlString(link))
+            #expect(try decrypt(read(single).urlEncrypted, with: keys[0]) == link)
+            for (copy, key) in zip(try read(several).copies, keys) { #expect(try decrypt(copy.url, with: key) == link) }
+            for other in others { #expect(try read(other).urlPayload == nil && read(other).messageString == "Hi") }
+        } else {
+            #expect(try fields(plain)["url"] as? String == link)
+            #expect(try decrypt(payload(fields(single)["url"]), with: keys[0]) == link)
+            let copies = try #require(try fields(several)["copies"] as? [[String: Any]])
+            #expect(copies.count == 2)
+            for (copy, key) in zip(copies, keys) { #expect(try decrypt(payload(copy["url"]), with: key) == link) }
+            for other in others { #expect(try fields(other)["url"] == nil && fields(other)["message"] as? String == "Hi") }
+        }
+    }
+
+    @Test("Several public keys give each device its own copy, in every format")
+    func copies() async throws {
+        let answer = try KokonoPushResponse.with { $0.success = true }.serializedData()
+        let router = StubRouter().on("POST", "json.test", .ok(#"{"success":true}"#)).on("POST", "protobuf.test", .protobuf(200, answer))
+        let (keys, publicKeys) = devices()
+        // Spaces, line breaks, empty parts and repeated keys do not matter.
+        let option = " \(publicKeys[0]) ,\n\(publicKeys[1]),,\(publicKeys[0]),"
+
+        try await run(router, ["-m", "Secret", "--title", "T", "--url", "https://protobuf.test?token=tok", "--e2e", option, "--critical"])
+        let request = try KokonoPushRequest(serializedBytes: try #require(router.log.requests.last?.body))
+        #expect(request.token == "tok" && request.critical)
+        #expect(request.encrypted == 0 && request.titlePayload == nil && request.messagePayload == nil)
+        #expect(request.copies.map(\.to) == publicKeys)
+        for (copy, key) in zip(request.copies, keys) {
+            #expect(try decrypt(copy.title, with: key) == "T")
+            #expect(try decrypt(copy.message, with: key) == "Secret")
+        }
+        #expect(throws: (any Error).self) { try decrypt(request.copies[0].message, with: keys[1]) }
+
+        try await run(router, ["-m", "Secret", "--title", "T", "--url", "https://json.test?token=tok", "--e2e", option, "--format", "json"])
+        let json = try #require(router.log.requests.last).json()
+        #expect(Set(json.keys) == ["token", "copies"])
+        let copies = try #require(json["copies"] as? [[String: Any]])
+        #expect(copies.map { $0["to"] as? String } == publicKeys)
+        for (copy, key) in zip(copies, keys) {
+            #expect(try decrypt(payload(copy["title"]), with: key) == "T")
+            #expect(try decrypt(payload(copy["message"]), with: key) == "Secret")
+        }
+    }
+
+    @Test("--image with several public keys sends one photo, whose key is in every copy")
+    func copiesWithImage() async throws {
+        let router = StubRouter().on("POST", "kokono.test", .ok(#"{"success":true}"#))
+        let (keys, publicKeys) = devices()
+        try await withFile(Self.gif) { path in
+            try await run(router, ["-m", "Secret", "--url", "https://kokono.test?token=tok", "--e2e", publicKeys.joined(separator: ","), "--image", path])
+        }
+        let parts = try formParts(try #require(router.log.requests.first))
+        #expect(parts.map(\.name) == ["token", "copies", "image_proof", "image"])
+        let copies = try #require(try JSONSerialization.jsonObject(with: parts[1].value) as? [[String: Any]])
+        #expect(copies.map { $0["to"] as? String } == publicKeys)
+        for (copy, key) in zip(copies, keys) {
+            #expect(try decrypt(payload(copy["message"]), with: key) == "Secret")
+            let photoKey = try #require(Data(base64Encoded: try decrypt(payload(copy["image_key"]), with: key) ?? ""))
+            #expect(try AES.GCM.open(AES.GCM.SealedBox(combined: parts[3].value), using: SymmetricKey(data: photoKey)) == Self.gif)
+        }
+    }
+
+    @Test("Copies that are too large for one request are split, and every device gets one", arguments: ["json", "protobuf", "image"])
+    func splitCopies(format: String) async throws {
+        let publicKeys = (0..<150).map { _ in Curve25519.KeyAgreement.PrivateKey().publicKey.rawRepresentation.base64EncodedString() }
+        func answer(_ warning: String) throws -> StubResponse {
+            guard format == "protobuf" else { return .ok(#"{"success":true,"warning":"\#(warning)"}"#) }
+            return .protobuf(200, try KokonoPushResponse.with { $0.success = true; $0.warning = warning }.serializedData())
+        }
+        func noCopy() throws -> StubResponse {
+            guard format == "protobuf" else { return .status(409, #"{"error":"No copy"}"#) }
+            return .protobuf(409, try KokonoPushResponse.with { $0.error = "No copy" }.serializedData())
+        }
+        let arguments = ["-m", String(repeating: "x", count: 2048), "--url", "https://kokono.test?token=tok", "--critical", "--e2e", publicKeys.joined(separator: ",")]
+            + (format == "protobuf" ? [] : ["--format", "json"])
+        func send(_ router: StubRouter) async throws {
+            guard format == "image" else { return try await run(router, arguments) }
+            try await withFile(Self.gif) { try await run(router, arguments + ["--image", $0]) }
+        }
+        func recipients(_ request: StubRequest) throws -> [String] {
+            let body = try #require(request.body)
+            #expect(body.count <= 300_000)
+            switch format {
+            case "protobuf":
+                let message = try KokonoPushRequest(serializedBytes: body)
+                #expect(message.token == "tok" && message.critical)
+                return message.copies.map(\.to)
+            case "json":
+                #expect(request.json()["critical"] as? Int == 1)
+                return try #require(request.json()["copies"] as? [[String: Any]]).compactMap { $0["to"] as? String }
+            default:
+                let parts = try formParts(request)
+                #expect(parts.last?.name == "image")
+                let copies = try #require(parts.first { $0.name == "copies" }).value
+                return try #require(try JSONSerialization.jsonObject(with: copies) as? [[String: Any]]).compactMap { $0["to"] as? String }
+            }
+        }
+
+        let router = StubRouter().on("POST", "kokono.test", try answer("Not sent to devices without a copy: get the keys before each message"))
+        try await send(router)
+        #expect(router.log.requests.count > 1)
+        #expect(try router.log.requests.flatMap(recipients) == publicKeys)
+
+        // Keys that are no longer in use do not matter if others are.
+        try await send(StubRouter().on("POST", "kokono.test", try noCopy(), try answer("")))
+        let none = await #expect(throws: (any Error).self) {
+            try await send(StubRouter().on("POST", "kokono.test", try noCopy()))
+        }
+        #expect(none?.localizedDescription.contains("409") == true)
+
+        // The others still get it.
+        let partly = StubRouter().on("POST", "kokono.test", .status(500, "Down"), try answer(""))
+        let error = await #expect(throws: (any Error).self) { try await send(partly) }
+        #expect(partly.log.requests.count == router.log.requests.count)
+        #expect(error?.localizedDescription.contains("1 of \(router.log.requests.count) requests failed") == true)
+    }
+
+    @Test("One key with a comma is still one key, and wrong keys stop the notification")
+    func publicKeyList() async throws {
+        let (_, publicKeys) = devices()
+        #expect(try NotifyTask.kokonoPublicKeys(nil).isEmpty)
+        #expect(try NotifyTask.kokonoPublicKeys("").isEmpty)
+        #expect(try NotifyTask.kokonoPublicKeys("\(publicKeys[0]), ") == [publicKeys[0]])
+        // Must not be sent readable.
+        let router = StubRouter()
+        for (option, reason) in [(" , ", "no key"), ("\(publicKeys[0]),wrong!", "Key 2 of 2")] {
+            let error = await #expect(throws: CommandError.self) {
+                try await run(router, ["-m", "x", "--url", "https://kokono.test?token=tok", "--e2e", option])
+            }
+            #expect(error?.localizedDescription.contains(reason) == true)
+        }
+        #expect(router.log.count == 0)
     }
 
     @Test("--image sends a link as text")

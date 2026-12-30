@@ -14,9 +14,18 @@ message EncryptedPayload {
   string tag = 4;
 }
 
+// The notification as only one device can read it.
+message EncryptedCopy {
+  // The public key of the device.
+  string to = 1;
+  EncryptedPayload title = 2;
+  EncryptedPayload message = 3;
+  EncryptedPayload url = 4;
+}
+
 message PushRequest {
   string token = 1;
-  // 1 if title and message are encrypted, else 0.
+  // 1 if title, message and url are encrypted, else 0.
   int32 encrypted = 2;
 
   oneof title_payload {
@@ -31,6 +40,17 @@ message PushRequest {
 
   // Asks devices to make a sound even when they are silent.
   bool critical = 8;
+
+  // A website that opens when the notification is tapped.
+  oneof url_payload {
+    string url_string = 9;
+    EncryptedPayload url_encrypted = 10;
+  }
+  // The title and message are Markdown.
+  bool markdown = 11;
+
+  // Instead of title, message and url: one copy for each device. The other devices get nothing.
+  repeated EncryptedCopy copies = 12;
 }
 
 message PushResponse {

@@ -39,54 +39,148 @@ nonisolated struct KokonoEncryptedPayload: Sendable {
   init() {}
 }
 
-nonisolated struct KokonoPushRequest: Sendable {
+/// The notification as only one device can read it.
+nonisolated struct KokonoEncryptedCopy: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  var token: String = String()
+  /// The public key of the device.
+  var to: String = String()
 
-  /// 1 if title and message are encrypted, else 0.
-  var encrypted: Int32 = 0
+  var title: KokonoEncryptedPayload {
+    get {_title ?? KokonoEncryptedPayload()}
+    set {_title = newValue}
+  }
+  /// Returns true if `title` has been explicitly set.
+  var hasTitle: Bool {self._title != nil}
+  /// Clears the value of `title`. Subsequent reads from it will return its default value.
+  mutating func clearTitle() {self._title = nil}
 
-  var titlePayload: KokonoPushRequest.OneOf_TitlePayload? = nil
+  var message: KokonoEncryptedPayload {
+    get {_message ?? KokonoEncryptedPayload()}
+    set {_message = newValue}
+  }
+  /// Returns true if `message` has been explicitly set.
+  var hasMessage: Bool {self._message != nil}
+  /// Clears the value of `message`. Subsequent reads from it will return its default value.
+  mutating func clearMessage() {self._message = nil}
+
+  var url: KokonoEncryptedPayload {
+    get {_url ?? KokonoEncryptedPayload()}
+    set {_url = newValue}
+  }
+  /// Returns true if `url` has been explicitly set.
+  var hasURL: Bool {self._url != nil}
+  /// Clears the value of `url`. Subsequent reads from it will return its default value.
+  mutating func clearURL() {self._url = nil}
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+
+  fileprivate var _title: KokonoEncryptedPayload? = nil
+  fileprivate var _message: KokonoEncryptedPayload? = nil
+  fileprivate var _url: KokonoEncryptedPayload? = nil
+}
+
+nonisolated struct KokonoPushRequest: @unchecked Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var token: String {
+    get {_storage._token}
+    set {_uniqueStorage()._token = newValue}
+  }
+
+  /// 1 if title, message and url are encrypted, else 0.
+  var encrypted: Int32 {
+    get {_storage._encrypted}
+    set {_uniqueStorage()._encrypted = newValue}
+  }
+
+  var titlePayload: OneOf_TitlePayload? {
+    get {return _storage._titlePayload}
+    set {_uniqueStorage()._titlePayload = newValue}
+  }
 
   var titleString: String {
     get {
-      if case .titleString(let v)? = titlePayload {return v}
+      if case .titleString(let v)? = _storage._titlePayload {return v}
       return String()
     }
-    set {titlePayload = .titleString(newValue)}
+    set {_uniqueStorage()._titlePayload = .titleString(newValue)}
   }
 
   var titleEncrypted: KokonoEncryptedPayload {
     get {
-      if case .titleEncrypted(let v)? = titlePayload {return v}
+      if case .titleEncrypted(let v)? = _storage._titlePayload {return v}
       return KokonoEncryptedPayload()
     }
-    set {titlePayload = .titleEncrypted(newValue)}
+    set {_uniqueStorage()._titlePayload = .titleEncrypted(newValue)}
   }
 
-  var messagePayload: KokonoPushRequest.OneOf_MessagePayload? = nil
+  var messagePayload: OneOf_MessagePayload? {
+    get {return _storage._messagePayload}
+    set {_uniqueStorage()._messagePayload = newValue}
+  }
 
   var messageString: String {
     get {
-      if case .messageString(let v)? = messagePayload {return v}
+      if case .messageString(let v)? = _storage._messagePayload {return v}
       return String()
     }
-    set {messagePayload = .messageString(newValue)}
+    set {_uniqueStorage()._messagePayload = .messageString(newValue)}
   }
 
   var messageEncrypted: KokonoEncryptedPayload {
     get {
-      if case .messageEncrypted(let v)? = messagePayload {return v}
+      if case .messageEncrypted(let v)? = _storage._messagePayload {return v}
       return KokonoEncryptedPayload()
     }
-    set {messagePayload = .messageEncrypted(newValue)}
+    set {_uniqueStorage()._messagePayload = .messageEncrypted(newValue)}
   }
 
   /// Asks devices to make a sound even when they are silent.
-  var critical: Bool = false
+  var critical: Bool {
+    get {_storage._critical}
+    set {_uniqueStorage()._critical = newValue}
+  }
+
+  /// A website that opens when the notification is tapped.
+  var urlPayload: OneOf_URLPayload? {
+    get {return _storage._urlPayload}
+    set {_uniqueStorage()._urlPayload = newValue}
+  }
+
+  var urlString: String {
+    get {
+      if case .urlString(let v)? = _storage._urlPayload {return v}
+      return String()
+    }
+    set {_uniqueStorage()._urlPayload = .urlString(newValue)}
+  }
+
+  var urlEncrypted: KokonoEncryptedPayload {
+    get {
+      if case .urlEncrypted(let v)? = _storage._urlPayload {return v}
+      return KokonoEncryptedPayload()
+    }
+    set {_uniqueStorage()._urlPayload = .urlEncrypted(newValue)}
+  }
+
+  /// The title and message are Markdown.
+  var markdown: Bool {
+    get {_storage._markdown}
+    set {_uniqueStorage()._markdown = newValue}
+  }
+
+  /// Instead of title, message and url: one copy for each device. The other devices get nothing.
+  var copies: [KokonoEncryptedCopy] {
+    get {_storage._copies}
+    set {_uniqueStorage()._copies = newValue}
+  }
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -102,7 +196,16 @@ nonisolated struct KokonoPushRequest: Sendable {
 
   }
 
+  /// A website that opens when the notification is tapped.
+  nonisolated enum OneOf_URLPayload: Equatable, Sendable {
+    case urlString(String)
+    case urlEncrypted(KokonoEncryptedPayload)
+
+  }
+
   init() {}
+
+  fileprivate var _storage = _StorageClass.defaultInstance
 }
 
 nonisolated struct KokonoPushResponse: Sendable {
@@ -170,9 +273,9 @@ nonisolated extension KokonoEncryptedPayload: SwiftProtobuf.Message, SwiftProtob
   }
 }
 
-nonisolated extension KokonoPushRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  static let protoMessageName: String = "PushRequest"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}token\0\u{1}encrypted\0\u{3}title_string\0\u{3}title_encrypted\0\u{3}message_string\0\u{3}message_encrypted\0\u{2}\u{2}critical\0")
+nonisolated extension KokonoEncryptedCopy: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = "EncryptedCopy"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}to\0\u{1}title\0\u{1}message\0\u{1}url\0")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -180,51 +283,10 @@ nonisolated extension KokonoPushRequest: SwiftProtobuf.Message, SwiftProtobuf._M
       // allocates stack space for every case branch when no optimizations are
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.token) }()
-      case 2: try { try decoder.decodeSingularInt32Field(value: &self.encrypted) }()
-      case 3: try {
-        var v: String?
-        try decoder.decodeSingularStringField(value: &v)
-        if let v = v {
-          if self.titlePayload != nil {try decoder.handleConflictingOneOf()}
-          self.titlePayload = .titleString(v)
-        }
-      }()
-      case 4: try {
-        var v: KokonoEncryptedPayload?
-        var hadOneofValue = false
-        if let current = self.titlePayload {
-          hadOneofValue = true
-          if case .titleEncrypted(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.titlePayload = .titleEncrypted(v)
-        }
-      }()
-      case 5: try {
-        var v: String?
-        try decoder.decodeSingularStringField(value: &v)
-        if let v = v {
-          if self.messagePayload != nil {try decoder.handleConflictingOneOf()}
-          self.messagePayload = .messageString(v)
-        }
-      }()
-      case 6: try {
-        var v: KokonoEncryptedPayload?
-        var hadOneofValue = false
-        if let current = self.messagePayload {
-          hadOneofValue = true
-          if case .messageEncrypted(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.messagePayload = .messageEncrypted(v)
-        }
-      }()
-      case 8: try { try decoder.decodeSingularBoolField(value: &self.critical) }()
+      case 1: try { try decoder.decodeSingularStringField(value: &self.to) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._title) }()
+      case 3: try { try decoder.decodeSingularMessageField(value: &self._message) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._url) }()
       default: break
       }
     }
@@ -235,46 +297,229 @@ nonisolated extension KokonoPushRequest: SwiftProtobuf.Message, SwiftProtobuf._M
     // allocates stack space for every if/case branch local when no optimizations
     // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
     // https://github.com/apple/swift-protobuf/issues/1182
-    if !self.token.isEmpty {
-      try visitor.visitSingularStringField(value: self.token, fieldNumber: 1)
+    if !self.to.isEmpty {
+      try visitor.visitSingularStringField(value: self.to, fieldNumber: 1)
     }
-    if self.encrypted != 0 {
-      try visitor.visitSingularInt32Field(value: self.encrypted, fieldNumber: 2)
-    }
-    switch self.titlePayload {
-    case .titleString?: try {
-      guard case .titleString(let v)? = self.titlePayload else { preconditionFailure() }
-      try visitor.visitSingularStringField(value: v, fieldNumber: 3)
-    }()
-    case .titleEncrypted?: try {
-      guard case .titleEncrypted(let v)? = self.titlePayload else { preconditionFailure() }
+    try { if let v = self._title {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try { if let v = self._message {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    } }()
+    try { if let v = self._url {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
-    }()
-    case nil: break
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: KokonoEncryptedCopy, rhs: KokonoEncryptedCopy) -> Bool {
+    if lhs.to != rhs.to {return false}
+    if lhs._title != rhs._title {return false}
+    if lhs._message != rhs._message {return false}
+    if lhs._url != rhs._url {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension KokonoPushRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = "PushRequest"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}token\0\u{1}encrypted\0\u{3}title_string\0\u{3}title_encrypted\0\u{3}message_string\0\u{3}message_encrypted\0\u{2}\u{2}critical\0\u{3}url_string\0\u{3}url_encrypted\0\u{1}markdown\0\u{1}copies\0")
+
+  fileprivate class _StorageClass {
+    var _token: String = String()
+    var _encrypted: Int32 = 0
+    var _titlePayload: KokonoPushRequest.OneOf_TitlePayload?
+    var _messagePayload: KokonoPushRequest.OneOf_MessagePayload?
+    var _critical: Bool = false
+    var _urlPayload: KokonoPushRequest.OneOf_URLPayload?
+    var _markdown: Bool = false
+    var _copies: [KokonoEncryptedCopy] = []
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _token = source._token
+      _encrypted = source._encrypted
+      _titlePayload = source._titlePayload
+      _messagePayload = source._messagePayload
+      _critical = source._critical
+      _urlPayload = source._urlPayload
+      _markdown = source._markdown
+      _copies = source._copies
     }
-    switch self.messagePayload {
-    case .messageString?: try {
-      guard case .messageString(let v)? = self.messagePayload else { preconditionFailure() }
-      try visitor.visitSingularStringField(value: v, fieldNumber: 5)
-    }()
-    case .messageEncrypted?: try {
-      guard case .messageEncrypted(let v)? = self.messagePayload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
-    }()
-    case nil: break
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
     }
-    if self.critical != false {
-      try visitor.visitSingularBoolField(value: self.critical, fieldNumber: 8)
+    return _storage
+  }
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularStringField(value: &_storage._token) }()
+        case 2: try { try decoder.decodeSingularInt32Field(value: &_storage._encrypted) }()
+        case 3: try {
+          var v: String?
+          try decoder.decodeSingularStringField(value: &v)
+          if let v = v {
+            if _storage._titlePayload != nil {try decoder.handleConflictingOneOf()}
+            _storage._titlePayload = .titleString(v)
+          }
+        }()
+        case 4: try {
+          var v: KokonoEncryptedPayload?
+          var hadOneofValue = false
+          if let current = _storage._titlePayload {
+            hadOneofValue = true
+            if case .titleEncrypted(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._titlePayload = .titleEncrypted(v)
+          }
+        }()
+        case 5: try {
+          var v: String?
+          try decoder.decodeSingularStringField(value: &v)
+          if let v = v {
+            if _storage._messagePayload != nil {try decoder.handleConflictingOneOf()}
+            _storage._messagePayload = .messageString(v)
+          }
+        }()
+        case 6: try {
+          var v: KokonoEncryptedPayload?
+          var hadOneofValue = false
+          if let current = _storage._messagePayload {
+            hadOneofValue = true
+            if case .messageEncrypted(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._messagePayload = .messageEncrypted(v)
+          }
+        }()
+        case 8: try { try decoder.decodeSingularBoolField(value: &_storage._critical) }()
+        case 9: try {
+          var v: String?
+          try decoder.decodeSingularStringField(value: &v)
+          if let v = v {
+            if _storage._urlPayload != nil {try decoder.handleConflictingOneOf()}
+            _storage._urlPayload = .urlString(v)
+          }
+        }()
+        case 10: try {
+          var v: KokonoEncryptedPayload?
+          var hadOneofValue = false
+          if let current = _storage._urlPayload {
+            hadOneofValue = true
+            if case .urlEncrypted(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._urlPayload = .urlEncrypted(v)
+          }
+        }()
+        case 11: try { try decoder.decodeSingularBoolField(value: &_storage._markdown) }()
+        case 12: try { try decoder.decodeRepeatedMessageField(value: &_storage._copies) }()
+        default: break
+        }
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if !_storage._token.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._token, fieldNumber: 1)
+      }
+      if _storage._encrypted != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._encrypted, fieldNumber: 2)
+      }
+      switch _storage._titlePayload {
+      case .titleString?: try {
+        guard case .titleString(let v)? = _storage._titlePayload else { preconditionFailure() }
+        try visitor.visitSingularStringField(value: v, fieldNumber: 3)
+      }()
+      case .titleEncrypted?: try {
+        guard case .titleEncrypted(let v)? = _storage._titlePayload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+      }()
+      case nil: break
+      }
+      switch _storage._messagePayload {
+      case .messageString?: try {
+        guard case .messageString(let v)? = _storage._messagePayload else { preconditionFailure() }
+        try visitor.visitSingularStringField(value: v, fieldNumber: 5)
+      }()
+      case .messageEncrypted?: try {
+        guard case .messageEncrypted(let v)? = _storage._messagePayload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+      }()
+      case nil: break
+      }
+      if _storage._critical != false {
+        try visitor.visitSingularBoolField(value: _storage._critical, fieldNumber: 8)
+      }
+      switch _storage._urlPayload {
+      case .urlString?: try {
+        guard case .urlString(let v)? = _storage._urlPayload else { preconditionFailure() }
+        try visitor.visitSingularStringField(value: v, fieldNumber: 9)
+      }()
+      case .urlEncrypted?: try {
+        guard case .urlEncrypted(let v)? = _storage._urlPayload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
+      }()
+      case nil: break
+      }
+      if _storage._markdown != false {
+        try visitor.visitSingularBoolField(value: _storage._markdown, fieldNumber: 11)
+      }
+      if !_storage._copies.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._copies, fieldNumber: 12)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   static func ==(lhs: KokonoPushRequest, rhs: KokonoPushRequest) -> Bool {
-    if lhs.token != rhs.token {return false}
-    if lhs.encrypted != rhs.encrypted {return false}
-    if lhs.titlePayload != rhs.titlePayload {return false}
-    if lhs.messagePayload != rhs.messagePayload {return false}
-    if lhs.critical != rhs.critical {return false}
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._token != rhs_storage._token {return false}
+        if _storage._encrypted != rhs_storage._encrypted {return false}
+        if _storage._titlePayload != rhs_storage._titlePayload {return false}
+        if _storage._messagePayload != rhs_storage._messagePayload {return false}
+        if _storage._critical != rhs_storage._critical {return false}
+        if _storage._urlPayload != rhs_storage._urlPayload {return false}
+        if _storage._markdown != rhs_storage._markdown {return false}
+        if _storage._copies != rhs_storage._copies {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

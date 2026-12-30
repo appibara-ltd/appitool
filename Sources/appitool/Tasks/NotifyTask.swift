@@ -77,12 +77,17 @@ struct NotifyTask: Task {
         /// Asks Slack not to turn URLs and channel names in the text into links, and not to unfurl them.
         let slackNoLinks: Bool
         let kokonoUrl: String?
+        /// One key, or several separated by commas (see `kokonoPublicKeys(_:)`).
         let kokonoPublicKey: String?
         let kokonoFormat: KokonoFormat
         /// Sent as a form, whatever `kokonoFormat` is.
         let kokonoPhoto: KokonoPhoto?
         /// Asks devices to make a sound even when they are silent.
         let kokonoCritical: Bool
+        /// The title and message are Markdown, which the KokoNo app shows formatted.
+        let kokonoMarkdown: Bool
+        /// A website that opens when the notification is tapped.
+        let kokonoLink: String?
         let urlSession: URLSession
 
         init(
@@ -104,6 +109,8 @@ struct NotifyTask: Task {
             kokonoFormat: KokonoFormat = .standard,
             kokonoPhoto: KokonoPhoto? = nil,
             kokonoCritical: Bool = false,
+            kokonoMarkdown: Bool = false,
+            kokonoLink: String? = nil,
             urlSession: URLSession = HTTPDefaults.urlSession
         ) {
             self.provider = provider
@@ -124,6 +131,8 @@ struct NotifyTask: Task {
             self.kokonoFormat = kokonoFormat
             self.kokonoPhoto = kokonoPhoto
             self.kokonoCritical = kokonoCritical
+            self.kokonoMarkdown = kokonoMarkdown
+            self.kokonoLink = kokonoLink
             self.urlSession = urlSession
         }
     }
@@ -136,6 +145,7 @@ struct NotifyTask: Task {
         case slackAPIError(String)
         case protobufNotSupported(host: String, statusCode: Int)
         case requestFailed(statusCode: Int, response: String)
+        case partlySent(failed: Int, total: Int, reason: String)
 
         var errorDescription: String? {
             switch self {
@@ -153,6 +163,8 @@ struct NotifyTask: Task {
                 return "\(host) does not accept protobuf (HTTP \(code)). Send JSON instead: use --format json in kokono, --kokono-format json in flow, or KOKONO_FORMAT=json."
             case .requestFailed(let code, let response):
                 return "Notification request failed with HTTP \(code): \(response)"
+            case .partlySent(let failed, let total, let reason):
+                return "Only some devices got the notification: \(failed) of \(total) requests failed. \(reason)"
             }
         }
     }
@@ -416,30 +428,90 @@ struct NotifyTask: Task {
         )
     }
 
-    /// What is sent, in either format. Title and message are both plain or both encrypted; the server refuses a mix.
+    /// What is sent, in either format. The texts are all plain or all encrypted; the server refuses a mix.
     private enum KokonoContent {
-        case plain(title: String, message: String)
-        case encrypted(title: KokoNoEncryptedData, message: KokoNoEncryptedData)
+        case plain(title: String, message: String, link: String?)
+        /// For the connection's own key. Every device gets the same.
+        case encrypted(title: KokoNoEncryptedData, message: KokoNoEncryptedData, link: KokoNoEncryptedData?)
+        /// For the keys of the devices. Each gets the copy that only it can read.
+        case copies([KokonoCopy])
+    }
+
+    private struct KokonoCopy {
+        /// The device's public key, exactly as KokoNo shows it: the server compares the text.
+        let recipient: String
+        let title: KokoNoEncryptedData
+        let message: KokoNoEncryptedData
+        let link: KokoNoEncryptedData?
+    }
+
+    /// Splits the public keys at the commas. Empty if there is nothing to encrypt with.
+    static func kokonoPublicKeys(_ text: String?) throws -> [String] {
+        guard let text, !text.isEmpty else { return [] }
+        var keys: [String] = []
+        for part in text.split(separator: ",") {
+            let key = part.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !key.isEmpty, !keys.contains(key) { keys.append(key) }
+        }
+        // Sending it readable instead would be worse than not sending it.
+        guard !keys.isEmpty else { throw NotifyError.invalidPublicKey("There is no key between the commas.") }
+        return keys
+    }
+
+    /// Fails if any key is wrong, as its device would silently get nothing.
+    private func encryptedKokonoContent(
+        title: String, message: String, link: String?, publicKeys: [String]
+    ) throws -> KokonoContent {
+        if publicKeys.count == 1 {
+            return .encrypted(
+                title: try encryptKokoNo(message: title, recipientPublicKeyB64: publicKeys[0]),
+                message: try encryptKokoNo(message: message, recipientPublicKeyB64: publicKeys[0]),
+                link: try link.map { try encryptKokoNo(message: $0, recipientPublicKeyB64: publicKeys[0]) }
+            )
+        }
+        return .copies(try publicKeys.enumerated().map { index, key in
+            do {
+                return KokonoCopy(
+                    recipient: key,
+                    title: try encryptKokoNo(message: title, recipientPublicKeyB64: key),
+                    message: try encryptKokoNo(message: message, recipientPublicKeyB64: key),
+                    link: try link.map { try encryptKokoNo(message: $0, recipientPublicKeyB64: key) }
+                )
+            } catch NotifyError.invalidPublicKey(let reason) {
+                throw NotifyError.invalidPublicKey("Key \(index + 1) of \(publicKeys.count): \(reason)")
+            }
+        })
+    }
+
+    private static func jsonObject(_ copy: KokonoCopy) -> [String: Any] {
+        var object: [String: Any] = ["to": copy.recipient, "title": jsonObject(copy.title), "message": jsonObject(copy.message)]
+        object["url"] = copy.link.map { jsonObject($0) }
+        return object
+    }
+
+    private static func jsonObject(_ data: KokoNoEncryptedData) -> [String: String] {
+        ["key": data.key, "iv": data.iv, "ciphertext": data.ciphertext, "tag": data.tag]
     }
 
     /// The server cuts longer texts itself, but it cannot cut encrypted ones.
     private static let maxKokonoTitleLength = 100
     private static let maxKokonoMessageLength = 2048
+    private static let maxKokonoLinkLength = 500
+    /// In bytes, without the photo. The server accepts 300,000.
+    private static let maxKokonoRequestSize = 290_000
+    /// The same for content that is encrypted with the connection's own key.
+    private static let maxKokonoEncryptedSize = 10_000
 
     private func sendKokoNoNotification(_ input: Input) async throws {
         let (url, token) = try kokonoEndpoint(input.kokonoUrl)
         let title = Self.truncated(input.title, to: Self.maxKokonoTitleLength)
         let message = kokonoMessage(input)
+        let link = Self.kokonoLink(input.kokonoLink)
 
-        let content: KokonoContent
-        if let publicKey = input.kokonoPublicKey, !publicKey.isEmpty {
-            content = .encrypted(
-                title: try encryptKokoNo(message: title, recipientPublicKeyB64: publicKey),
-                message: try encryptKokoNo(message: message, recipientPublicKeyB64: publicKey)
-            )
-        } else {
-            content = .plain(title: title, message: message)
-        }
+        let publicKeys = try Self.kokonoPublicKeys(input.kokonoPublicKey)
+        let content: KokonoContent = publicKeys.isEmpty
+            ? .plain(title: title, message: message, link: link)
+            : try encryptedKokonoContent(title: title, message: message, link: link, publicKeys: publicKeys)
 
         // A form is answered in JSON.
         let format = input.kokonoPhoto == nil ? input.kokonoFormat : .json
@@ -447,28 +519,89 @@ struct NotifyTask: Task {
         request.httpMethod = "POST"
         request.setValue(format.contentType, forHTTPHeaderField: "Accept")
         request.setValue("appitool/\(appitool.configuration.version)", forHTTPHeaderField: "User-Agent")
+        let bodies: [Data]
         if let photo = input.kokonoPhoto {
             let boundary = "appitool-\(UInt64.random(in: .min ... .max))"
             request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try await kokonoForm(content, photo: photo, token: token, boundary: boundary, input: input)
+            // Nobody else may see the photo, so a link is downloaded here instead of by the server.
+            let sealed = publicKeys.isEmpty ? nil : try KokonoPhoto.seal(try await photo.data(urlSession: input.urlSession))
+            bodies = try Self.kokonoBodies(content, photoSize: sealed?.file.count ?? 0) {
+                try kokonoForm($0, publicKeys: publicKeys, photo: photo, sealed: sealed, token: token, boundary: boundary, input: input)
+            }
         } else {
             switch format {
             case .json:
                 request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
-                request.httpBody = try kokonoJSON(content, token: token, isCritical: input.kokonoCritical)
+                bodies = try Self.kokonoBodies(content) { try kokonoJSON($0, token: token, input: input) }
             case .protobuf:
                 request.setValue(format.contentType, forHTTPHeaderField: "Content-Type")
-                request.httpBody = try kokonoProtobuf(content, token: token, isCritical: input.kokonoCritical)
+                bodies = try Self.kokonoBodies(content) { try kokonoProtobuf($0, token: token, input: input) }
             }
         }
 
-        let (data, response) = try await input.urlSession.data(for: request)
-        if let response = response as? HTTPURLResponse {
-            try checkKokonoResponse(response, data: data, format: format, host: url.host ?? "The server")
+        var warnings: [String] = []
+        var failures: [any Error] = []
+        var outdated: [any Error] = []
+        // One after the other, as the server counts the notifications of each user.
+        for body in bodies {
+            request.httpBody = body
+            do {
+                let (data, response) = try await input.urlSession.data(for: request)
+                if let response = response as? HTTPURLResponse {
+                    try checkKokonoResponse(response, data: data, format: format, host: url.host ?? "The server")
+                }
+                if let warning = Self.kokonoWarning(data, format: format) { warnings.append(warning) }
+            } catch NotifyError.requestFailed(statusCode: 409, let response) {
+                // None of these keys is in use any more. That only matters if it is so for all of them.
+                outdated.append(NotifyError.requestFailed(statusCode: 409, response: response))
+            } catch {
+                // The other devices should still get the message.
+                failures.append(error)
+            }
         }
-        if let warning = Self.kokonoWarning(data, format: format) {
+        if bodies.count > 1 {
+            // Every request leaves out the devices of the others, so this says nothing here.
+            warnings = warnings.map { $0.components(separatedBy: ". ").filter { !$0.hasPrefix("Not sent to devices without a copy") }.joined(separator: ". ") }
+        }
+        for (index, warning) in warnings.enumerated() where !warning.isEmpty && !warnings[..<index].contains(warning) {
             Log("🟡 \(warning)".yellow)
         }
+        if let error = failures.first ?? (outdated.count == bodies.count ? outdated.first : nil) {
+            guard failures.count + outdated.count < bodies.count else { throw error }
+            throw NotifyError.partlySent(failed: failures.count, total: bodies.count, reason: error.localizedDescription)
+        }
+    }
+
+    /// The bodies of the requests to send: one, or several if the copies for all devices are too large for one.
+    private static func kokonoBodies(
+        _ content: KokonoContent, photoSize: Int = 0, build: (KokonoContent) throws -> Data
+    ) throws -> [Data] {
+        let body = try build(content)
+        let size = body.count - photoSize
+        if case .encrypted(let title, let message, .some) = content, size > maxKokonoEncryptedSize {
+            // The server would refuse all of it.
+            Log("🟡 Sent without the link: the notification would be too long with it".yellow)
+            return [try build(.encrypted(title: title, message: message, link: nil))]
+        }
+        guard size > maxKokonoRequestSize, case .copies(let copies) = content, copies.count > 1 else { return [body] }
+        let middle = copies.count / 2
+        return try kokonoBodies(.copies(Array(copies[..<middle])), photoSize: photoSize, build: build)
+            + kokonoBodies(.copies(Array(copies[middle...])), photoSize: photoSize, build: build)
+    }
+
+    /// The link as it is sent, or nil if KokoNo would not open it. The server cannot check an encrypted one.
+    private static func kokonoLink(_ text: String?) -> String? {
+        guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        guard let url = URL(string: text), ["http", "https"].contains(url.scheme?.lowercased()), url.host?.isEmpty == false else {
+            // A wrong link must not cost the notification.
+            Log("🟡 Sent without the link: it must be a web address that starts with https:// or http://".yellow)
+            return nil
+        }
+        guard url.absoluteString.utf16.count <= maxKokonoLinkLength else {
+            Log("🟡 Sent without the link: it is longer than \(maxKokonoLinkLength) characters".yellow)
+            return nil
+        }
+        return url.absoluteString
     }
 
     /// Splits `https://…?token=<token>` into the address to send to and the token, which goes into the request body.
@@ -526,22 +659,24 @@ struct NotifyTask: Task {
         return result + ellipsis
     }
 
-    private func kokonoJSON(_ content: KokonoContent, token: String, isCritical: Bool) throws -> Data {
-        func object(_ data: KokoNoEncryptedData) -> [String: String] {
-            ["key": data.key, "iv": data.iv, "ciphertext": data.ciphertext, "tag": data.tag]
-        }
+    private func kokonoJSON(_ content: KokonoContent, token: String, input: Input) throws -> Data {
         var payload: [String: Any]
         switch content {
-        case .plain(let title, let message):
+        case .plain(let title, let message, let link):
             payload = ["token": token, "title": title, "message": message]
-        case .encrypted(let title, let message):
-            payload = ["token": token, "encrypted": 1, "title": object(title), "message": object(message)]
+            payload["url"] = link
+        case .encrypted(let title, let message, let link):
+            payload = ["token": token, "encrypted": 1, "title": Self.jsonObject(title), "message": Self.jsonObject(message)]
+            payload["url"] = link.map(Self.jsonObject)
+        case .copies(let copies):
+            payload = ["token": token, "copies": copies.map(Self.jsonObject)]
         }
-        if isCritical { payload["critical"] = 1 }
+        if input.kokonoCritical { payload["critical"] = 1 }
+        if input.kokonoMarkdown { payload["markdown"] = 1 }
         return try JSONSerialization.data(withJSONObject: payload, options: [])
     }
 
-    private func kokonoProtobuf(_ content: KokonoContent, token: String, isCritical: Bool) throws -> Data {
+    private func kokonoProtobuf(_ content: KokonoContent, token: String, input: Input) throws -> Data {
         func payload(_ data: KokoNoEncryptedData) -> KokonoEncryptedPayload {
             var payload = KokonoEncryptedPayload()
             payload.key = data.key
@@ -552,25 +687,37 @@ struct NotifyTask: Task {
         }
         var request = KokonoPushRequest()
         request.token = token
-        request.critical = isCritical
+        request.critical = input.kokonoCritical
+        request.markdown = input.kokonoMarkdown
         switch content {
-        case .plain(let title, let message):
+        case .plain(let title, let message, let link):
             request.titleString = title
             request.messageString = message
-        case .encrypted(let title, let message):
+            if let link { request.urlString = link }
+        case .encrypted(let title, let message, let link):
             request.encrypted = 1
             request.titleEncrypted = payload(title)
             request.messageEncrypted = payload(message)
+            if let link { request.urlEncrypted = payload(link) }
+        case .copies(let copies):
+            request.copies = copies.map { copy in
+                .with {
+                    $0.to = copy.recipient
+                    $0.title = payload(copy.title)
+                    $0.message = payload(copy.message)
+                    if let link = copy.link { $0.url = payload(link) }
+                }
+            }
         }
         return try request.serializedData()
     }
 
     /// A `multipart/form-data` body with the fields of the JSON and the photo, which must be the last one.
     private func kokonoForm(
-        _ content: KokonoContent, photo: KokonoPhoto, token: String, boundary: String, input: Input
-    ) async throws -> Data {
-        func json(_ data: KokoNoEncryptedData) throws -> String {
-            let object = ["key": data.key, "iv": data.iv, "ciphertext": data.ciphertext, "tag": data.tag]
+        _ content: KokonoContent, publicKeys: [String], photo: KokonoPhoto, sealed: KokonoPhoto.Sealed?,
+        token: String, boundary: String, input: Input
+    ) throws -> Data {
+        func json(_ object: Any) throws -> String {
             // Encrypted requests may only be 3 KB without the photo, so no `\/` for the `/` in Base64.
             let json = try JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes])
             return String(decoding: json, as: UTF8.self)
@@ -578,22 +725,35 @@ struct NotifyTask: Task {
 
         var fields = [("token", token)]
         if input.kokonoCritical { fields.append(("critical", "1")) }
+        if input.kokonoMarkdown { fields.append(("markdown", "1")) }
         let file: Data?
         switch (content, photo) {
-        case (.plain(let title, let message), .file(let data)):
+        case (.plain(let title, let message, let link), .file(let data)):
             fields += [("title", title), ("message", message)]
+            if let link { fields.append(("url", link)) }
             file = data
-        case (.plain(let title, let message), .link(let link)):
-            fields += [("title", title), ("message", message), ("image", link)]
+        case (.plain(let title, let message, let link), .link(let image)):
+            fields += [("title", title), ("message", message), ("image", image)]
+            if let link { fields.append(("url", link)) }
             file = nil
-        case (.encrypted(let title, let message), _):
-            // Nobody else may see the photo, so a link is downloaded here instead of by the server.
-            let sealed = try KokonoPhoto.seal(try await photo.data(urlSession: input.urlSession))
-            let key = try encryptKokoNo(message: sealed.key, recipientPublicKeyB64: input.kokonoPublicKey ?? "")
+        case (.encrypted(let title, let message, let link), _):
+            guard let sealed else { preconditionFailure("Encrypted content needs a sealed photo") }
+            let key = try encryptKokoNo(message: sealed.key, recipientPublicKeyB64: publicKeys[0])
             fields += [
-                ("encrypted", "1"), ("title", try json(title)), ("message", try json(message)),
-                ("image_key", try json(key)), ("image_proof", sealed.proof),
+                ("encrypted", "1"), ("title", try json(Self.jsonObject(title))), ("message", try json(Self.jsonObject(message))),
+                ("image_key", try json(Self.jsonObject(key))), ("image_proof", sealed.proof),
             ]
+            if let link { fields.append(("url", try json(Self.jsonObject(link)))) }
+            file = sealed.file
+        case (.copies(let copies), _):
+            // One photo for all devices. Each gets its key in its own copy.
+            guard let sealed else { preconditionFailure("Encrypted content needs a sealed photo") }
+            let objects = try copies.map { copy in
+                var object = Self.jsonObject(copy)
+                object["image_key"] = Self.jsonObject(try encryptKokoNo(message: sealed.key, recipientPublicKeyB64: copy.recipient))
+                return object
+            }
+            fields += [("copies", try json(objects)), ("image_proof", sealed.proof)]
             file = sealed.file
         }
 
