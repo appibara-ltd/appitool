@@ -119,9 +119,10 @@ private func near(_ pixel: (r: Int, g: Int, b: Int), _ r: Int, _ g: Int, _ b: In
             let raw = try await renderMarketingImage(layout: Self.layout, content: content, options: options)
             #expect(raw.imageData.count == 645 * 1398 * 4)
             let decoded = try ImageLoader.decode(png.imageData, from: "png")
-            let same = ImageCodec.premultipliedAndOriented(
-                UnsafeMutablePointer(mutating: (raw.imageData as NSData).bytes.assumingMemoryBound(to: UInt8.self)), width: 645, height: 1398, orientation: 1
-            )
+            var pixels = [UInt8](raw.imageData)
+            let same = pixels.withUnsafeMutableBufferPointer {
+                ImageCodec.premultipliedAndOriented($0.baseAddress!, width: 645, height: 1398, orientation: 1)
+            }
             #expect(decoded.pixels == same.pixels)
         }
     }
