@@ -55,13 +55,15 @@ struct UpdateBuildNotesTests {
         let router = Self.router(
             builds: [Self.builds(Self.build("b42", "42", day: 3), Self.build("b40", "40", state: "INVALID", day: 1))],
             uploads: [Self.uploads(Self.upload("43", state: "PROCESSING", day: 4), Self.upload("42", state: "COMPLETE", build: "b42", day: 3),
-                                   Self.upload("41", state: "FAILED", day: 2))]
+                                   Self.upload("41", state: "FAILED", day: 2), Self.upload("40", state: "COMPLETE", build: "b40", day: 1))]
         )
         let builds = try await ASCStub.service(router).fetchStoreBuilds(appId: "1")
         #expect(builds.map(\.name) == ["1.2.0 (43)", "1.2.0 (42)", "1.2.0 (41)", "1.2.0 (40)"])
         #expect(builds.map(\.state) == [.processing, .ready, .failed, .failed])
         #expect(builds.map(\.id) == [nil, "b42", nil, "b40"])
-        #expect(builds[2].errors == ["E1: Bad"])
+        // A processed build has its reasons in the upload.
+        #expect(builds[2].errors == ["E1: Bad"] && builds[3].errors == ["E1: Bad"] && builds[1].errors.isEmpty)
+        #expect(builds.map(AppleListBuildsCommand.detail) == ["", "", " (failed)", " (invalid)"])
         let query = try #require(router.log.first { $0.operationID == "apps_buildUploads_getToManyRelated" }?.query.removingPercentEncoding)
         #expect(query.contains("PROCESSING,FAILED,COMPLETE") && query.contains("include=build"))
     }

@@ -78,6 +78,11 @@ struct AppleListBuildsCommand: BaseCommand {
         Array(builds.filter { status == nil || BuildStatus($0) == status }.prefix(limit))
     }
 
+    /// Apple's own state of a rejected build.
+    static func detail(_ build: StoreBuild) -> String {
+        build.state == .failed ? (build.isInvalid ? " (invalid)" : " (failed)") : ""
+    }
+
     func execute() async throws {
         let (service, appId, platform) = try await app.resolve()
         Log("🔍 Fetching builds from App Store Connect...".dim)
@@ -97,8 +102,12 @@ struct AppleListBuildsCommand: BaseCommand {
         Log("\nFound \(builds.count) build(s):".bold)
         for build in builds {
             let name = build.name.padding(toLength: width, withPad: " ", startingAt: 0)
-            Log("  • ".cyan + name.bold + "  \(build.uploadedDate.map(formatter.string) ?? "-")  ".dim + BuildStatus(build).label)
+            Log("  • ".cyan + name.bold + "  \(build.uploadedDate.map(formatter.string) ?? "-")  ".dim + BuildStatus(build).label + Self.detail(build).dim)
+            guard build.state == .failed else { continue }
             for error in build.errors { Log("      \(error)".red) }
+            if build.errors.isEmpty {
+                Log("      Apple's API gives no reason. See its email, or App Store Connect → TestFlight → Build Uploads.".dim)
+            }
         }
         Log("")
     }

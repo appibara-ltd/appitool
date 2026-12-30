@@ -14,11 +14,14 @@ package struct StoreBuild: Sendable, Equatable {
     package let state: State
     package let uploadedDate: Date?
     package let expired: Bool
-    /// Why App Store Connect rejected the build.
-    package let errors: [String]
+    /// Why App Store Connect rejected the build. Can be empty then too.
+    package var errors: [String]
+    /// Apple's own state of a rejected build is `INVALID` instead of `FAILED`.
+    package let isInvalid: Bool
 
     package init(
-        id: String?, version: String, buildNumber: String, state: State, uploadedDate: Date? = nil, expired: Bool = false, errors: [String] = []
+        id: String?, version: String, buildNumber: String, state: State, uploadedDate: Date? = nil, expired: Bool = false, errors: [String] = [],
+        isInvalid: Bool = false
     ) {
         self.id = id
         self.version = version
@@ -27,6 +30,7 @@ package struct StoreBuild: Sendable, Equatable {
         self.uploadedDate = uploadedDate
         self.expired = expired
         self.errors = errors
+        self.isInvalid = isInvalid
     }
 
     /// `1.2.0 (42)`
@@ -42,7 +46,13 @@ extension AppStoreService {
     ) async throws -> [StoreBuild] {
         async let processed = processedBuilds(appId: appId, platform: platform, version: version, buildNumber: buildNumber, limit: limit)
         async let uploads = buildUploads(appId: appId, platform: platform, version: version, buildNumber: buildNumber, limit: limit)
-        let (builds, uploaded) = try await (processed, uploads)
+        var (builds, uploaded) = try await (processed, uploads)
+
+        // Only the upload has the reasons.
+        for index in builds.indices where builds[index].state == .failed {
+            let build = builds[index]
+            builds[index].errors = uploaded.first { $0.id == nil ? $0.name == build.name : $0.id == build.id }?.errors ?? []
+        }
 
         // A rejected number can be uploaded again, so only the latest upload of each counts.
         var names = Set(builds.map(\.name))
@@ -81,7 +91,8 @@ extension AppStoreService {
             }
             return StoreBuild(
                 id: build.id, version: version, buildNumber: number, state: state,
-                uploadedDate: build.attributes?.uploadedDate, expired: build.attributes?.expired ?? false
+                uploadedDate: build.attributes?.uploadedDate, expired: build.attributes?.expired ?? false,
+                isInvalid: build.attributes?.processingState == .INVALID
             )
         }
     }

@@ -58,8 +58,10 @@ Lists the uploaded builds of an app, latest first: version and build number, upl
 |:---|:---|
 | `ready` | Processed. It can have notes and be tested. |
 | `processing` | Uploaded, but App Store Connect isn't done with it. |
-| `rejected` | App Store Connect refused the build. |
+| `rejected` | App Store Connect refused the build. Apple's own state follows: `(failed)` or `(invalid)`. |
 | `expired` | Processed, but too old for TestFlight. |
+
+Below a rejected build are the reasons, as code and text from Apple. Apple doesn't document how `failed` and `invalid` differ, so the reasons say more than the state. When its API has none, look at Apple's email, or in App Store Connect under **TestFlight → Build Uploads**.
 
 | Option | Default | Description |
 |:---|:---|:---|
