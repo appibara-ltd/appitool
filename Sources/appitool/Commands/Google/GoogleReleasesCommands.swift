@@ -1,7 +1,13 @@
 import ArgumentParser
 import Foundation
+import GooglePlayStoreAPI
 import GoogleServices
 import Rainbow
+
+/// Google Play's names for the status of a release.
+enum PlayReleaseStatus: String, CaseIterable, ExpressibleByArgument {
+    case draft, inProgress, halted, completed
+}
 
 struct GoogleListReleasesCommand: BaseCommand {
     static let configuration = CommandConfiguration(
@@ -15,19 +21,35 @@ struct GoogleListReleasesCommand: BaseCommand {
     @Option(name: .long, help: "Only this track (e.g. internal, alpha, beta, production).")
     var track: String?
 
+    @Option(name: .long, help: "Only the release with this version code (e.g. 42).")
+    var versionCode: String?
+
+    @Option(name: .long, help: "Only releases with this status.")
+    var status: PlayReleaseStatus?
+
+    /// The tracks that have a matching release, with only those releases.
+    func matching(_ tracks: [Components.Schemas.Track]) throws -> [Components.Schemas.Track] {
+        let name = CLIValues.trimmedNonEmpty(track), code = CLIValues.trimmedNonEmpty(versionCode)
+        if let name, !tracks.contains(where: { $0.track == name }) {
+            throw UpdatePlayReleaseNotesTask.Failure.noTrack(name, tracks: tracks.compactMap(\.track))
+        }
+        return tracks.filter { name == nil || $0.track == name }.compactMap { track in
+            var track = track
+            track.releases = track.releases?.filter { release in
+                (code.map { release.versionCodes?.contains($0) == true } ?? true) && (status.map { release.status?.rawValue == $0.rawValue } ?? true)
+            }
+            return track.releases?.isEmpty == false ? track : nil
+        }
+    }
+
     func execute() async throws {
         let packageName = try app.requirePackageName()
         let service = try app.requireService()
         Log("🔍 Fetching releases of '\(packageName)' from Google Play...".dim)
-        var tracks = try await service.withEditSession(packageName: packageName, commit: false) { editId in
+        let tracks = try await service.withEditSession(packageName: packageName, commit: false) { editId in
             try await service.fetchTracks(packageName: packageName, editId: editId)
         }
-        if let track = CLIValues.trimmedNonEmpty(track) {
-            let names = tracks.compactMap(\.track)
-            tracks = tracks.filter { $0.track == track }
-            if tracks.isEmpty { throw UpdatePlayReleaseNotesTask.Failure.noTrack(track, tracks: names) }
-        }
-        let filled = tracks.filter { $0.releases?.isEmpty == false }
+        let filled = try matching(tracks)
         guard !filled.isEmpty else {
             Log("🟡 No releases found.".yellow)
             return

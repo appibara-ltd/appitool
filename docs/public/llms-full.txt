@@ -2805,9 +2805,9 @@ appitool apple apps list -b com.example.app
 
 ### `appitool apple builds list`
 
-Lists the uploaded builds of an app, latest first: version and build number, upload date (local time), and state. Builds that App Store Connect is still processing and builds that it rejected (with its reasons) are listed too.
+Lists the uploaded builds of an app, latest first: version and build number, upload date (local time), and status. Builds that App Store Connect is still processing and builds that it rejected (with its reasons) are listed too.
 
-| State | Meaning |
+| Status | Meaning |
 |:---|:---|
 | `ready` | Processed. It can have notes and be tested. |
 | `processing` | Uploaded, but App Store Connect isn't done with it. |
@@ -2819,11 +2819,14 @@ Lists the uploaded builds of an app, latest first: version and build number, upl
 | `-b, --bundle-id <id>` / `--app-id <id>` | `APPLE_BUNDLE_ID` / Xcode project | Bundle ID (e.g. `com.example.app`) or numeric App Store Connect ID of the app. |
 | `-p, --platform <platform>` | `ios` | `ios`, `macos`, `tvos`, `visionos`. |
 | `--app-version <x.y.z>` | — | Only builds of this version. |
+| `--build-number <number>` | — | Only builds with this build number. |
+| `--status <status>` | — | Only builds with this status: `ready`, `processing`, `rejected`, `expired`. Looks at the latest 200 builds that match the other options. |
 | `-l, --limit <count>` | `10` | Maximum number of builds (1-200). |
 
 ```bash
 appitool apple builds list
 appitool apple builds list -b com.example.app --app-version 1.2.0
+appitool apple builds list --status processing
 ```
 
 ### `appitool apple builds update`
@@ -4131,10 +4134,13 @@ Lists the releases of every track: name, version codes, status, share of users i
 |:---|:---|:---|
 | `--package-name <name>` | `GOOGLE_PACKAGE_NAME` / Gradle project | Package name of the app (e.g. `com.example.app`). |
 | `--track <track>` | All tracks | Only this track, e.g. `internal`, `alpha`, `beta`, `production`. |
+| `--version-code <code>` | — | Only the release with this version code, on every track that has it. |
+| `--status <status>` | — | Only releases with this status: `draft`, `inProgress` (staged rollout), `halted`, `completed`. |
 
 ```bash
 appitool google releases list
 appitool google releases list --track production
+appitool google releases list --version-code 42
 ```
 
 ### `appitool google releases update`

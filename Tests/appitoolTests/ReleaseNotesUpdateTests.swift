@@ -1,6 +1,7 @@
 import AppleServices
 import ArgumentParser
 import Foundation
+import GooglePlayStoreAPI
 import GoogleServices
 import Testing
 @testable import appitool
@@ -63,6 +64,28 @@ struct UpdateBuildNotesTests {
         #expect(builds[2].errors == ["E1: Bad"])
         let query = try #require(router.log.first { $0.operationID == "apps_buildUploads_getToManyRelated" }?.query.removingPercentEncoding)
         #expect(query.contains("PROCESSING,FAILED,COMPLETE") && query.contains("include=build"))
+    }
+
+    @Test("The list is filtered by status and build number, and the limit counts what is left")
+    func filters() async throws {
+        let expired = Self.build("b40", "40", day: 1).replacingOccurrences(of: #""processingState""#, with: #""expired":true,"processingState""#)
+        let router = Self.router(
+            builds: [Self.builds(Self.build("b42", "42", day: 3), Self.build("b39", "39", day: 1), expired)],
+            uploads: [Self.uploads(Self.upload("43", state: "PROCESSING", day: 4), Self.upload("41", state: "FAILED", day: 2))]
+        )
+        let builds = try await ASCStub.service(router).fetchStoreBuilds(appId: "1", limit: 200)
+        for (status, number) in [("processing", "43"), ("ready", "42"), ("rejected", "41"), ("expired", "40")] {
+            let command: AppleListBuildsCommand = try CmdStub.parse(["apple", "builds", "list", "--status", status, "-l", "1"])
+            #expect(command.matching(builds).map(\.buildNumber) == [number])
+        }
+        for (arguments, limit) in [(["--build-number", "42"], "10"), (["--build-number", "42", "--status", "ready", "-l", "1"], "200")] {
+            let before = router.log.requests.count
+            try await CmdStub.apple(router, ["apple", "builds", "list", "--app-id", "1"] + arguments, as: AppleListBuildsCommand.self)
+            let queries = router.log.requests.dropFirst(before).compactMap(\.query.removingPercentEncoding)
+            #expect(queries.contains { $0.contains("filter[version]=42") && $0.contains("limit=\(limit)") })
+            #expect(queries.contains { $0.contains("filter[cfBundleVersion]=42") && $0.contains("limit=\(limit)") })
+        }
+        #expect(throws: (any Error).self) { try appitool.parseAsRoot(["apple", "builds", "list", "--status", "x"]) }
     }
 
     @Test("The latest build gets the text, in one language only")
@@ -224,6 +247,14 @@ struct UpdatePlayReleaseNotesTests {
         try await CmdStub.google(router, ["google", "releases", "list", "--track", "beta"] + PlayStub.pkg, as: GoogleListReleasesCommand.self)
         await #expect(throws: (any Error).self) {
             try await CmdStub.google(router, ["google", "releases", "list", "--track", "x"] + PlayStub.pkg, as: GoogleListReleasesCommand.self)
+        }
+        let tracks = try JSONDecoder().decode(Components.Schemas.TracksListResponse.self, from: Data(Self.tracks.utf8)).tracks ?? []
+        for (arguments, names) in [
+            (["--version-code", "1042"], ["1.2.0"]), (["--status", "completed"], ["1.1.0"]), (["--status", "inProgress"], ["1.2.0"]),
+            (["--status", "completed", "--version-code", "42"], []), (["--track", "beta"], []), ([], ["1.1.0", "1.2.0"]),
+        ] {
+            let command: GoogleListReleasesCommand = try CmdStub.parse(["google", "releases", "list"] + arguments)
+            #expect(try command.matching(tracks).flatMap { $0.releases ?? [] }.compactMap(\.name) == names, "\(arguments)")
         }
         #expect(!router.log.requests.contains { $0.path.hasSuffix(":commit") })
         #expect(UpdatePlayReleaseNotesTask.name(.init(name: "1.2.0 (42)", versionCodes: ["42"])) == "1.2.0 (42)")

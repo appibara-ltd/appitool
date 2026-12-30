@@ -371,10 +371,13 @@ Lists the releases of every track: name, version codes, status, share of users i
 |:---|:---|:---|
 | `--package-name <name>` | `GOOGLE_PACKAGE_NAME` / Gradle project | Package name of the app (e.g. `com.example.app`). |
 | `--track <track>` | All tracks | Only this track, e.g. `internal`, `alpha`, `beta`, `production`. |
+| `--version-code <code>` | — | Only the release with this version code, on every track that has it. |
+| `--status <status>` | — | Only releases with this status: `draft`, `inProgress` (staged rollout), `halted`, `completed`. |
 
 ```bash
 appitool google releases list
 appitool google releases list --track production
+appitool google releases list --version-code 42
 ```
 
 ### `appitool google releases update`
