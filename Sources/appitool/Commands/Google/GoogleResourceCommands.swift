@@ -12,6 +12,17 @@ struct GoogleAppsCommand: AsyncParsableCommand {
     )
 }
 
+struct GoogleReleasesCommand: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "releases",
+        abstract: "List the releases of all tracks and set their release notes.",
+        subcommands: [
+            GoogleListReleasesCommand.self,
+            GoogleUpdateReleaseCommand.self,
+        ]
+    )
+}
+
 struct GoogleSigningCertsGroupCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "signing-certs",

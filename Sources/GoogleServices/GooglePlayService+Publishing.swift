@@ -207,6 +207,19 @@ extension GooglePlayService {
 
     // MARK: - Tracks & Commits
 
+    /// All tracks with their releases, as the edit sees them.
+    package func fetchTracks(packageName: String, editId: String) async throws -> [Components.Schemas.Track] {
+        let response = try await client.androidpublisher_period_edits_period_tracks_period_list(
+            path: .init(packageName: packageName, editId: editId)
+        )
+        guard case .ok(let ok) = response, case .json(let payload) = ok.body else {
+            var reason: String?
+            if case .undocumented(_, let payload) = response { reason = await Self.readGoogleError(from: payload.body) }
+            throw Self.failure("Failed to read the release tracks of package: \(packageName)", code: 13, reason: reason)
+        }
+        return payload.tracks ?? []
+    }
+
     /// Updates track configuration with new releases.
     package func updateTrack(
         packageName: String,
@@ -220,11 +233,9 @@ extension GooglePlayService {
         )
 
         guard case .ok(let ok) = response, case .json(let updatedTrack) = ok.body else {
-            throw NSError(
-                domain: "GooglePlayService",
-                code: 10,
-                userInfo: [NSLocalizedDescriptionKey: "Failed to update track '\(track)' for package: \(packageName)"]
-            )
+            var reason: String?
+            if case .undocumented(_, let payload) = response { reason = await Self.readGoogleError(from: payload.body) }
+            throw Self.failure("Failed to update track '\(track)' for package: \(packageName)", code: 10, reason: reason)
         }
         return updatedTrack
     }
@@ -241,11 +252,9 @@ extension GooglePlayService {
         )
 
         guard case .ok(let ok) = response, case .json(let appEdit) = ok.body else {
-            throw NSError(
-                domain: "GooglePlayService",
-                code: 11,
-                userInfo: [NSLocalizedDescriptionKey: "Failed to commit edit session '\(editId)' for package: \(packageName)"]
-            )
+            var reason: String?
+            if case .undocumented(_, let payload) = response { reason = await Self.readGoogleError(from: payload.body) }
+            throw Self.failure("Failed to commit edit session '\(editId)' for package: \(packageName)", code: 11, reason: reason)
         }
         return appEdit
     }
@@ -260,11 +269,9 @@ extension GooglePlayService {
         )
 
         guard case .ok(let ok) = response, case .json(let appEdit) = ok.body else {
-            throw NSError(
-                domain: "GooglePlayService",
-                code: 12,
-                userInfo: [NSLocalizedDescriptionKey: "Failed to validate edit session '\(editId)' for package: \(packageName)"]
-            )
+            var reason: String?
+            if case .undocumented(_, let payload) = response { reason = await Self.readGoogleError(from: payload.body) }
+            throw Self.failure("Failed to validate edit session '\(editId)' for package: \(packageName)", code: 12, reason: reason)
         }
         return appEdit
     }
@@ -282,5 +289,14 @@ extension GooglePlayService {
             return msg
         }
         return String(data: data, encoding: .utf8)
+    }
+
+    /// Adds Google's own reason, e.g. that a text is too long.
+    private static func failure(_ message: String, code: Int, reason: String?) -> NSError {
+        NSError(
+            domain: "GooglePlayService",
+            code: code,
+            userInfo: [NSLocalizedDescriptionKey: reason.map { "\(message): \($0)" } ?? message]
+        )
     }
 }

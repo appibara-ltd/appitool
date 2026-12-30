@@ -407,19 +407,27 @@ struct AppStoreServiceBuildUploadsCoverageTests {
         let create = try #require(router.log.first { $0.operationID == "betaBuildLocalizations_createInstance" })
         #expect(ASCStub.dataAttrs(create)["locale"] as? String == "de-DE")
 
-        // Undocumented list response → treated as missing → create (undocumented response tolerated).
-        try await service.setWhatsNew(buildId: "b1", whatsNew: "x", locale: "en-US")
-        #expect(router.log.requests.filter { $0.operationID == "betaBuildLocalizations_createInstance" }.count == 2)
+        // An unexpected list must not lead to a second text for the language.
+        await #expect(throws: AppStoreServiceError.self) {
+            try await service.setWhatsNew(buildId: "b1", whatsNew: "x", locale: "en-US")
+        }
+        #expect(router.log.requests.filter { $0.operationID == "betaBuildLocalizations_createInstance" }.count == 1)
     }
 
-    @Test("setWhatsNew tolerates undocumented update responses")
+    @Test("setWhatsNew reports unexpected answers")
     func setWhatsNewUndocumentedUpdate() async throws {
         let router = StubRouter()
             .on("GET", "builds_betaBuildLocalizations_getToManyRelated",
                 .ok(ASCStub.list([ASCStub.res("betaBuildLocalizations", "bl-en", #"{"locale":"en-US"}"#)])))
             .on("PATCH", "betaBuildLocalizations_updateInstance", ASCStub.undocumented)
-        try await ASCStub.service(router).setWhatsNew(buildId: "b1", whatsNew: "x", locale: "en-US")
-        #expect(router.log.count == 2)
+            .on("POST", "betaBuildLocalizations_createInstance", ASCStub.undocumented)
+        let service = try ASCStub.service(router)
+        for locale in ["en-US", "tr"] {
+            await #expect(throws: AppStoreServiceError.self) {
+                try await service.setWhatsNew(buildId: "b1", whatsNew: "x", locale: locale)
+            }
+        }
+        #expect(router.log.count == 4)
     }
 }
 

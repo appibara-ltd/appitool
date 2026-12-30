@@ -68,7 +68,7 @@ Used by `flow ios`, `flow android`, `check ios`, `check android`, `GooglePlayApp
 
 ### `GooglePlayAppOptions`
 
-Includes `GoogleCredentialsOptions` and resolves the Android application package name. Used by `google assets <list|upload|download|delete>`.
+Includes `GoogleCredentialsOptions` and resolves the Android application package name. Used by the `google` commands that need a package name, such as `google assets`, `google metadata`, and `google releases`.
 
 | Flag | `.env` Fallback | Description |
 |:---|:---|:---|

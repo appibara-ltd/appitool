@@ -21,6 +21,8 @@ appitool google <resource> <action> [options]
 |:---|:---|:---|
 | **Apps** | `apps list` | Lists apps accessible with the service account key (package name and Play Console title). |
 | | `signing-certs list` | Shows SHA-1 / SHA-256 of Play App Signing certificates (incl. hybrid post-quantum) from Play-generated APKs or local certificate files. |
+| **Releases** | `releases list` | Lists the releases of all tracks with their status and the languages of their notes. |
+| | `releases update` | Sets the release notes of a release that is already on a track. |
 | **Store Visuals (`assets`)** | `assets list` | Lists existing store screenshots and graphic assets by locale and image type. |
 | | `assets upload` | Uploads PNG/JPEG screenshots, icons, feature graphics, or banners and commits an edit. |
 | | `assets download` | Downloads store screenshots and graphics locally to `~/.appitool/assets/<package>/google/` (or `-o`). |
@@ -359,6 +361,44 @@ Requires the **Google Play Developer Reporting API** to be enabled in the servic
 ```bash
 appitool google apps list
 appitool google apps list -n kokono
+```
+
+### `appitool google releases list`
+
+Lists the releases of every track: name, version codes, status, share of users in a staged rollout, and the languages that have release notes.
+
+| Option | Default | Description |
+|:---|:---|:---|
+| `--package-name <name>` | `GOOGLE_PACKAGE_NAME` / Gradle project | Package name of the app (e.g. `com.example.app`). |
+| `--track <track>` | All tracks | Only this track, e.g. `internal`, `alpha`, `beta`, `production`. |
+
+```bash
+appitool google releases list
+appitool google releases list --track production
+```
+
+### `appitool google releases update`
+
+Sets the release notes of a release that is already on a track. It replaces the text of one language. Other languages, the other releases of the track and the rollout stay as they are. Google Play keeps notes per track: a release that is on two tracks has two texts.
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `--release-notes <text>` | — | The text (required). Google Play checks its length. |
+| `--notes-locale <locale>` | `en-US` | Language of the text (e.g. `tr-TR`). |
+| `--track <track>` | `internal` | Track of the release. |
+| `--version-code <code>` | Highest on the track | Version code of the release. |
+| `--package-name <name>` | `GOOGLE_PACKAGE_NAME` / Gradle project | Package name of the app (e.g. `com.example.app`). |
+| `--validate-only` | `false` | Let Google Play check the change without saving it. |
+| `--changes-not-sent-for-review` | `false` | Commit the change without sending it for review automatically. |
+| `--dry-run` | `false` | Show the release and both texts without changing anything. |
+
+```bash
+# Notes for the latest release on the internal track
+appitool google releases update --release-notes "Faster start, fixed login"
+
+# Turkish notes of one production release, preview first
+appitool google releases update --track production --version-code 42 \
+  --notes-locale tr-TR --release-notes "Daha hızlı açılış" --dry-run
 ```
 
 ### `appitool google signing-certs list`

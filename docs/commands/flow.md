@@ -36,7 +36,8 @@ Executes the automated release flow for iOS.
 | `--app-version <version>` | project `MARKETING_VERSION` | Marketing version (`CFBundleShortVersionString`) to build, e.g. `1.2.0`: one to three period-separated integers. Passed to `xcodebuild archive` as `MARKETING_VERSION=<version>`, so `Info.plist` must use `$(MARKETING_VERSION)` (the Xcode default). The project file is not changed. |
 | `--build-number <number>` | `max(project, store) + 1` | Build number (`CFBundleVersion`) to build, e.g. `42` or `1.0.42`. Skips the automatic increment. When it is not above the latest store build number, the flow logs it and uses latest + 1 instead (integer build numbers only). |
 | `--silent` / `--no-silent` | `true` (`--silent`) | Suppress (`--silent`) or stream (`--no-silent`) `xcodebuild` and Match stdout logs. |
-| `--wait-processing` / `--no-wait-processing` | `true` (`--wait-processing`) | Wait for App Store Connect build processing to apply TestFlight release notes (use `--no-wait-processing` to return immediately after upload even when release notes were generated). |
+| `--wait-processing` / `--no-wait-processing` | `true` (`--wait-processing`) | Wait for App Store Connect to process the build, which the TestFlight notes need. With `--no-wait-processing` the flow goes on right after the upload and prints the command that sets the notes later. See [After the upload](#after-the-upload-d-appstore). |
+| `--processing-timeout <minutes>` | `30` | How long to wait for the processing (1-1440). |
 | `--version-check` / `--no-version-check` | `true` (`--version-check`) | With `-d appstore`, stop before building when the version was already released (see [Released version check](#released-version-check-d-appstore)). `--no-version-check` skips it. |
 | `--attest` | `false` | Sign SLSA build provenance for the `.ipa` with Sigstore and write `<ipa>.sigstore.json` (see [Build provenance](#build-provenance-attest)). GitHub Actions only. |
 | `--attest-key <key>` | `APPITOOL_ATTEST_KEY` | With `--attest`, sign with this ECDSA P-256 private key (file path, Base64, or inline PEM as `--attest-key=<pem>`) instead of the GitHub Actions identity; nothing is logged publicly. |
@@ -47,6 +48,18 @@ Plus shared option groups:
 - [`MatchOptions`](/commands/overview#matchoptions) (`--match-git-url`, `--match-git-branch`, `--match-git-token`, `--match-password`, `--keychain-name`, `--keychain-password`, `--team-id`, `--readonly`)
 - [`NotificationOptions`](/commands/overview#notificationoptions) (`--slack-url`, `--kokono-url`, `--kokono-token`, `--kokono-public-key`, `--kokono-format`, the Slack and KokoNo [notification templates](#notification-templates))
 - [`ReleaseNotesOptions`](/commands/overview#releasenotesoptions) (`--release-notes`, `--notes-from`, `--notes-locale`)
+
+### After the upload (`-d appstore`)
+
+Once the build is uploaded, the flow no longer fails because of the wait. When App Store Connect needs longer than `--processing-timeout`, can't be reached, or doesn't take the notes, the flow shows the reason as a warning, continues with the Git tag and the notifications, and exits with `0`. If the release has notes, it also prints the command that sets them later:
+
+```text
+🟡 The build is uploaded, but waiting for it didn't finish: App Store Connect is still processing it
+🟡 The TestFlight notes are not set. Set them when the build is processed:
+   appitool apple builds update -b com.example.app --app-version 1.2.0 --build-number 42 --release-notes "…"
+```
+
+A build that App Store Connect rejects is still an error. See [`apple builds update`](/commands/apple#appitool-apple-builds-update).
 
 ### Released version check (`-d appstore`)
 

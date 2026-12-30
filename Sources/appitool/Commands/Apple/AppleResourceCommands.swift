@@ -12,6 +12,17 @@ struct AppleAppsCommand: AsyncParsableCommand {
     )
 }
 
+struct AppleBuildsCommand: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "builds",
+        abstract: "List uploaded builds and set their TestFlight notes.",
+        subcommands: [
+            AppleListBuildsCommand.self,
+            AppleUpdateBuildCommand.self,
+        ]
+    )
+}
+
 struct AppleVersionsCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "versions",

@@ -51,6 +51,9 @@ struct FlowIOSCommand: BaseCommand {
     @Flag(name: .long, inversion: .prefixedNo, help: "Wait for App Store Connect build processing to apply TestFlight release notes.")
     var waitProcessing: Bool = true
 
+    @Option(name: .long, help: UpdateBuildNotesTask.processingTimeoutHelp)
+    var processingTimeout: Int = UpdateBuildNotesTask.defaultProcessingTimeout
+
     @Flag(name: .long, inversion: .prefixedNo, help: FlowCommand.versionCheckHelp)
     var versionCheck: Bool = true
 
@@ -62,6 +65,7 @@ struct FlowIOSCommand: BaseCommand {
 
     func validate() throws {
         try FlowCommand.validateIOSVersionOptions(appVersion: appVersion, buildNumber: buildNumber)
+        try UpdateBuildNotesTask.validate(processingTimeout: processingTimeout)
     }
 
     func execute() async throws {
@@ -132,6 +136,7 @@ struct FlowIOSCommand: BaseCommand {
             attestationKey: attestation?.key,
             silent: silent,
             waitForProcessing: waitProcessing,
+            processingTimeout: TimeInterval(processingTimeout * 60)
         )
 
         let runner = FlowRunner()

@@ -219,10 +219,12 @@ See [Code signing (Match)](https://appitool.appibara.com/guide/code-signing-matc
 
 ```bash
 appitool apple apps list -b com.example.app
+appitool apple builds update -b com.example.app --release-notes "Faster start"
 appitool apple assets upload -b com.example.app --locale en-US -t iphone-67 -f ./screenshots/ios/en-US/
 appitool apple product-pages create -b com.example.app -n "Winter" --deep-link "myapp://winter"
 appitool apple assets upload -b com.example.app --product-page "Winter" --replace -f ./store/apple
 appitool google assets upload --package-name com.example.app --locale en-US -t phone -f ./screenshots/android/en-US/
+appitool google releases update --package-name com.example.app --track internal --release-notes "Faster start"
 appitool google product-pages export --package-name com.example.app --product-page winter-sale
 appitool firebase releases list -p ios -l 10
 appitool firebase firestore query --path users -w 'status == active'

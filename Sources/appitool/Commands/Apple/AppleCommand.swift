@@ -7,6 +7,7 @@ struct AppleCommand: AsyncParsableCommand {
         abstract: "Manage and query Apple App Store Connect and Developer Portal resources.",
         subcommands: [
             AppleAppsCommand.self,
+            AppleBuildsCommand.self,
             AppleVersionsCommand.self,
             AppleIdentifiersCommand.self,
             AppleCapabilitiesCommand.self,

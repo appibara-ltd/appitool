@@ -14,6 +14,8 @@ struct UploadToAppStoreResult: Sendable {
     /// Resulting build resource ID (only available once processing completed).
     let buildId: String?
     let warnings: [String]
+    /// The build is uploaded, but waiting for it or setting its notes failed for this reason.
+    var problem: String?
 }
 
 /// Errors thrown by `UploadToAppStoreTask`.
@@ -181,32 +183,49 @@ struct UploadToAppStoreTask: Task {
             )
         }
 
-        // 5. Wait for processing
-        let status = try await waitForProcessing(
-            buildUploadId: buildUploadId,
-            service: input.service,
-            pollInterval: input.pollInterval,
-            timeout: input.processingTimeout
-        )
-
-        // 6. Set TestFlight "What to Test" changelog if provided
-        if let changelog = trimmedChangelog, !changelog.isEmpty, let buildId = status.buildId {
-            Log("📝 Updating TestFlight \"What to Test\" notes (\(input.changelogLocale))...".dim)
-            try await input.service.setWhatsNew(
-                buildId: buildId,
-                whatsNew: changelog,
-                locale: input.changelogLocale
+        // 5. The build is at Apple now, so only a rejection still fails the upload.
+        var status: BuildUploadStatus?
+        var problem: String?
+        do {
+            let processed = try await waitForProcessing(
+                buildUploadId: buildUploadId,
+                service: input.service,
+                pollInterval: input.pollInterval,
+                timeout: input.processingTimeout
             )
-            Log("   ✅ TestFlight release notes updated.".green)
+            status = processed
+
+            // 6. Set TestFlight "What to Test" changelog if provided
+            if let changelog = trimmedChangelog, !changelog.isEmpty {
+                guard let buildId = processed.buildId else {
+                    throw AppStoreServiceError.invalidResponse("App Store Connect didn't name the processed build.")
+                }
+                Log("📝 Updating TestFlight \"What to Test\" notes (\(input.changelogLocale))...".dim)
+                try await input.service.setWhatsNew(
+                    buildId: buildId,
+                    whatsNew: changelog,
+                    locale: input.changelogLocale
+                )
+                Log("   ✅ TestFlight release notes updated.".green)
+            }
+        } catch UploadToAppStoreError.processingFailed(let errors) {
+            throw UploadToAppStoreError.processingFailed(errors: errors)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch UploadToAppStoreError.processingTimeout {
+            problem = "App Store Connect is still processing it"
+        } catch {
+            problem = error.localizedDescription
         }
 
         return UploadToAppStoreResult(
             buildUploadId: buildUploadId,
             version: version,
             buildNumber: buildNumber,
-            state: status.state,
-            buildId: status.buildId,
-            warnings: status.warnings
+            state: status?.state ?? .processing,
+            buildId: status?.buildId,
+            warnings: status?.warnings ?? [],
+            problem: problem
         )
     }
 
@@ -411,9 +430,20 @@ struct UploadToAppStoreTask: Task {
         Log("⏳ Waiting for App Store Connect to process the build...".dim)
         let deadline = Date().addingTimeInterval(timeout)
         var lastState: BuildUploadStatus.State?
+        var failures = 0
 
         while true {
-            let status = try await service.fetchBuildUpload(id: buildUploadId)
+            let status: BuildUploadStatus
+            do {
+                status = try await service.fetchBuildUpload(id: buildUploadId)
+                failures = 0
+            } catch {
+                // The wait takes minutes, so a short network problem must not end it.
+                failures += 1
+                guard failures < 5, Date() < deadline else { throw error }
+                try await _Concurrency.Task.sleep(nanoseconds: UInt64(max(1, pollInterval) * 1_000_000_000))
+                continue
+            }
             if status.state != lastState {
                 Log("   • State: \(status.state.rawValue)".dim)
                 lastState = status.state

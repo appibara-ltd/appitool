@@ -8,6 +8,7 @@ struct GoogleCommand: AsyncParsableCommand {
         abstract: "Manage Google Play Console store visuals and resources.",
         subcommands: [
             GoogleAppsCommand.self,
+            GoogleReleasesCommand.self,
             GoogleSigningCertsGroupCommand.self,
             GoogleUsersCommand.self,
             GoogleInvitationsCommand.self,

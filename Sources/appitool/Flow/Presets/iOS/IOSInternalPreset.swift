@@ -112,9 +112,6 @@ struct IOSInternalPreset: FlowPreset {
         if context.waitForProcessing {
             uploadChangelog = context.changelog
         } else {
-            if context.changelog != nil {
-                Log("🟡 Skipping App Store Connect processing wait (--no-wait-processing); TestFlight release notes will not be applied.".yellow)
-            }
             uploadChangelog = nil
         }
 
@@ -126,7 +123,8 @@ struct IOSInternalPreset: FlowPreset {
                 bundleId: context.bundleId,
                 changelog: uploadChangelog,
                 changelogLocale: context.releaseNotesLocale,
-                waitForProcessing: context.waitForProcessing
+                waitForProcessing: context.waitForProcessing,
+                processingTimeout: context.processingTimeout
             )
         )
 
@@ -142,5 +140,15 @@ struct IOSInternalPreset: FlowPreset {
         Log(
             "✅ Uploaded \(result.version.bold) (\(result.buildNumber.bold)) to App Store Connect. State: \(result.state.rawValue)"
                 .green.bold)
+
+        if let problem = result.problem {
+            Log("🟡 The build is uploaded, but waiting for it didn't finish: \(problem)".yellow)
+        }
+        if context.changelog != nil, result.problem != nil || !context.waitForProcessing {
+            Log("🟡 The TestFlight notes are not set. Set them when the build is processed:".yellow)
+            Log("   " + UpdateBuildNotesTask.command(
+                bundleId: context.bundleId, version: result.version, buildNumber: result.buildNumber, locale: context.releaseNotesLocale
+            ).bold)
+        }
     }
 }

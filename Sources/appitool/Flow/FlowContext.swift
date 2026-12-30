@@ -186,6 +186,7 @@ struct FlowContext: Sendable {
     // Build configuration
     var silent: Bool = false
     var waitForProcessing: Bool = true
+    var processingTimeout: TimeInterval
     let fileRestorer: TemporaryFileRestorer
 
     init(
@@ -234,6 +235,7 @@ struct FlowContext: Sendable {
         attestationKey: AttestationSigningKey? = nil,
         silent: Bool = false,
         waitForProcessing: Bool = true,
+        processingTimeout: TimeInterval = TimeInterval(UpdateBuildNotesTask.defaultProcessingTimeout * 60),
         fileRestorer: TemporaryFileRestorer = TemporaryFileRestorer(),
     ) {
         self.platform = platform
@@ -282,6 +284,7 @@ struct FlowContext: Sendable {
         self.attestationKey = attestationKey
         self.silent = silent
         self.waitForProcessing = waitForProcessing
+        self.processingTimeout = processingTimeout
         self.fileRestorer = fileRestorer
     }
 }

@@ -148,7 +148,10 @@ extension AppStoreService {
 
     /// Fetches the current processing state of a build upload.
     package func fetchBuildUpload(id: String) async throws -> BuildUploadStatus {
-        let response = try await execute { try await client.buildUploads_getInstance(path: .init(id: id)) }
+        // Without `include`, App Store Connect leaves out the ID of the build.
+        let response = try await execute {
+            try await client.buildUploads_getInstance(path: .init(id: id), query: .init(include: [.build]))
+        }
         switch response {
         case .ok(let ok):
             guard case .json(let instance) = ok.body else {
@@ -176,30 +179,34 @@ extension AppStoreService {
 extension AppStoreService {
     // MARK: - TestFlight "What to Test"
 
+    /// "What to Test" texts of a build by locale. Languages without a text have an empty one.
+    package func fetchWhatsNew(buildId: String) async throws -> [String: String] {
+        try await betaBuildLocalizations(buildId: buildId).reduce(into: [:]) { result, item in
+            if let locale = item.attributes?.locale { result[locale] = item.attributes?.whatsNew ?? "" }
+        }
+    }
+
     /// Sets the TestFlight "What to Test" text of a processed build for the given locale.
     /// Updates the existing localization if there is one, otherwise creates it.
     package func setWhatsNew(buildId: String, whatsNew: String, locale: String) async throws {
-        if let existingId = try await findBetaBuildLocalizationId(buildId: buildId, locale: locale) {
-            try await updateBetaBuildLocalization(id: existingId, whatsNew: whatsNew)
+        if let existing = try await betaBuildLocalizations(buildId: buildId).first(where: { $0.attributes?.locale == locale }) {
+            try await updateBetaBuildLocalization(id: existing.id, whatsNew: whatsNew)
         } else {
             try await createBetaBuildLocalization(buildId: buildId, whatsNew: whatsNew, locale: locale)
         }
     }
 
-    private func findBetaBuildLocalizationId(buildId: String, locale: String) async throws -> String? {
+    private func betaBuildLocalizations(buildId: String) async throws -> [Components.Schemas.BetaBuildLocalization] {
         let response = try await execute {
             try await client.builds_betaBuildLocalizations_getToManyRelated(
                 path: .init(id: buildId),
                 query: .init(limit: 200)
             )
         }
-        switch response {
-        case .ok(let ok):
-            guard case .json(let collection) = ok.body else { return nil }
-            return collection.data.first(where: { $0.attributes?.locale == locale })?.id
-        default:
-            return nil
+        guard case .ok(let ok) = response, case .json(let collection) = ok.body else {
+            throw AppStoreServiceError.invalidResponse("Unexpected response when reading the TestFlight notes.")
         }
+        return collection.data
     }
 
     private func createBetaBuildLocalization(buildId: String, whatsNew: String, locale: String) async throws {
@@ -212,11 +219,8 @@ extension AppStoreService {
         )
 
         let response = try await execute { try await client.betaBuildLocalizations_createInstance(body: .json(payload)) }
-        switch response {
-        case .created:
-            return
-        default:
-            return
+        guard case .created = response else {
+            throw AppStoreServiceError.invalidResponse("Unexpected response when creating the TestFlight notes.")
         }
     }
 
@@ -230,11 +234,8 @@ extension AppStoreService {
         )
 
         let response = try await execute { try await client.betaBuildLocalizations_updateInstance(path: .init(id: id), body: .json(payload)) }
-        switch response {
-        case .ok:
-            return
-        default:
-            return
+        guard case .ok = response else {
+            throw AppStoreServiceError.invalidResponse("Unexpected response when updating the TestFlight notes.")
         }
     }
 }

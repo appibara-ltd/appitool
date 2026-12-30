@@ -180,7 +180,7 @@ struct UploadToAppStoreTaskCoverageTests {
         #expect(router.log.requests.filter { $0.operationID == "buildUploads_getInstance" }.count == 2)
     }
 
-    @Test("Processing failures and timeouts are surfaced")
+    @Test("A rejected build is an error, a timeout after the upload isn't")
     func processingFailureAndTimeout() async throws {
         let ipa = try UploadFixtures.file("App.ipa", bytes: 4)
         defer { try? FileManager.default.removeItem(at: ipa.dir) }
@@ -202,15 +202,48 @@ struct UploadToAppStoreTaskCoverageTests {
             .on("GET", "buildUploads_getInstance", UploadFixtures.buildUpload("PROCESSING"))
         try await DefaultNetworkStub.with(slow) { session in
             let slowService = try ASCStub.service(slow, session: session)
-            do {
+            let result = try await UploadToAppStoreTask().run(.init(
+                ipaPath: ipa.file.path, service: slowService, appId: "a", version: "1", buildNumber: "1",
+                changelog: "Notes", waitForProcessing: true, processingTimeout: 0))
+            #expect(result.state == .processing)
+            #expect(result.problem == "App Store Connect is still processing it")
+        }
+    }
+
+    @Test("Requests that fail after the upload are reported in the result")
+    func problemsAfterUpload() async throws {
+        let ipa = try UploadFixtures.file("App.ipa", bytes: 4)
+        defer { try? FileManager.default.removeItem(at: ipa.dir) }
+        func result(_ configure: (StubRouter) -> Void) async throws -> UploadToAppStoreResult {
+            let router = UploadFixtures.ascRouter(ops: UploadFixtures.ops([("https://upload.test/p1", 0, 4)]))
+            configure(router)
+            return try await DefaultNetworkStub.with(router) { session in
                 try await UploadToAppStoreTask().run(.init(
-                    ipaPath: ipa.file.path, service: slowService, appId: "a", version: "1", buildNumber: "1",
-                    waitForProcessing: true, processingTimeout: 0))
-                Issue.record("expected processingTimeout")
-            } catch UploadToAppStoreError.processingTimeout(let id) {
-                #expect(id == "bu1")
+                    ipaPath: ipa.file.path, service: try ASCStub.service(router, session: session), appId: "a", version: "1",
+                    buildNumber: "1", changelog: "Notes", pollInterval: 1, processingTimeout: 1))
             }
         }
+
+        let unreachable = try await result { $0.on("GET", "buildUploads_getInstance", ASCStub.serverError) }
+        #expect(unreachable.problem?.contains("boom") == true)
+
+        // One failed request doesn't end the wait.
+        let recovered = try await result {
+            $0.on("GET", "buildUploads_getInstance", ASCStub.serverError, UploadFixtures.buildUpload("COMPLETE", buildId: "b1"))
+                .on("GET", "builds_betaBuildLocalizations_getToManyRelated", .ok(ASCStub.list([])))
+                .on("POST", "betaBuildLocalizations_createInstance", ASCStub.created(ASCStub.single(ASCStub.res("betaBuildLocalizations", "l"))))
+        }
+        #expect(recovered.problem == nil && recovered.buildId == "b1")
+
+        let refused = try await result {
+            $0.on("GET", "buildUploads_getInstance", UploadFixtures.buildUpload("COMPLETE", buildId: "b1"))
+                .on("GET", "builds_betaBuildLocalizations_getToManyRelated", ASCStub.serverError)
+        }
+        #expect(refused.problem?.contains("boom") == true)
+        #expect(refused.state == .complete && refused.buildId == "b1")
+
+        let unnamed = try await result { $0.on("GET", "buildUploads_getInstance", UploadFixtures.buildUpload("COMPLETE")) }
+        #expect(unnamed.problem != nil)
     }
 
     @Test("Commit server errors fall back to the build upload state")

@@ -54,7 +54,7 @@ Choosing a platform (`ios` / `android`) and distribution (`appstore`, `adhoc`, `
   - `build`: Prepares macOS keychain (`KeychainManager`), compiles `.xcarchive` (passing `CURRENT_PROJECT_VERSION=<buildNumber>`) and exports `.ipa` with `.appStore` export method and manual signing via `XcodeBuildTask`, restoring `project.pbxproj` and any temporary `Info.plist` edits immediately in `defer` (skipped in `--dry-run`).
   - `postbuild`: Verifies `.ipa` existence and non-zero file size (skipped in `--dry-run`).
   - `prerelease`: Generates plain-text release notes (max 4,000 chars) from commits since the latest `🍏_*` tag (excluding `*_adhoc` / `*_development`) via `GenerateReleaseNotesTask`.
-  - `release`: Uploads `.ipa` via `UploadToAppStoreTask`, waits for App Store Connect build processing (unless `--no-wait-processing` is passed), and sets TestFlight "What to Test" notes via `setWhatsNew` when `changelog` is populated.
+  - `release`: Uploads `.ipa` via `UploadToAppStoreTask`, waits for App Store Connect build processing (unless `--no-wait-processing` is passed), and sets TestFlight "What to Test" notes via `setWhatsNew` when `changelog` is populated. After the upload, only a rejected build fails the flow: a timeout (`--processing-timeout`) or a failed request is a warning with the [`apple builds update`](/commands/apple#appitool-apple-builds-update) command that sets the notes later.
   - `postrelease`: Creates and pushes Git tag `🍏_<version>_<buildNumber>` via `GitTagTask` and dispatches Slack/KokoNo notifications (skipped in `--dry-run`).
 
 ### 2. `IOSAdHocPreset` (`flow ios -d adhoc`)

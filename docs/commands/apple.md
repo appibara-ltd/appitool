@@ -18,6 +18,7 @@ appitool apple <resource> <action> [options]
 | Category | Subcommands |
 |:---|:---|
 | **Apps** | `apps list` |
+| **Builds** (TestFlight) | `builds list`, `builds update` |
 | **Versions** | `versions create`, `versions delete` |
 | **App / Bundle Identifiers** | `identifiers list`, `identifiers create`, `identifiers delete`, `capabilities list` |
 | **Provisioning Profiles** | `profiles list`, `profiles create`, `profiles delete`, `profiles prune` |
@@ -47,6 +48,56 @@ Lists applications registered in App Store Connect (name, bundle ID, App ID, SKU
 ```bash
 appitool apple apps list
 appitool apple apps list -b com.example.app
+```
+
+### `appitool apple builds list`
+
+Lists the uploaded builds of an app, latest first: version and build number, upload date (local time), and state. Builds that App Store Connect is still processing and builds that it rejected (with its reasons) are listed too.
+
+| State | Meaning |
+|:---|:---|
+| `ready` | Processed. It can have notes and be tested. |
+| `processing` | Uploaded, but App Store Connect isn't done with it. |
+| `rejected` | App Store Connect refused the build. |
+| `expired` | Processed, but too old for TestFlight. |
+
+| Option | Default | Description |
+|:---|:---|:---|
+| `-b, --bundle-id <id>` / `--app-id <id>` | `APPLE_BUNDLE_ID` / Xcode project | Bundle ID (e.g. `com.example.app`) or numeric App Store Connect ID of the app. |
+| `-p, --platform <platform>` | `ios` | `ios`, `macos`, `tvos`, `visionos`. |
+| `--app-version <x.y.z>` | — | Only builds of this version. |
+| `-l, --limit <count>` | `10` | Maximum number of builds (1-200). |
+
+```bash
+appitool apple builds list
+appitool apple builds list -b com.example.app --app-version 1.2.0
+```
+
+### `appitool apple builds update`
+
+Sets the TestFlight "What to Test" notes of a build that is already uploaded, for example when [`flow ios`](/commands/flow) couldn't wait for App Store Connect. It replaces the text of one language and leaves the other languages alone. The chosen build, its present text and the new one are printed.
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `--release-notes <text>` | — | The text (required). |
+| `--notes-locale <locale>` | `en-US` | Language of the text. |
+| `--build-number <number>` | Latest upload | Build to change. Rejected builds are skipped when it is omitted. |
+| `--app-version <x.y.z>` | — | Version of the build. Needed when several versions have the same build number. |
+| `-b, --bundle-id <id>` / `--app-id <id>` | `APPLE_BUNDLE_ID` / Xcode project | Bundle ID (e.g. `com.example.app`) or numeric App Store Connect ID of the app. |
+| `-p, --platform <platform>` | `ios` | `ios`, `macos`, `tvos`, `visionos`. |
+| `--wait-processing` / `--no-wait-processing` | `false` (`--no-wait-processing`) | Wait if App Store Connect is still processing the build. Without it, the command stops with an error. |
+| `--processing-timeout <minutes>` | `30` | How long `--wait-processing` waits (1-1440). |
+| `--dry-run` | `false` | Show the build and both texts without changing anything. |
+
+It changes nothing and exits with an error when no build matches, when several match, when the build is still processing or was rejected, and when the text is empty.
+
+```bash
+# Notes for the latest build
+appitool apple builds update --release-notes "Faster start, fixed login"
+
+# Turkish notes for one build, waiting until it can have them
+appitool apple builds update -b com.example.app --app-version 1.2.0 --build-number 42 \
+  --notes-locale tr --release-notes "Daha hızlı açılış" --wait-processing
 ```
 
 ### `appitool apple versions create`
