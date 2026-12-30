@@ -2772,7 +2772,7 @@ appitool apple <resource> <action> [options]
 |:---|:---|
 | **Apps** | `apps list` |
 | **Builds** (TestFlight) | `builds list`, `builds update` |
-| **Versions** | `versions create`, `versions delete` |
+| **Versions** | `versions list`, `versions create`, `versions delete` |
 | **App / Bundle Identifiers** | `identifiers list`, `identifiers create`, `identifiers delete`, `capabilities list` |
 | **Provisioning Profiles** | `profiles list`, `profiles create`, `profiles delete`, `profiles prune` |
 | **Certificates** | `certificates list`, `certificates create`, `certificates delete`, `certificates prune` |
@@ -2857,6 +2857,36 @@ appitool apple builds update --release-notes "Faster start, fixed login"
 appitool apple builds update -b com.example.app --app-version 1.2.0 --build-number 42 \
   --notes-locale tr --release-notes "Daha hızlı açılış" --wait-processing
 ```
+
+### `appitool apple versions list`
+
+Lists the App Store versions of an app, newest first: version, build, status, and what was sent to App Review with its date, state and items. Reviews without a version, e.g. of product pages, come at the end when there is no filter.
+
+| Option | Default | Description |
+|:---|:---|:---|
+| `-b, --bundle-id <id>` / `--app-id <id>` | `APPLE_BUNDLE_ID` / Xcode project | Bundle ID (e.g. `com.example.app`) or numeric App Store Connect ID of the app. |
+| `-p, --platform <platform>` | `ios` | `ios`, `macos`, `tvos`, `visionos`. |
+| `--app-version <x.y.z>` | — | Only this version. |
+| `--status <status>` | — | Only versions with this status now. |
+| `-l, --limit <count>` | `10` | Maximum number of versions (1-200). |
+
+```bash
+appitool apple versions list
+appitool apple versions list -b com.example.app --status rejected
+```
+
+```text
+  • 1.1.0  build 11  metadata-rejected
+      review 2026-12-02 10:00  unresolved-issues  items: 1 rejected, 2 approved
+      Apple's API gives no reason. See its email, or App Store Connect → App Review.
+  • 1.0.0  build 10  ready-for-distribution
+      review 2026-12-01 10:00  complete  items: 1 approved
+```
+
+- **Status:** Apple's own names, in lower case: `accepted`, `developer-rejected`, `in-review`, `invalid-binary`, `metadata-rejected`, `pending-apple-release`, `pending-developer-release`, `prepare-for-submission`, `processing-for-distribution`, `ready-for-distribution`, `ready-for-review`, `rejected`, `replaced-with-new-version`, `waiting-for-export-compliance`, `waiting-for-review`.
+- **Reason of a rejection:** only in Apple's email and in App Store Connect. Its API doesn't have the message.
+- **Earlier rejections** can disappear: after you send a rejected version again, Apple may show only the new date and state. Old versions can have no review at all.
+- For uploads that Apple refused before any review, see [`builds list`](#appitool-apple-builds-list).
 
 ### `appitool apple versions create`
 
@@ -3786,7 +3816,7 @@ appitool google <resource> <action> [options]
 |:---|:---|:---|
 | **Apps** | `apps list` | Lists apps accessible with the service account key (package name and Play Console title). |
 | | `signing-certs list` | Shows SHA-1 / SHA-256 of Play App Signing certificates (incl. hybrid post-quantum) from Play-generated APKs or local certificate files. |
-| **Releases** | `releases list` | Lists the releases of all tracks with their status and the languages of their notes. |
+| **Releases** | `releases list` | Lists the releases of all tracks with their status, their review, and the languages of their notes. |
 | | `releases update` | Sets the release notes of a release that is already on a track. |
 | **Store Visuals (`assets`)** | `assets list` | Lists existing store screenshots and graphic assets by locale and image type. |
 | | `assets upload` | Uploads PNG/JPEG screenshots, icons, feature graphics, or banners and commits an edit. |
@@ -4130,7 +4160,7 @@ appitool google apps list -n kokono
 
 ### `appitool google releases list`
 
-Lists the releases of every track: name, version codes, status, share of users in a staged rollout, and the languages that have release notes.
+Lists the releases of every track: name, version codes, status, share of users in a staged rollout, state in Google's review, and the languages that have release notes.
 
 | Option | Default | Description |
 |:---|:---|:---|
@@ -4138,11 +4168,25 @@ Lists the releases of every track: name, version codes, status, share of users i
 | `--track <track>` | All tracks | Only this track, e.g. `internal`, `alpha`, `beta`, `production`. |
 | `--version-code <code>` | — | Only the release with this version code, on every track that has it. |
 | `--status <status>` | — | Only releases with this status: `draft`, `inProgress` (staged rollout), `halted`, `completed`. |
+| `--review <state>` | — | Only releases with this state in Google's review (see below). |
+
+| Review | Meaning |
+|:---|:---|
+| `draft` | Can still be edited. |
+| `not-sent-for-review` | Ready, but you have to send it. |
+| `queued` | Waits until the present review is done. |
+| `in-review` | Google is reviewing it. |
+| `approved-not-published` | Approved, but users don't have it until you publish it in Play Console. |
+| `not-approved` | Rejected. The reason is only in Google's email and in Play Console, not in its API. |
+| `published` | Available on the track, also for a part of the users or halted. |
+
+The status `completed` only means that the release isn't a staged rollout. Look at the review to see whether users have it.
 
 ```bash
 appitool google releases list
 appitool google releases list --track production
 appitool google releases list --version-code 42
+appitool google releases list --review not-approved
 ```
 
 ### `appitool google releases update`

@@ -17,6 +17,7 @@
 - `ScreenshotDisplayType` is generated through `filter.schemas` (no generated path references it since screenshots moved to the Asset Library); `AppleScreenshotSlot` maps each display type to its verified placement group.
   - `AppAssetLibraryPlacementState` and `AppAssetLibraryAssetState` have their `enum` renamed to `x-appitool-known-values` (plain strings; the live API returns undocumented values such as `ACTIVE`).
   - `AppAssetLibraryImage.attributes` is `$ref` `AppAssetLibraryImageAwaitingUploadAttributes` (common attributes + `uploadOperations`, a superset of every state variant) instead of a `oneOf` discriminated by `state`, so unknown states still decode.
+- `Sources/GooglePlayStoreAPI/openapi.json` has one local addition that must be re-applied whenever the spec is replaced: the path `/androidpublisher/v3/applications/{packageName}/tracks/{track}/releases` with the schemas `ListReleaseSummariesResponse`, `ReleaseSummary` and `ArtifactSummary`, from Google's discovery document. `releaseLifecycleState` is a plain string, so new states still decode.
 
 # Vendored C Libraries (MarketingRenderer)
 - `Sources/CHarfBuzz/` is HarfBuzz (currently 15.2.0), unmodified: upstream `src/` built through `harfbuzz-build.cc`, plus `COPYING`.

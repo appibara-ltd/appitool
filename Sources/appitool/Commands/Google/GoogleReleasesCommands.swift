@@ -9,10 +9,19 @@ enum PlayReleaseStatus: String, CaseIterable, ExpressibleByArgument {
     case draft, inProgress, halted, completed
 }
 
+/// Google Play's `releaseLifecycleState`, written as `in-review`.
+enum PlayReviewStatus: String, CaseIterable, ExpressibleByArgument {
+    case draft, notSentForReview = "not-sent-for-review", queued, inReview = "in-review"
+    case approvedNotPublished = "approved-not-published", notApproved = "not-approved", published
+
+    /// The name in the list for any state of Google, also one that is new.
+    static func name(_ state: String) -> String { StoreState.name(state.replacingOccurrences(of: "RELEASE_LIFECYCLE_STATE_", with: "")) }
+}
+
 struct GoogleListReleasesCommand: BaseCommand {
     static let configuration = CommandConfiguration(
         commandName: "list",
-        abstract: "Lists the releases of all Google Play tracks with their status and the languages of their notes."
+        abstract: "Lists the releases of all Google Play tracks with their status, their review, and the languages of their notes."
     )
 
     @OptionGroup
@@ -26,6 +35,9 @@ struct GoogleListReleasesCommand: BaseCommand {
 
     @Option(name: .long, help: "Only releases with this status.")
     var status: PlayReleaseStatus?
+
+    @Option(name: .long, help: "Only releases with this state in Google's review.")
+    var review: PlayReviewStatus?
 
     /// The tracks that have a matching release, with only those releases.
     func matching(_ tracks: [Components.Schemas.Track]) throws -> [Components.Schemas.Track] {
@@ -42,6 +54,13 @@ struct GoogleListReleasesCommand: BaseCommand {
         }
     }
 
+    /// Google's review state of a release, from the summaries of its track.
+    static func review(of release: Components.Schemas.TrackRelease, in summaries: [Components.Schemas.ReleaseSummary]) -> String? {
+        let codes = Set(release.versionCodes ?? [])
+        let match = summaries.first { ($0.activeArtifacts ?? []).contains { $0.versionCode.map { codes.contains(String($0)) } ?? false } }
+        return match?.releaseLifecycleState.map(PlayReviewStatus.name)
+    }
+
     func execute() async throws {
         let packageName = try app.requirePackageName()
         let service = try app.requireService()
@@ -49,18 +68,36 @@ struct GoogleListReleasesCommand: BaseCommand {
         let tracks = try await service.withEditSession(packageName: packageName, commit: false) { editId in
             try await service.fetchTracks(packageName: packageName, editId: editId)
         }
-        let filled = try matching(tracks)
-        guard !filled.isEmpty else {
+        var found: [(track: String, releases: [(release: Components.Schemas.TrackRelease, review: String?)])] = []
+        // Google refuses the question for a track without releases.
+        for track in try matching(tracks) {
+            let name = track.track ?? "-"
+            var summaries: [Components.Schemas.ReleaseSummary] = []
+            do {
+                summaries = try await service.fetchReleaseSummaries(packageName: packageName, track: name)
+            } catch where review == nil {
+                Log("🟡 The review states of '\(name)' are missing: \(error.localizedDescription)".yellow)
+            }
+            let releases = (track.releases ?? []).map { (release: $0, review: Self.review(of: $0, in: summaries)) }
+                .filter { review == nil || $0.review == review?.rawValue }
+            if !releases.isEmpty { found.append((name, releases)) }
+        }
+        guard !found.isEmpty else {
             Log("🟡 No releases found.".yellow)
             return
         }
-        for track in filled {
-            Log("\n\(track.track ?? "-")".bold)
-            for release in track.releases ?? [] {
+        for (track, releases) in found {
+            Log("\n\(track)".bold)
+            for (release, review) in releases {
                 let share = release.userFraction.map { " (\(($0 * 100).formatted())% of users)" } ?? ""
                 let languages = (release.releaseNotes ?? []).compactMap(\.language).sorted()
-                Log("  • ".cyan + UpdatePlayReleaseNotesTask.name(release).bold + "  \(release.status?.rawValue ?? "-")\(share)".dim
-                    + "  notes: \(languages.isEmpty ? "none" : languages.joined(separator: ", "))".dim)
+                Log("  • ".cyan + UpdatePlayReleaseNotesTask.name(release).bold + "  \(release.status?.rawValue ?? "-")\(share)  review: ".dim
+                    + (review.map(StoreState.label) ?? "unknown".dim) + "  notes: \(languages.isEmpty ? "none" : languages.joined(separator: ", "))".dim)
+                switch review {
+                case PlayReviewStatus.notApproved.rawValue: Log("      Google's API gives no reason. See its email, or Play Console.".dim)
+                case PlayReviewStatus.approvedNotPublished.rawValue: Log("      Users don't have it yet. Publish it in Play Console.".dim)
+                default: break
+                }
             }
         }
         Log("")

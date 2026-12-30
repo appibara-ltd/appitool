@@ -176,9 +176,15 @@ struct UpdatePlayReleaseNotesTests {
      {"track":"beta"}]}
     """
 
+    private static let summaries = """
+    {"releases":[{"releaseName":"1.2.0","activeArtifacts":[{"versionCode":42}],"releaseLifecycleState":"RELEASE_LIFECYCLE_STATE_NOT_APPROVED"},
+     {"activeArtifacts":[{"versionCode":41}],"releaseLifecycleState":"RELEASE_LIFECYCLE_STATE_BRAND_NEW"}]}
+    """
+
     private static func router() -> StubRouter {
         PlayStub.edits()
             .on("GET", where: { $0.path.hasSuffix("/tracks") }, [.ok(tracks)])
+            .on("GET", where: { $0.path.hasSuffix("/tracks/production/releases") }, [.ok(summaries)])
             .on("PUT", "/tracks/", .ok(#"{"track":"production"}"#))
     }
 
@@ -264,5 +270,25 @@ struct UpdatePlayReleaseNotesTests {
         #expect(UpdatePlayReleaseNotesTask.name(.init(name: "1.42.0", versionCodes: ["42"])) == "1.42.0 (42)")
         #expect(UpdatePlayReleaseNotesTask.name(.init(name: "42", versionCodes: ["42"])) == "42")
         #expect(UpdatePlayReleaseNotesTask.name(.init()) == "draft")
+    }
+    @Test("Each release has the review state of its version code")
+    func review() async throws {
+        let summaries = try JSONDecoder().decode(Components.Schemas.ListReleaseSummariesResponse.self, from: Data(Self.summaries.utf8)).releases ?? []
+        func state(_ codes: String...) -> String? { GoogleListReleasesCommand.review(of: .init(versionCodes: codes), in: summaries) }
+        #expect(state("42", "1042") == "not-approved" && state("41") == "brand-new" && state("7") == nil && state() == nil)
+        #expect(PlayReviewStatus.allCases.map(\.rawValue).contains("not-approved"))
+
+        // Without the states the list still works, but it can't be filtered by them.
+        let router = PlayStub.edits().on("GET", where: { $0.path.hasSuffix("/tracks") }, [.ok(Self.tracks)])
+            .on("GET", "/releases", .status(403, #"{"error":{"code":403,"message":"No access."}}"#))
+        let list = ["google", "releases", "list"] + PlayStub.pkg
+        try await CmdStub.google(router, list, as: GoogleListReleasesCommand.self)
+        #expect(router.log.requests.filter { $0.path.hasSuffix("/releases") }.count == 1)
+        do {
+            try await CmdStub.google(router, list + ["--review", "in-review"], as: GoogleListReleasesCommand.self)
+            Issue.record("expected an error")
+        } catch {
+            #expect(error.localizedDescription.contains("No access."))
+        }
     }
 }

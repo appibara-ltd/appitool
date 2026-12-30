@@ -21,7 +21,7 @@ appitool google <resource> <action> [options]
 |:---|:---|:---|
 | **Apps** | `apps list` | Lists apps accessible with the service account key (package name and Play Console title). |
 | | `signing-certs list` | Shows SHA-1 / SHA-256 of Play App Signing certificates (incl. hybrid post-quantum) from Play-generated APKs or local certificate files. |
-| **Releases** | `releases list` | Lists the releases of all tracks with their status and the languages of their notes. |
+| **Releases** | `releases list` | Lists the releases of all tracks with their status, their review, and the languages of their notes. |
 | | `releases update` | Sets the release notes of a release that is already on a track. |
 | **Store Visuals (`assets`)** | `assets list` | Lists existing store screenshots and graphic assets by locale and image type. |
 | | `assets upload` | Uploads PNG/JPEG screenshots, icons, feature graphics, or banners and commits an edit. |
@@ -365,7 +365,7 @@ appitool google apps list -n kokono
 
 ### `appitool google releases list`
 
-Lists the releases of every track: name, version codes, status, share of users in a staged rollout, and the languages that have release notes.
+Lists the releases of every track: name, version codes, status, share of users in a staged rollout, state in Google's review, and the languages that have release notes.
 
 | Option | Default | Description |
 |:---|:---|:---|
@@ -373,11 +373,25 @@ Lists the releases of every track: name, version codes, status, share of users i
 | `--track <track>` | All tracks | Only this track, e.g. `internal`, `alpha`, `beta`, `production`. |
 | `--version-code <code>` | — | Only the release with this version code, on every track that has it. |
 | `--status <status>` | — | Only releases with this status: `draft`, `inProgress` (staged rollout), `halted`, `completed`. |
+| `--review <state>` | — | Only releases with this state in Google's review (see below). |
+
+| Review | Meaning |
+|:---|:---|
+| `draft` | Can still be edited. |
+| `not-sent-for-review` | Ready, but you have to send it. |
+| `queued` | Waits until the present review is done. |
+| `in-review` | Google is reviewing it. |
+| `approved-not-published` | Approved, but users don't have it until you publish it in Play Console. |
+| `not-approved` | Rejected. The reason is only in Google's email and in Play Console, not in its API. |
+| `published` | Available on the track, also for a part of the users or halted. |
+
+The status `completed` only means that the release isn't a staged rollout. Look at the review to see whether users have it.
 
 ```bash
 appitool google releases list
 appitool google releases list --track production
 appitool google releases list --version-code 42
+appitool google releases list --review not-approved
 ```
 
 ### `appitool google releases update`

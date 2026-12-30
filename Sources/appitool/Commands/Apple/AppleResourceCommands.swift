@@ -26,8 +26,9 @@ struct AppleBuildsCommand: AsyncParsableCommand {
 struct AppleVersionsCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "versions",
-        abstract: "Create and delete App Store versions.",
+        abstract: "List, create, and delete App Store versions.",
         subcommands: [
+            AppleListVersionsCommand.self,
             AppleCreateVersionCommand.self,
             AppleDeleteVersionCommand.self,
         ]

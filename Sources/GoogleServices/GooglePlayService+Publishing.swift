@@ -220,6 +220,19 @@ extension GooglePlayService {
         return payload.tracks ?? []
     }
 
+    /// The releases of a track with their review state, at most 20 and without obsolete ones. Needs no edit.
+    package func fetchReleaseSummaries(packageName: String, track: String) async throws -> [Components.Schemas.ReleaseSummary] {
+        let response = try await client.androidpublisher_period_applications_period_tracks_period_releases_period_list(
+            path: .init(packageName: packageName, track: track)
+        )
+        guard case .ok(let ok) = response, case .json(let payload) = ok.body else {
+            var reason: String?
+            if case .undocumented(_, let payload) = response { reason = await Self.readGoogleError(from: payload.body) }
+            throw Self.failure("Failed to read the review states of track '\(track)' of package: \(packageName)", code: 14, reason: reason)
+        }
+        return payload.releases ?? []
+    }
+
     /// Updates track configuration with new releases.
     package func updateTrack(
         packageName: String,

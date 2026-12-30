@@ -19,7 +19,7 @@ appitool apple <resource> <action> [options]
 |:---|:---|
 | **Apps** | `apps list` |
 | **Builds** (TestFlight) | `builds list`, `builds update` |
-| **Versions** | `versions create`, `versions delete` |
+| **Versions** | `versions list`, `versions create`, `versions delete` |
 | **App / Bundle Identifiers** | `identifiers list`, `identifiers create`, `identifiers delete`, `capabilities list` |
 | **Provisioning Profiles** | `profiles list`, `profiles create`, `profiles delete`, `profiles prune` |
 | **Certificates** | `certificates list`, `certificates create`, `certificates delete`, `certificates prune` |
@@ -104,6 +104,36 @@ appitool apple builds update --release-notes "Faster start, fixed login"
 appitool apple builds update -b com.example.app --app-version 1.2.0 --build-number 42 \
   --notes-locale tr --release-notes "Daha hızlı açılış" --wait-processing
 ```
+
+### `appitool apple versions list`
+
+Lists the App Store versions of an app, newest first: version, build, status, and what was sent to App Review with its date, state and items. Reviews without a version, e.g. of product pages, come at the end when there is no filter.
+
+| Option | Default | Description |
+|:---|:---|:---|
+| `-b, --bundle-id <id>` / `--app-id <id>` | `APPLE_BUNDLE_ID` / Xcode project | Bundle ID (e.g. `com.example.app`) or numeric App Store Connect ID of the app. |
+| `-p, --platform <platform>` | `ios` | `ios`, `macos`, `tvos`, `visionos`. |
+| `--app-version <x.y.z>` | — | Only this version. |
+| `--status <status>` | — | Only versions with this status now. |
+| `-l, --limit <count>` | `10` | Maximum number of versions (1-200). |
+
+```bash
+appitool apple versions list
+appitool apple versions list -b com.example.app --status rejected
+```
+
+```text
+  • 1.1.0  build 11  metadata-rejected
+      review 2026-12-02 10:00  unresolved-issues  items: 1 rejected, 2 approved
+      Apple's API gives no reason. See its email, or App Store Connect → App Review.
+  • 1.0.0  build 10  ready-for-distribution
+      review 2026-12-01 10:00  complete  items: 1 approved
+```
+
+- **Status:** Apple's own names, in lower case: `accepted`, `developer-rejected`, `in-review`, `invalid-binary`, `metadata-rejected`, `pending-apple-release`, `pending-developer-release`, `prepare-for-submission`, `processing-for-distribution`, `ready-for-distribution`, `ready-for-review`, `rejected`, `replaced-with-new-version`, `waiting-for-export-compliance`, `waiting-for-review`.
+- **Reason of a rejection:** only in Apple's email and in App Store Connect. Its API doesn't have the message.
+- **Earlier rejections** can disappear: after you send a rejected version again, Apple may show only the new date and state. Old versions can have no review at all.
+- For uploads that Apple refused before any review, see [`builds list`](#appitool-apple-builds-list).
 
 ### `appitool apple versions create`
 

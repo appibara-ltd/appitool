@@ -7327,6 +7327,92 @@
         }
       ]
     },
+    "/androidpublisher/v3/applications/{packageName}/tracks/{track}/releases": {
+      "get": {
+        "description": "Returns the list of all releases for a given track. This excludes any releases that are obsolete.",
+        "operationId": "androidpublisher.applications.tracks.releases.list",
+        "parameters": [
+          {
+            "description": "Package name of the app.",
+            "in": "path",
+            "name": "packageName",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifier of the track.",
+            "in": "path",
+            "name": "track",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListReleaseSummariesResponse"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "security": [
+          {
+            "Oauth2": [
+              "https://www.googleapis.com/auth/androidpublisher"
+            ],
+            "Oauth2c": [
+              "https://www.googleapis.com/auth/androidpublisher"
+            ]
+          }
+        ],
+        "tags": [
+          "applications"
+        ]
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/_.xgafv"
+        },
+        {
+          "$ref": "#/components/parameters/access_token"
+        },
+        {
+          "$ref": "#/components/parameters/alt"
+        },
+        {
+          "$ref": "#/components/parameters/callback"
+        },
+        {
+          "$ref": "#/components/parameters/fields"
+        },
+        {
+          "$ref": "#/components/parameters/key"
+        },
+        {
+          "$ref": "#/components/parameters/oauth_token"
+        },
+        {
+          "$ref": "#/components/parameters/prettyPrint"
+        },
+        {
+          "$ref": "#/components/parameters/quotaUser"
+        },
+        {
+          "$ref": "#/components/parameters/upload_protocol"
+        },
+        {
+          "$ref": "#/components/parameters/uploadType"
+        }
+      ]
+    },
     "/androidpublisher/v3/{name}": {
       "delete": {
         "description": "Removes all access for the user to the given developer account.",
@@ -9286,6 +9372,65 @@
           },
           "introductoryPricePeriod": {
             "description": "Introductory price period, specified in ISO 8601 format. Common values are (but not limited to) \"P1W\" (one week), \"P1M\" (one month), \"P3M\" (three months), \"P6M\" (six months), and \"P1Y\" (one year).",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ArtifactSummary": {
+        "description": "Summary of an artifact.",
+        "properties": {
+          "versionCode": {
+            "description": "Artifact's version code",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ListReleaseSummariesResponse": {
+        "description": "Response listing all releases for a given track that are either ready to be sent for review, queued for review, in review, approved, not approved or available.",
+        "properties": {
+          "releases": {
+            "description": "List of releases for this track. A maximum of 20 releases can be returned.",
+            "items": {
+              "$ref": "#/components/schemas/ReleaseSummary"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ReleaseSummary": {
+        "description": "Summary of a release.",
+        "properties": {
+          "activeArtifacts": {
+            "description": "List of active artifacts on this release",
+            "items": {
+              "$ref": "#/components/schemas/ArtifactSummary"
+            },
+            "type": "array"
+          },
+          "releaseLifecycleState": {
+            "description": "The lifecycle state of a release.",
+            "type": "string",
+            "x-appitool-known-values": [
+              "RELEASE_LIFECYCLE_STATE_UNSPECIFIED",
+              "RELEASE_LIFECYCLE_STATE_DRAFT",
+              "RELEASE_LIFECYCLE_STATE_NOT_SENT_FOR_REVIEW",
+              "RELEASE_LIFECYCLE_STATE_IN_REVIEW",
+              "RELEASE_LIFECYCLE_STATE_APPROVED_NOT_PUBLISHED",
+              "RELEASE_LIFECYCLE_STATE_NOT_APPROVED",
+              "RELEASE_LIFECYCLE_STATE_PUBLISHED",
+              "RELEASE_LIFECYCLE_STATE_QUEUED"
+            ]
+          },
+          "releaseName": {
+            "description": "Name of the release.",
+            "type": "string"
+          },
+          "track": {
+            "description": "Identifier for the track.",
             "type": "string"
           }
         },
