@@ -124,6 +124,7 @@ enum AttestationPresetHelpers {
             internalParameters: internalParameters,
             source: environment.source,
             tool: .init(version: appitool.configuration.version, executableSHA256: executableSHA256),
+            prebuiltFiles: context.prebuiltFiles,
             run: .init(
                 builderId: environment.builderId,
                 invocationId: environment.invocationId,

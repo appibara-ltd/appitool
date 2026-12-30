@@ -711,6 +711,32 @@ struct XcodeBuildTaskCoverageTests {
         #expect(custom.contains("/custom") && !custom.contains("/sp"))
     }
 
+    @Test("The compilation cache is off by default, and its settings reach archive and simulator builds")
+    func compilationCacheArguments() throws {
+        func input(_ path: String?) -> XcodeBuildTask.Input {
+            .init(project: "/p/App.xcodeproj", outputDirectory: "/o", compilationCachePath: path)
+        }
+        func settings(_ path: String?) -> [[String]] {
+            [
+                XcodeBuildTask.buildArchiveArguments(input: input(path), scheme: "App", archivePath: "/o/App.xcarchive"),
+                XcodeBuildTask.simulatorBuildArguments(input: input(path), scheme: "App", derivedDataPath: "/dd"),
+            ].map { $0.filter { $0.hasPrefix("COMPILATION_CACHE") } }
+        }
+        #expect(settings(nil) == [[], []])
+        #expect(settings("") == [[], []])
+        let expected = [
+            "COMPILATION_CACHE_ENABLE_CACHING=YES", "COMPILATION_CACHE_CAS_PATH=/a b/cache",
+            "COMPILATION_CACHE_KEEP_CAS_DIRECTORY=YES", "COMPILATION_CACHE_LIMIT_SIZE=5G",
+        ]
+        #expect(settings("/a b/cache") == [expected, expected])
+
+        #expect(try BuildIOSCommand.parse([]).compilationCache == false)
+        #expect(try BuildIOSCommand.parse(["--compilation-cache"]).compilationCache)
+        #expect(try FlowIOSCommand.parse([]).compilationCache == false)
+        #expect(try FlowIOSCommand.parse(["--compilation-cache"]).compilationCache)
+        #expect(FlowContext(platform: .ios, distribution: .adhoc).iosCompilationCache == false)
+    }
+
     @Test("extractVersionInfo normalizes string, int, double, and unresolved values")
     func versionInfo() async throws {
         try await withTempDir { dir in

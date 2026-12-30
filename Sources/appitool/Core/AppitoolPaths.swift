@@ -12,9 +12,12 @@ extension Date {
 
 /// Centralized path resolver for `~/.appitool` directory structure.
 package enum AppitoolPaths {
+    /// Replaces `~/.appitool` in tests, so they never touch the user's files.
+    @TaskLocal static var testRoot: URL?
+
     /// Returns the base directory URL for `~/.appitool`.
     package static var rootDirectory: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".appitool")
+        testRoot ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".appitool")
     }
 
     /// Returns the root directory URL for a platform (`~/.appitool/<platform>`).
@@ -115,6 +118,21 @@ package enum AppitoolPaths {
         platformDirectory("ios")
             .appendingPathComponent(sanitizeSegment(target))
             .appendingPathComponent("SourcePackages")
+    }
+
+    /// Resolves Xcode's compilation cache for an iOS target (`--compilation-cache`), kept outside derivedData so that
+    /// a build with new derived data still finds what was compiled before:
+    /// `~/.appitool/ios/<target>/compilationCache/`
+    package static func iosCompilationCacheDirectory(target: String) -> URL {
+        platformDirectory("ios")
+            .appendingPathComponent(sanitizeSegment(target))
+            .appendingPathComponent("compilationCache")
+    }
+
+    /// Resolves the folder of prebuilt native libraries, shared by all projects:
+    /// `~/.appitool/<platform>/prebuilds/`
+    package static func prebuildsDirectory(platform: String) -> URL {
+        platformDirectory(platform).appendingPathComponent("prebuilds")
     }
 
     /// Resolves the directory for Android keystores:

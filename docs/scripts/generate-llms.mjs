@@ -61,6 +61,7 @@ const sections = [
       'google.md',
       'firebase.md',
       'inspect.md',
+      'prebuilds.md',
       'marketing.md',
       'clean.md',
       'notes.md',

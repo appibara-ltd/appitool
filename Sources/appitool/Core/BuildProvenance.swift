@@ -30,6 +30,12 @@ struct BuildProvenance: Sendable, Equatable {
         let executableSHA256: String?
     }
 
+    /// A library that was compiled before this build (`--prebuilds`).
+    struct PrebuiltFile: Sendable, Equatable {
+        let name: String
+        let sha256: String
+    }
+
     /// Who ran the build (`runDetails`).
     struct Run: Sendable, Equatable {
         /// `runDetails.builder.id`, e.g. the GitHub Actions workflow URI.
@@ -46,6 +52,7 @@ struct BuildProvenance: Sendable, Equatable {
     let internalParameters: [String: String]
     let source: Source
     let tool: Tool
+    var prebuiltFiles: [PrebuiltFile] = []
     let run: Run
 
     /// The statement as JSON (keys sorted), ready to be signed as a DSSE payload.
@@ -80,7 +87,7 @@ struct BuildProvenance: Sendable, Equatable {
                     "resolvedDependencies": [
                         ["uri": sourceURI, "digest": ["gitCommit": source.commit]],
                         appitool,
-                    ],
+                    ] + prebuiltFiles.map { ["name": $0.name, "digest": ["sha256": $0.sha256]] },
                 ],
                 "runDetails": [
                     "builder": ["id": run.builderId],

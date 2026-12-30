@@ -40,6 +40,12 @@ struct BuildIOSCommand: BaseCommand {
     @Flag(name: .long, help: "Clean build folder before building.")
     var clean: Bool = false
 
+    @Flag(name: .long, help: BuildIOSCommand.compilationCacheHelp)
+    var compilationCache: Bool = false
+
+    @Flag(name: .long, help: "Use the native libraries that 'appitool prebuilds build' compiled, and compile only the missing ones. The app is built in a temporary clone of the project. React Native only.")
+    var prebuilds: Bool = false
+
     @Flag(name: .long, help: "Skip compiling archive (only export IPA from existing archive).")
     var skipBuildArchive: Bool = false
 
@@ -61,12 +67,17 @@ struct BuildIOSCommand: BaseCommand {
     @OptionGroup
     var appleCredentials: AppleCredentialsOptions
 
+    static let compilationCacheHelp: ArgumentHelp = "Keep Xcode's compiled files under ~/.appitool/ios and reuse them in later builds, also after cleaning (needs Xcode 26 or later)."
+
     func execute() async throws {
         if simulator, skipBuildArchive || skipPackageIpa {
             throw CommandError("--simulator cannot be used with --skip-build-archive or --skip-package-ipa.", hint: "A simulator build makes an .app; it has no archive or IPA.")
         }
         if simulatorSigning != nil, !simulator {
             throw CommandError("--simulator-signing only applies to --simulator builds.", hint: "Archive builds sign with the project's settings, --team-id and --codesigning-identity.")
+        }
+        if prebuilds, skipBuildArchive {
+            throw CommandError("--prebuilds can't be used with --skip-build-archive.", hint: "Nothing is compiled when the archive exists.")
         }
         let resolvedSimulatorSigning = simulatorSigning ?? .local
         // 1. Resolve Workspace / Project
@@ -95,6 +106,7 @@ struct BuildIOSCommand: BaseCommand {
         // 4. Resolve Target, DerivedData, Archive & Output Directory
         let resolvedConfiguration = configuration ?? EnvLoader.value(for: "XCODE_CONFIGURATION") ?? "Release"
 
+
         let mainTarget: String
         if let resolved = await XcodeBuildTask.resolveMainTarget(forScheme: resolvedScheme, workspace: resolvedWorkspace, project: resolvedProject), !resolved.isEmpty {
             mainTarget = resolved
@@ -114,6 +126,7 @@ struct BuildIOSCommand: BaseCommand {
         let buildRoot = AppitoolPaths.targetBuildRoot(platform: "ios", target: projectKey)
         let resolvedDerivedData = AppitoolPaths.iosDerivedDataDirectory(target: projectKey).path
         let resolvedSourcePackages = AppitoolPaths.iosSourcePackagesDirectory(target: projectKey).path
+        let resolvedCompilationCache = AppitoolPaths.iosCompilationCacheDirectory(target: projectKey).path
         let resolvedOutputName = resolvedScheme
 
         var resolvedArchivePath: String? = nil
@@ -214,12 +227,27 @@ struct BuildIOSCommand: BaseCommand {
         }
         Log("   Artifact:    ".dim + "\(resolvedOutputName)".bold)
         Log("   DerivedData: ".dim + "\(resolvedDerivedData)".dim)
+        if compilationCache {
+            Log("   Cache:       ".dim + "\(resolvedCompilationCache)".dim)
+        }
+
+        // The app is built in a clone, so the project keeps its own pods.
+        let restorer = TemporaryFileRestorer()
+        defer { restorer.restoreAll() }
+        var use: IOSPrebuildsUse?
+        if prebuilds, let container = resolvedWorkspace ?? resolvedProject {
+            use = await IOSPrebuildsUse.prepare(
+                container: URL(fileURLWithPath: container), key: projectKey, configuration: resolvedConfiguration, restorer: restorer
+            )
+        }
+        // The libraries are compiled for arm64 only, and a build for all simulators also wants x86_64.
+        if use != nil, simulator { xcargs.append("ARCHS=arm64") }
 
         // 7. Execute XcodeBuildTask
         let task = XcodeBuildTask()
         let output = try await task.run(.init(
-            workspace: resolvedWorkspace,
-            project: resolvedProject,
+            workspace: use.map { $0.path(resolvedWorkspace) } ?? resolvedWorkspace,
+            project: use.map { $0.path(resolvedProject) } ?? resolvedProject,
             scheme: resolvedScheme,
             configuration: resolvedConfiguration,
             outputDirectory: resolvedOutputDir,
@@ -227,6 +255,7 @@ struct BuildIOSCommand: BaseCommand {
             archivePath: resolvedArchivePath,
             derivedDataPath: resolvedDerivedData,
             sourcePackagesPath: resolvedSourcePackages,
+            compilationCachePath: compilationCache ? resolvedCompilationCache : nil,
             simulator: simulator,
             simulatorSigning: resolvedSimulatorSigning,
             skipBuildArchive: skipBuildArchive,
@@ -242,6 +271,8 @@ struct BuildIOSCommand: BaseCommand {
             xcargs: xcargs,
             exportXcargs: exportXcargs
         ))
+
+        use?.recordUse(app: projectKey)
 
         Log("\n" + "🎉 iOS Build Completed Successfully!".green.bold)
         if let archive = output.archivePath {

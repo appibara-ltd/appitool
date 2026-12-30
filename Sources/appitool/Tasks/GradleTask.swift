@@ -11,6 +11,8 @@ public struct GradleTask: Task {
         case apk
     }
 
+    public static let defaultFlags = ["--build-cache", "--no-daemon"]
+
     /// Keystore signing configuration passed to Gradle via injected project properties.
     public struct SigningConfig: Sendable {
         public let storeFile: String
@@ -98,7 +100,7 @@ public struct GradleTask: Task {
             signing: SigningConfig? = nil,
             properties: [String: String] = [:],
             systemProperties: [String: String] = [:],
-            flags: [String] = ["--build-cache", "--no-daemon"],
+            flags: [String] = GradleTask.defaultFlags,
             clean: Bool = false,
             maxWorkers: Int? = nil,
             silent: Bool = false,
@@ -173,18 +175,19 @@ public struct GradleTask: Task {
         let fm = FileManager.default
 
         // 1. Locate gradlew executable
-        let (gradlewPath, workingDirectory) = try locateGradlew(in: input.projectDirectory)
+        let (gradlewPath, workingDirectory) = try Self.locateGradlew(in: input.projectDirectory)
 
         // 2. Ensure gradlew is executable
-        try ensureExecutable(at: gradlewPath)
+        try Self.ensureExecutable(at: gradlewPath)
 
         // 3. Resolve Gradle task list
         var tasksToRun = input.tasks
         if tasksToRun.isEmpty {
-            let taskName = Self.resolveTaskName(
+            let taskName = Self.appTaskName(
                 format: input.format,
                 buildType: input.buildType,
-                flavor: input.flavor
+                flavor: input.flavor,
+                androidRoot: URL(fileURLWithPath: workingDirectory)
             )
             tasksToRun = [taskName]
         }
@@ -377,9 +380,20 @@ public struct GradleTask: Task {
         }
     }
 
+    /// The task an app build runs: `:app:<task>`, or the task alone in a project without a module `app`.
+    /// Without the module, Gradle runs a task of that name in every module that has it. `assemble…` exists in every
+    /// library too, where building it as a package of its own is needless and can fail.
+    static func appTaskName(format: BuildFormat, buildType: String, flavor: String?, androidRoot: URL) -> String {
+        let name = resolveTaskName(format: format, buildType: buildType, flavor: flavor)
+        let hasApp = ["app/build.gradle", "app/build.gradle.kts"].contains {
+            FileManager.default.fileExists(atPath: androidRoot.appendingPathComponent($0).path)
+        }
+        return hasApp ? ":app:\(name)" : name
+    }
+
     // MARK: - Executable & Path Resolution
 
-    private func locateGradlew(in projectDirectory: String) throws -> (gradlewPath: String, workingDir: String) {
+    static func locateGradlew(in projectDirectory: String) throws -> (gradlewPath: String, workingDir: String) {
         let fm = FileManager.default
         let expanded = NSString(string: projectDirectory).expandingTildeInPath
 
@@ -401,7 +415,7 @@ public struct GradleTask: Task {
         throw GradleError.gradlewNotFound(expectedPath: "\(expanded)/gradlew")
     }
 
-    private func ensureExecutable(at path: String) throws {
+    static func ensureExecutable(at path: String) throws {
         let fm = FileManager.default
         if !fm.isExecutableFile(atPath: path) {
             let attrs = try? fm.attributesOfItem(atPath: path)

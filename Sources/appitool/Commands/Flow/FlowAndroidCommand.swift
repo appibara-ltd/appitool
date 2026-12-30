@@ -36,6 +36,9 @@ struct FlowAndroidCommand: BaseCommand {
     @Option(name: .long, help: BuildAndroidCommand.maxWorkersHelp)
     var maxWorkers: Int?
 
+    @Flag(name: .long, help: BuildAndroidCommand.prebuildsHelp)
+    var prebuilds: Bool = false
+
     @OptionGroup var googleCredentials: GoogleCredentialsOptions
     @OptionGroup var matchOptions: MatchStorageOptions
     @OptionGroup var notificationOptions: NotificationOptions
@@ -110,6 +113,7 @@ struct FlowAndroidCommand: BaseCommand {
             slackTemplates: notificationOptions.resolveSlackTemplates(),
             kokonoTemplates: notificationOptions.resolveKokonoTemplates(),
             preset: preset,
+            prebuilds: prebuilds,
             androidFlavor: (resolvedFlavor?.isEmpty == false) ? resolvedFlavor : nil,
             androidFormat: resolvedFormat,
             androidMaxWorkers: resolvedMaxWorkers,

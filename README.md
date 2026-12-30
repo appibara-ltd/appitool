@@ -150,12 +150,13 @@ Run `appitool -h` or `appitool <command> [<subcommand> ...] -h` for the live opt
 | `google` | `apps`, `signing-certs`, `users`, `invitations`, `assets`, `metadata`, `locales`, `product-pages` | Manages Google Play Console apps, signing certificates, users, invitations, store assets, and listing text, and prepares custom store listings. |
 | `firebase` | `apps`, `fingerprints`, `releases`, `groups`, `users`, `firestore` | Manages Firebase apps, App Distribution, Auth users, and Cloud Firestore. |
 | `inspect` | — | Shows local iOS and Android identifiers, versions, build numbers, and flavors (`--json` available). |
+| `prebuilds` | `check`, `build` | Compiles the native libraries of a React Native app once and reuses them in later builds. |
 | `fonts` | — | Shows the names inside font files (family, style, PostScript name, React Native `fontFamily`), flags fonts Apple designs and, with `apple-fonts.yaml`, shows where iOS, macOS and tvOS offer each font (`--json` available). |
 | `marketing` | `render`, `batch`, `schema`, `template`, `validate` | Renders store marketing images from a layout JSON and a content JSON, one at a time or as a batch (slides × locales × sizes, with own slides per size). |
-| `clean` | — | Removes cached builds, Xcode DerivedData, and downloaded store assets under `~/.appitool`. |
+| `clean` | — | Removes cached builds, Xcode DerivedData, downloaded store assets, and prebuilt libraries under `~/.appitool`. |
 | `notes` | — | Generates release notes from Git conventional commits. |
 | `slack` | — | Sends a Slack message through a webhook or a bot token. |
-| `kokono` | — | Sends a KokoNo push notification (optionally E2E encrypted, with a photo, or as a critical alert). |
+| `kokono` | — | Sends a KokoNo push notification (optionally E2E encrypted, with a photo, a link, Markdown, or as a critical alert). |
 | `self-update` | — | Updates the appitool binary. |
 | `attestation` | `sign`, `verify`, `keys create` | Signs any file with your key, verifies attestations, and creates signing keys. |
 | `skills` | `install` | Installs the appitool agent skill. |

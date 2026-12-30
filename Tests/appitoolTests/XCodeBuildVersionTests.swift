@@ -191,6 +191,33 @@ struct XCodeBuildVersionTests {
         #expect(withVersion.contains("MARKETING_VERSION=2.1.0"))
     }
 
+    @Test("A second Ctrl-C during the cleanup doesn't stop it")
+    func secondInterrupt() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("RestorerTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let clone = folder.appendingPathComponent("clone"), file = folder.appendingPathComponent("project.pbxproj")
+        try FileManager.default.createDirectory(at: clone, withIntermediateDirectories: true)
+        for index in 0..<3000 { try Data().write(to: clone.appendingPathComponent("\(index)")) }
+        try Data("original".utf8).write(to: file)
+
+        let path = folder.path
+        await #expect(processExitsWith: .signal(SIGINT)) { [path = path as String] in
+            let folder = URL(fileURLWithPath: path)
+            let restorer = TemporaryFileRestorer()
+            try restorer.backup(folder.appendingPathComponent("project.pbxproj"))
+            restorer.removeOnRestore(folder.appendingPathComponent("clone"))
+            try Data("signed".utf8).write(to: folder.appendingPathComponent("project.pbxproj"))
+            for _ in 0..<2000 {
+                kill(getpid(), SIGINT)
+                usleep(1000)
+            }
+            sleep(20)
+            withExtendedLifetime(restorer) {}
+        }
+        #expect(try String(contentsOf: file, encoding: .utf8) == "original")
+        #expect(!FileManager.default.fileExists(atPath: clone.path))
+    }
+
     @Test("TemporaryFileRestorer snapshots once, restores atomically, and runs via FlowRunner defer on failure")
     func temporaryFileRestorerRestoresOnDemandAndOnFlowFailure() async throws {
         let root = try makeTempDir()

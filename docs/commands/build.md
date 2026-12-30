@@ -31,6 +31,8 @@ Artifacts are written under `~/.appitool/ios/<BundleId>/build/<version>_<build>[
 | `--simulator` | `false` | Build a `.app` for the iOS Simulator (`xcodebuild build -sdk iphonesimulator`, signed to run locally) instead of an archive and IPA. Cannot be used with `--skip-build-archive` or `--skip-package-ipa`. See [Simulator builds](#simulator-builds). |
 | `--simulator-signing <local\|development>` | `local` | How `--simulator` signs the app. `local` signs ad hoc; `development` signs with the Apple Development certificate in the keychain (or `--codesigning-identity`) and `--team-id`. Only with `--simulator`. |
 | `--clean` | `false` | Clean build folder before building. |
+| `--prebuilds` | `false` | Use the React Native libraries that [`prebuilds build`](/commands/prebuilds#appitool-prebuilds-build) compiled. Missing ones are compiled with the app. Prepare them with the same `-c` (and `--flavor` on Android). |
+| `--compilation-cache` | `false` | Keep Xcode's compiled files and reuse them in later builds. Needs Xcode 26 or later. See [Compilation cache](#compilation-cache). |
 | `--skip-build-archive` | `false` | Skip compiling `.xcarchive` and export an IPA from the latest `.xcarchive` found under `~/.appitool/ios/<BundleId>/build/`. |
 | `--skip-package-ipa` | `false` | Only compile `.xcarchive` and skip IPA packaging. |
 | `--allow-provisioning-updates` | `false` | Allow `xcodebuild` to communicate with Apple Developer Portal for provisioning updates (passes `-authenticationKeyPath`, `-authenticationKeyID`, `-authenticationKeyIssuerID` automatically if `APPLE_KEY` is a file path). |
@@ -46,6 +48,29 @@ Plus [`AppleCredentialsOptions`](/commands/overview#applecredentialsoptions) (`-
 
 `--simulator-signing development` signs the app with your Apple Development certificate instead, the way an ad hoc build signs with the ad hoc certificate. The certificate must be in the keychain first, for example from `appitool match ios -t development`; the identity defaults to `Apple Development` (override it with `--codesigning-identity`), and the team comes from `--team-id` or `APPLE_TEAM_ID`. The simulator needs no provisioning profile either way, and both ways embed the entitlements, so `local` is the default because it needs no credentials.
 
+### Prebuilt React Native libraries
+
+`--prebuilds` uses the libraries that [`prebuilds build`](/commands/prebuilds) compiled, and compiles only the missing ones with the app. The app is built in a [temporary clone](/commands/prebuilds#ios-app-builds), so your project and its pods don't change. The libraries must be compiled for the same [configuration](/commands/prebuilds#configurations-and-flavors). It can't be used with `--skip-build-archive`.
+
+### Compilation cache
+
+With `--compilation-cache`, Xcode stores the result of each file it compiles and reuses it in later builds when all inputs are the same: the source, compiler flags, and Xcode version. This covers your own code, Swift packages, and pods. The first build fills the cache. Later builds find those files even with new derived data, after `--clean`, or after switching branches. Linking, signing, asset catalogs, and scripts always run.
+
+Without new derived data, Xcode already skips unchanged files, so the option doesn't help when you build the same code again and again.
+
+The cache is in `~/.appitool/ios/<BundleId>/compilationCache/`. It is limited to 5 GB per app: above that, Xcode removes the oldest entries. `appitool clean --derived-data` deletes it. Nothing is written to the project.
+
+Measured on a SwiftUI app with 78 Swift files plus Firebase, Supabase, and GRDB as packages. Release builds for the simulator, arm64 only, with new derived data each time; middle value of three runs on a Mac with 10 cores, Xcode 27.2:
+
+| Build | Time |
+|:---|:---|
+| Without the option | 103 s |
+| With an empty cache | 104 s |
+| With a filled cache | 26 s |
+| With a filled cache, after changing one file (one run) | 39 s |
+
+The cache took 1 GB.
+
 ### Examples
 
 ```bash
@@ -54,6 +79,13 @@ appitool build ios -d appstore
 
 # Build Ad-Hoc IPA with automatic provisioning updates and clean build
 appitool build ios -d adhoc --clean --allow-provisioning-updates
+
+# Reuse files compiled by earlier builds
+appitool build ios --compilation-cache
+
+# Reuse prebuilt React Native libraries
+appitool prebuilds build -p ios
+appitool build ios --prebuilds
 
 # Re-export IPA from the most recent existing .xcarchive
 appitool build ios -d adhoc --skip-build-archive
@@ -71,7 +103,7 @@ appitool compliance check --simulator-app ~/.appitool/ios/com.example.app/derive
 
 ## `appitool build android`
 
-Builds an Android App Bundle (`.aab`) or APK (`.apk`) using Gradle (`./gradlew`).
+Builds an Android App Bundle (`.aab`) or APK (`.apk`) using Gradle (`./gradlew`). It runs only the task of the module `app` (`:app:bundleRelease` or `:app:assembleRelease`), so libraries aren't also built as packages of their own. In a project without a module `app`, the task runs in every module that has it.
 
 Artifacts are written under `~/.appitool/android/<PackageName>/build/<version>_<build>[_adhoc|_development]/` (falling back to `<yyyy_MM_dd_HH_mm>` when version or build number cannot be resolved) named `<Target>_<flavor_><buildType>.<aab|apk>`. `<PackageName>` is the project's default `applicationId` (flavors share the folder), falling back to `--package-name` / `GOOGLE_PACKAGE_NAME`, then the app name.
 
@@ -101,6 +133,7 @@ Artifacts are written under `~/.appitool/android/<PackageName>/build/<version>_<
 | `--key-password <pass>` | `ANDROID_KEY_PASSWORD` | Key password. |
 | `--gradle-opts <opts>` | — | Custom JVM options passed via `GRADLE_OPTS` (automatically appends `-Dorg.gradle.daemon=false` if omitted). |
 | `--max-workers <n>` | `ANDROID_MAX_WORKERS`, else Gradle's default (CPU cores) | Maximum parallel Gradle workers, passed as Gradle `--max-workers`. Lower it (e.g. `2`) when a small CI runner runs out of memory; overrides `org.gradle.workers.max`. Must be at least `1`. |
+| `--prebuilds` | `false` | Use the React Native libraries that [`prebuilds build`](/commands/prebuilds#appitool-prebuilds-build) compiled. Missing ones are compiled with the app. Prepare them with the same `-c` (and `--flavor` on Android). |
 | `--match` | `false` | Fetch signing keystore from Match Git repository. |
 
 Plus [`MatchStorageOptions`](/commands/overview#matchstorageoptions).
@@ -116,4 +149,8 @@ appitool build android -d adhoc --flavor staging --format apk --clean --gradle-o
 
 # Limit Gradle to 2 parallel workers on a small CI runner
 appitool build android -d appstore --match --max-workers 2
+
+# React Native: compile the libraries once, then reuse them
+appitool prebuilds build
+appitool build android -d adhoc --prebuilds
 ```

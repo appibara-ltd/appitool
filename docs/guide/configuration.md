@@ -57,7 +57,7 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
 | `XCODE_WORKSPACE` | Path to `.xcworkspace` | Auto-discovered in `.` or `ios/` |
 | `XCODE_PROJECT` | Path to `.xcodeproj` | Auto-discovered in `.` or `ios/` |
 | `XCODE_SCHEME` | Xcode scheme name to build | Auto-inferred via `xcodebuild -list -json` |
-| `XCODE_CONFIGURATION` | Build configuration (`Release` or `Debug`) | `Release` |
+| `XCODE_CONFIGURATION` | Build configuration (e.g. `Release` or `Debug`); also the default of `prebuilds -c` for iOS | `Release` |
 | `XCODEBUILD_FORMATTER` | Pipe formatter for `xcodebuild` output | `xcbeautify --renderer github-actions` |
 
 ### Google Play Developer API
@@ -99,8 +99,8 @@ Read only with `--send`, for the provider it names. Never passed as a flag or wr
 | Variable | Description | Default / Behavior |
 |:---|:---|:---|
 | `ANDROID_PROJECT_DIR` | Android root directory containing `gradlew` | `./android` if present, else `.` |
-| `ANDROID_FLAVOR` | Gradle product flavor (e.g., `production`, `staging`); fallback for `build android --flavor` and `flow android --flavor` | None |
-| `ANDROID_CONFIGURATION` | Build type (`Release` or `Debug`) | `Release` |
+| `ANDROID_FLAVOR` | Gradle product flavor (e.g., `production`, `staging`); fallback for `--flavor` of `build android`, `flow android` and `prebuilds` | None |
+| `ANDROID_CONFIGURATION` | Build type (e.g. `Release` or `Debug`); also the default of `prebuilds -c` for Android | `Release` |
 | `ANDROID_MAX_WORKERS` | Maximum parallel Gradle workers (Gradle `--max-workers`), e.g. `2` to limit memory on small CI runners; fallback for `build android --max-workers` and `flow android --max-workers` | Gradle's default (CPU cores) |
 | `ANDROID_KEYSTORE_PATH` | Path to local `.keystore` / `.jks` file | None |
 | `ANDROID_KEYSTORE` | Base64-encoded keystore content (decoded to temporary keystore) | None |
@@ -143,7 +143,7 @@ Read only with `--send`, for the provider it names. Never passed as a flag or wr
 | `SLACK_FAILURE_MESSAGE` | Slack failure message template | Optional; replaces the error text (the `error` variable holds it) |
 | `KOKONO_TOKEN` | Token of a KokoNo connection | Used by `kokono` and `flow`; takes precedence over `KOKONO_URL`. See [Connection](/commands/kokono#connection) |
 | `KOKONO_URL` | KokoNo webhook URL (`https://kokono.me/notify?token=<token>`) | Used by `kokono` and `flow` instead of a token |
-| `KOKONO_E2E_PUBLIC_KEY` | Base64 X25519 recipient public key for KokoNo E2E encryption | Optional |
+| `KOKONO_E2E_PUBLIC_KEY` | Base64 X25519 recipient public key for KokoNo E2E encryption, or several [separated by commas](/commands/kokono#end-to-end-encryption-keypair-isolation) | Optional |
 | `KOKONO_FORMAT` | Format of KokoNo requests: `protobuf` or `json` | Optional; default `protobuf`. See [Request Format](/commands/kokono#request-format) |
 | `KOKONO_SUCCESS_TITLE` | Template text appended to the KokoNo success title | Optional; see [Notification templates](/commands/flow#notification-templates); also used by `kokono` without `-m` |
 | `KOKONO_SUCCESS_MESSAGE` | KokoNo success message template | Optional |
@@ -187,14 +187,16 @@ Read only with `--send`, for the provider it names. Never passed as a flag or wr
 ```text
 ~/.appitool/
 ├── ios/
-│   └── <BundleId>/              # Main app bundle ID for the scheme and configuration (falls back to the target name)
-│       ├── build/
-│       │   └── <version>_<build>[_adhoc|_development]/  # Falls back to <yyyy_MM_dd_HH_mm>
-│       │       ├── <Scheme>.xcarchive
-│       │       ├── <Scheme>.ipa
-│       │       └── <Scheme>.app.dSYM.zip
-│       ├── derivedData/
-│       └── SourcePackages/      # Swift Package Manager checkouts (-clonedSourcePackagesDirPath), cleaned only by clean --source-packages
+│   ├── <BundleId>/              # Main app bundle ID for the scheme and configuration (falls back to the target name)
+│   │   ├── build/
+│   │   │   └── <version>_<build>[_adhoc|_development]/  # Falls back to <yyyy_MM_dd_HH_mm>
+│   │   │       ├── <Scheme>.xcarchive
+│   │   │       ├── <Scheme>.ipa
+│   │   │       └── <Scheme>.app.dSYM.zip
+│   │   ├── derivedData/
+│   │   ├── compilationCache/    # with --compilation-cache: Xcode's compiled files (at most 5 GB), cleaned with derivedData
+│   │   └── SourcePackages/      # Swift Package Manager checkouts (-clonedSourcePackagesDirPath), cleaned only by clean --source-packages
+│   └── prebuilds/               # prebuilds build: compiled React Native libraries, shared by all projects
 ├── android/
 │   ├── <PackageName>/           # Default applicationId, shared by flavors (falls back to the app name)
 │   │   └── build/
@@ -203,6 +205,10 @@ Read only with `--send`, for the provider it names. Never passed as a flag or wr
 │   │           └── <Target>_release.apk
 │   ├── keystores/
 │   │   └── <packageName>.keystore
+│   ├── prebuilds/               # prebuilds build: compiled React Native libraries, shared by all projects
+│   │   ├── <library>-<version>-<fingerprint>.zip   # the library
+│   │   ├── <library>-<version>-<fingerprint>.json  # what it was compiled from, SHA-256, size, date
+│   │   └── usage.json           # which app used which library, and when; read by clean
 │   └── tmp/
 ├── certs/
 │   └── <type>/

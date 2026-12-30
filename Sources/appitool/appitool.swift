@@ -25,6 +25,7 @@ struct appitool: AsyncParsableCommand {
             InspectCommand.self,
             MarketingCommand.self,
             NotesCommand.self,
+            PrebuildsCommand.self,
             SkillsCommand.self,
         ]
     )

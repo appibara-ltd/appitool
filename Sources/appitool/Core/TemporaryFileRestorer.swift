@@ -12,7 +12,11 @@ import Musl
 /// and restores them cleanly on completion, error, deallocation, or termination signal (`SIGINT`/`SIGTERM`).
 final class TemporaryFileRestorer: @unchecked Sendable {
     private let lock = NSLock()
+    /// Held while restoring. A command that fails during it, e.g. after Ctrl-C, must not end the program halfway.
+    private let restoring = NSLock()
     private var backups: [URL: Data] = [:]
+    /// Files and folders made for this run only.
+    private var created: Set<URL> = []
     private var signalSources: [any DispatchSourceSignal] = []
     private let signalQueue = DispatchQueue(label: "com.appitool.temporary-file-restorer", qos: .userInitiated)
     private let enableSignalHandlers: Bool
@@ -28,7 +32,7 @@ final class TemporaryFileRestorer: @unchecked Sendable {
     }
 
     var hasPendingBackups: Bool {
-        lock.withLock { !backups.isEmpty }
+        lock.withLock { !backups.isEmpty || !created.isEmpty }
     }
 
     /// Snapshots the current on-disk contents of `url` unless a snapshot for it is already recorded.
@@ -54,18 +58,28 @@ final class TemporaryFileRestorer: @unchecked Sendable {
         }
     }
 
-    /// Restores all recorded backups atomically, disarms signal handlers, and returns the restored file URLs.
+    /// Deletes `url` with the next restore. Call it before the file or folder is made.
+    func removeOnRestore(_ url: URL) {
+        lock.withLock {
+            created.insert(url.standardizedFileURL)
+            if enableSignalHandlers && signalSources.isEmpty { armSignalHandlersLocked() }
+        }
+    }
+
+    /// Restores all recorded backups atomically, deletes what was made for the run, disarms signal handlers, and returns the restored file URLs.
     @discardableResult
     func restoreAll() -> [URL] {
-        let (pending, sources): ([URL: Data], [any DispatchSourceSignal]) = lock.withLock {
-            let currentBackups = backups
-            let currentSources = signalSources
-            backups.removeAll()
-            signalSources.removeAll()
-            return (currentBackups, currentSources)
-        }
+        restoring.withLock { restore() }
+    }
 
-        disarmSignalHandlers(sources)
+    private func restore() -> [URL] {
+        let (pending, temporary): ([URL: Data], Set<URL>) = lock.withLock {
+            defer {
+                backups.removeAll()
+                created.removeAll()
+            }
+            return (backups, created)
+        }
 
         var restored: [URL] = []
         for (url, data) in pending {
@@ -76,7 +90,27 @@ final class TemporaryFileRestorer: @unchecked Sendable {
                 // Best-effort restore inside defer/signal paths
             }
         }
+        // After the project's own files, because a big folder takes a while.
+        for url in temporary { Self.remove(url) }
+
+        // Only now: a second Ctrl-C would end the program halfway. Tools that run appitool, such as doppler, pass on the
+        // one it already got from the terminal.
+        let sources = lock.withLock {
+            guard backups.isEmpty, created.isEmpty else { return [any DispatchSourceSignal]() }
+            defer { signalSources.removeAll() }
+            return signalSources
+        }
+        disarmSignalHandlers(sources)
         return restored
+    }
+
+    /// A tool that is just being stopped can still write into the folder, so it is tried again for a while.
+    private static func remove(_ url: URL) {
+        for _ in 0..<10 {
+            try? FileManager.default.removeItem(at: url)
+            guard FileManager.default.fileExists(atPath: url.path) else { return }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
     }
 
     private func armSignalHandlersLocked() {
@@ -84,7 +118,9 @@ final class TemporaryFileRestorer: @unchecked Sendable {
             signal(sig, SIG_IGN)
             let source = DispatchSource.makeSignalSource(signal: sig, queue: signalQueue)
             source.setEventHandler { [weak self] in
-                self?.restoreAll()
+                // Never released: the program ends here, not where the command fails meanwhile.
+                self?.restoring.lock()
+                _ = self?.restore()
                 signal(sig, SIG_DFL)
                 raise(sig)
             }

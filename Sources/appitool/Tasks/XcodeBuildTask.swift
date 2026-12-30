@@ -56,6 +56,9 @@ public struct XcodeBuildTask: Task {
         /// When nil, Xcode uses `<derivedData>/SourcePackages`.
         public let sourcePackagesPath: String?
 
+        /// Folder where Xcode keeps the result of each compiled file to reuse it in later builds. Nil turns that off.
+        public let compilationCachePath: String?
+
         /// Whether to build a `.app` for the iOS Simulator, signed to run locally, instead of archiving and exporting an IPA.
         public let simulator: Bool
 
@@ -120,6 +123,7 @@ public struct XcodeBuildTask: Task {
             archivePath: String? = nil,
             derivedDataPath: String? = nil,
             sourcePackagesPath: String? = nil,
+            compilationCachePath: String? = nil,
             simulator: Bool = false,
             simulatorSigning: SimulatorSigning = .local,
             skipBuildArchive: Bool = false,
@@ -148,6 +152,7 @@ public struct XcodeBuildTask: Task {
             self.archivePath = archivePath
             self.derivedDataPath = derivedDataPath
             self.sourcePackagesPath = sourcePackagesPath
+            self.compilationCachePath = compilationCachePath
             self.simulator = simulator
             self.simulatorSigning = simulatorSigning
             self.skipBuildArchive = skipBuildArchive
@@ -598,6 +603,24 @@ public struct XcodeBuildTask: Task {
         return allSchemes[0]
     }
 
+    // MARK: - Compilation Cache
+
+    /// Largest size of the compilation cache of one app. Xcode removes the oldest entries above it. Its own default is
+    /// half of the free disk space.
+    static let compilationCacheLimit = "5G"
+
+    /// Build settings (Xcode 26 and later) that make Xcode reuse compiled files whose inputs are the same.
+    internal static func compilationCacheArguments(path: String?) -> [String] {
+        guard let path, !path.isEmpty else { return [] }
+        return [
+            "COMPILATION_CACHE_ENABLE_CACHING=YES",
+            "COMPILATION_CACHE_CAS_PATH=\(path)",
+            // Otherwise Xcode deletes the cache at the end of the build.
+            "COMPILATION_CACHE_KEEP_CAS_DIRECTORY=YES",
+            "COMPILATION_CACHE_LIMIT_SIZE=\(compilationCacheLimit)",
+        ]
+    }
+
     // MARK: - Archive Execution
 
     internal static func buildArchiveArguments(
@@ -655,6 +678,7 @@ public struct XcodeBuildTask: Task {
             arguments.append("-allowProvisioningUpdates")
         }
 
+        arguments.append(contentsOf: compilationCacheArguments(path: input.compilationCachePath))
         arguments.append(contentsOf: input.xcargs)
         return arguments
     }
@@ -728,6 +752,7 @@ public struct XcodeBuildTask: Task {
         if let marketingVersion = input.marketingVersion, !marketingVersion.isEmpty {
             arguments.append("MARKETING_VERSION=\(marketingVersion)")
         }
+        arguments.append(contentsOf: compilationCacheArguments(path: input.compilationCachePath))
         arguments.append(contentsOf: input.xcargs)
         return arguments
     }

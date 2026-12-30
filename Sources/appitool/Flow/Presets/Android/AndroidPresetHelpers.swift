@@ -241,17 +241,28 @@ enum AndroidPresetHelpers {
     /// Honors `--dry-run` (skips Gradle) and the selected product flavor.
     static func build(context: inout FlowContext, format: GradleTask.BuildFormat, buildType: String = "release") async throws {
         let label = "\(buildType.lowercased()) \(format.rawValue.uppercased())"
-        let taskName = GradleTask.resolveTaskName(format: format, buildType: buildType, flavor: context.androidFlavor)
+        let projectDir = AndroidTasks.findAndroidRoot(in: context.projectDirectory)?.path ?? context.projectDirectory.path
+        let gradleRoot = (try? GradleTask.locateGradlew(in: projectDir))?.workingDir ?? projectDir
+        let taskName = GradleTask.appTaskName(
+            format: format, buildType: buildType, flavor: context.androidFlavor, androidRoot: URL(fileURLWithPath: gradleRoot)
+        )
         Log("🔨 Running Gradle \(taskName) to produce \(label)...".dim)
         context.metadata["gradle_task"] = taskName
         context.metadata["gradle_build_type"] = buildType.lowercased()
+
+        // rnrepo.config.json goes back before the next stage, also after an error.
+        defer {
+            if context.prebuilds { context.fileRestorer.restoreAll() }
+        }
+        let use = context.prebuilds ? await AndroidPrebuildsUse.prepare(
+            projectDirectory: URL(fileURLWithPath: projectDir), configuration: buildType, flavor: context.androidFlavor,
+            restorer: context.fileRestorer, dryRun: context.isDryRun
+        ) : nil
 
         if context.isDryRun {
             Log("🟡 Dry-run enabled: skipping Gradle build.".yellow)
             return
         }
-
-        let projectDir = AndroidTasks.findAndroidRoot(in: context.projectDirectory)?.path ?? context.projectDirectory.path
 
         var properties: [String: String] = [:]
         if let versionCode = context.buildNumber {
@@ -274,6 +285,7 @@ enum AndroidPresetHelpers {
         let output = try await GradleTask().run(
             .init(
                 projectDirectory: projectDir,
+                tasks: [taskName],
                 buildType: buildType,
                 flavor: context.androidFlavor,
                 format: format,
@@ -281,11 +293,16 @@ enum AndroidPresetHelpers {
                 artifactName: artifactName,
                 signing: context.androidSigningConfig,
                 properties: properties,
+                flags: GradleTask.defaultFlags + (use?.overlay.flags ?? []),
                 maxWorkers: context.androidMaxWorkers,
                 silent: context.silent,
+                environment: use?.overlay.environment,
                 versionNameOverride: context.versionOverride
             )
         )
+
+        use?.recordUse()
+        context.prebuiltFiles = use?.overlay.dependencies ?? []
 
         if let artifactPath = (format == .aab) ? output.aabPath : output.apkPath {
             let artifactUrl = URL(fileURLWithPath: artifactPath)

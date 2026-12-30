@@ -39,6 +39,12 @@ struct FlowIOSCommand: BaseCommand {
     @OptionGroup var notificationOptions: NotificationOptions
     @OptionGroup var releaseNotesOptions: ReleaseNotesOptions
 
+    @Flag(name: .long, help: BuildAndroidCommand.prebuildsHelp)
+    var prebuilds: Bool = false
+
+    @Flag(name: .long, help: BuildIOSCommand.compilationCacheHelp)
+    var compilationCache: Bool = false
+
     @Flag(name: .long, inversion: .prefixedNo, help: "Suppress xcodebuild standard output and logs.")
     var silent: Bool = true
 
@@ -114,6 +120,8 @@ struct FlowIOSCommand: BaseCommand {
             slackTemplates: notificationOptions.resolveSlackTemplates(),
             kokonoTemplates: notificationOptions.resolveKokonoTemplates(),
             preset: preset,
+            iosCompilationCache: compilationCache,
+            prebuilds: prebuilds,
             versionOverride: FlowCommand.trimmedVersionOption(appVersion),
             buildNumberOverride: FlowCommand.trimmedVersionOption(buildNumber),
             checkStoreVersion: versionCheck,

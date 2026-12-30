@@ -212,7 +212,7 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
 | `XCODE_WORKSPACE` | Path to `.xcworkspace` | Auto-discovered in `.` or `ios/` |
 | `XCODE_PROJECT` | Path to `.xcodeproj` | Auto-discovered in `.` or `ios/` |
 | `XCODE_SCHEME` | Xcode scheme name to build | Auto-inferred via `xcodebuild -list -json` |
-| `XCODE_CONFIGURATION` | Build configuration (`Release` or `Debug`) | `Release` |
+| `XCODE_CONFIGURATION` | Build configuration (e.g. `Release` or `Debug`); also the default of `prebuilds -c` for iOS | `Release` |
 | `XCODEBUILD_FORMATTER` | Pipe formatter for `xcodebuild` output | `xcbeautify --renderer github-actions` |
 
 ### Google Play Developer API
@@ -254,8 +254,8 @@ Read only with `--send`, for the provider it names. Never passed as a flag or wr
 | Variable | Description | Default / Behavior |
 |:---|:---|:---|
 | `ANDROID_PROJECT_DIR` | Android root directory containing `gradlew` | `./android` if present, else `.` |
-| `ANDROID_FLAVOR` | Gradle product flavor (e.g., `production`, `staging`); fallback for `build android --flavor` and `flow android --flavor` | None |
-| `ANDROID_CONFIGURATION` | Build type (`Release` or `Debug`) | `Release` |
+| `ANDROID_FLAVOR` | Gradle product flavor (e.g., `production`, `staging`); fallback for `--flavor` of `build android`, `flow android` and `prebuilds` | None |
+| `ANDROID_CONFIGURATION` | Build type (e.g. `Release` or `Debug`); also the default of `prebuilds -c` for Android | `Release` |
 | `ANDROID_MAX_WORKERS` | Maximum parallel Gradle workers (Gradle `--max-workers`), e.g. `2` to limit memory on small CI runners; fallback for `build android --max-workers` and `flow android --max-workers` | Gradle's default (CPU cores) |
 | `ANDROID_KEYSTORE_PATH` | Path to local `.keystore` / `.jks` file | None |
 | `ANDROID_KEYSTORE` | Base64-encoded keystore content (decoded to temporary keystore) | None |
@@ -298,7 +298,7 @@ Read only with `--send`, for the provider it names. Never passed as a flag or wr
 | `SLACK_FAILURE_MESSAGE` | Slack failure message template | Optional; replaces the error text (the `error` variable holds it) |
 | `KOKONO_TOKEN` | Token of a KokoNo connection | Used by `kokono` and `flow`; takes precedence over `KOKONO_URL`. See [Connection](https://appitool.appibara.com/commands/kokono#connection) |
 | `KOKONO_URL` | KokoNo webhook URL (`https://kokono.me/notify?token=<token>`) | Used by `kokono` and `flow` instead of a token |
-| `KOKONO_E2E_PUBLIC_KEY` | Base64 X25519 recipient public key for KokoNo E2E encryption | Optional |
+| `KOKONO_E2E_PUBLIC_KEY` | Base64 X25519 recipient public key for KokoNo E2E encryption, or several [separated by commas](https://appitool.appibara.com/commands/kokono#end-to-end-encryption-keypair-isolation) | Optional |
 | `KOKONO_FORMAT` | Format of KokoNo requests: `protobuf` or `json` | Optional; default `protobuf`. See [Request Format](https://appitool.appibara.com/commands/kokono#request-format) |
 | `KOKONO_SUCCESS_TITLE` | Template text appended to the KokoNo success title | Optional; see [Notification templates](https://appitool.appibara.com/commands/flow#notification-templates); also used by `kokono` without `-m` |
 | `KOKONO_SUCCESS_MESSAGE` | KokoNo success message template | Optional |
@@ -342,14 +342,16 @@ Read only with `--send`, for the provider it names. Never passed as a flag or wr
 ```text
 ~/.appitool/
 ├── ios/
-│   └── <BundleId>/              # Main app bundle ID for the scheme and configuration (falls back to the target name)
-│       ├── build/
-│       │   └── <version>_<build>[_adhoc|_development]/  # Falls back to <yyyy_MM_dd_HH_mm>
-│       │       ├── <Scheme>.xcarchive
-│       │       ├── <Scheme>.ipa
-│       │       └── <Scheme>.app.dSYM.zip
-│       ├── derivedData/
-│       └── SourcePackages/      # Swift Package Manager checkouts (-clonedSourcePackagesDirPath), cleaned only by clean --source-packages
+│   ├── <BundleId>/              # Main app bundle ID for the scheme and configuration (falls back to the target name)
+│   │   ├── build/
+│   │   │   └── <version>_<build>[_adhoc|_development]/  # Falls back to <yyyy_MM_dd_HH_mm>
+│   │   │       ├── <Scheme>.xcarchive
+│   │   │       ├── <Scheme>.ipa
+│   │   │       └── <Scheme>.app.dSYM.zip
+│   │   ├── derivedData/
+│   │   ├── compilationCache/    # with --compilation-cache: Xcode's compiled files (at most 5 GB), cleaned with derivedData
+│   │   └── SourcePackages/      # Swift Package Manager checkouts (-clonedSourcePackagesDirPath), cleaned only by clean --source-packages
+│   └── prebuilds/               # prebuilds build: compiled React Native libraries, shared by all projects
 ├── android/
 │   ├── <PackageName>/           # Default applicationId, shared by flavors (falls back to the app name)
 │   │   └── build/
@@ -358,6 +360,10 @@ Read only with `--send`, for the provider it names. Never passed as a flag or wr
 │   │           └── <Target>_release.apk
 │   ├── keystores/
 │   │   └── <packageName>.keystore
+│   ├── prebuilds/               # prebuilds build: compiled React Native libraries, shared by all projects
+│   │   ├── <library>-<version>-<fingerprint>.zip   # the library
+│   │   ├── <library>-<version>-<fingerprint>.json  # what it was compiled from, SHA-256, size, date
+│   │   └── usage.json           # which app used which library, and when; read by clean
 │   └── tmp/
 ├── certs/
 │   └── <type>/
@@ -397,7 +403,7 @@ Use [`appitool clean`](https://appitool.appibara.com/commands/clean) to inspect 
 |:---:|:---|:---:|:---|:---|
 | 1 | `setup` | 🔍 | Setup & Environment | Inspect project (`Xcode` / `Gradle`), resolve bundle ID / package name, sync Match certs/profiles or keystore, fetch latest remote build number. |
 | 2 | `prebuild` | 🔧 | Pre-Build & Versioning | Compute next build number / `versionCode` (`max(remote, local) + 1` via `BuildNumberPolicy`), snapshot `project.pbxproj`, apply temporary manual code signing to Xcode targets, and normalize literal `Info.plist` `CFBundleVersion` entries to `$(CURRENT_PROJECT_VERSION)` via `XCodeTasks.updateBuildNumber`. Every preset then logs the version and build number the build will use (`📌 Building 1.2.3(45)`). |
-| 3 | `build` | 🔨 | Build Compilation | Run `xcodebuild` (injecting `CURRENT_PROJECT_VERSION=<buildNumber>` for `.xcarchive`, `.ipa`, and dSYM, then restoring `project.pbxproj` and any temporary `Info.plist` edits in `defer`) or `./gradlew` (`bundleRelease` / `assembleRelease`) and record artifact paths in `FlowContext`. |
+| 3 | `build` | 🔨 | Build Compilation | Run `xcodebuild` (injecting `CURRENT_PROJECT_VERSION=<buildNumber>` for `.xcarchive`, `.ipa`, and dSYM, then restoring `project.pbxproj` and any temporary `Info.plist` edits in `defer`) or `./gradlew` (`:app:bundleRelease` / `:app:assembleRelease`; without `:app:` in a project that has no `app` module) and record artifact paths in `FlowContext`. With `--prebuilds`, use the [prebuilt React Native libraries](https://appitool.appibara.com/commands/prebuilds). |
 | 4 | `postbuild` | 📦 | Post-Build | Verify that the generated `.ipa`, `.aab`, or `.apk` artifact exists on disk, is non-empty, and log its file size; with `--attest`, sign its SLSA build provenance with Sigstore and write `<artifact>.sigstore.json` (`AttestationPresetHelpers`). |
 | 5 | `prerelease` | 📝 | Pre-Release | Generate plain-text store release notes via `GenerateReleaseNotesTask` using platform tag prefix (`🍏_` for iOS, `🤖_` for Android) and store character limits (left empty if `HEAD` already sits on a matching tag); supports `--release-notes`, `--notes-from`, and `--notes-locale` overrides and logs the resolved source and preview. |
 | 6 | `release` | 🚀 | Release & Store Upload | Upload binary to App Store Connect / TestFlight, Google Play Console `internal` track, or Firebase App Distribution. |
@@ -473,7 +479,7 @@ Same stages and requirements as `IOSAdHocPreset`, with development signing:
 - **Stage Execution**:
   - `setup`: Extracts `packageName`, `applicationId`, `namespace`, `versionName`, `versionCode`, and flavors via regex (`AndroidTasks.getAndroidIdentifiers`) and Gradle evaluation (`evaluateAppInfoViaGradle`). When `--flavor` / `ANDROID_FLAVOR` is set, the selected flavor's effective `applicationId` (unless `--package-name` is given), `versionName`, and `versionCode` are used, and a warning is logged if the flavor is not found. If `MATCH_GIT_URL` and `MATCH_PASSWORD` are configured, resolves the release keystore via `AndroidPresetHelpers.resolveMatchKeystore` (the flow fails if the package name is unknown or the Match lookup fails, instead of building unsigned). Queries Google Play Console (`internal` track) for the latest `versionCode`.
   - `prebuild`: Sets `versionCode` to `max(googleplay_version_code, project versionCode) + 1` in `context.buildNumber`.
-  - `build`: Executes Gradle `bundleRelease` (or `bundle<Flavor>Release` with `--flavor`) producing an `.aab` with the resolved `versionCode` and `versionName` plus Match signing config if present. Both are passed as `-PversionCode`/`-PversionName`; the `versionCode` is also set on every application variant output through a temporary Gradle init script (`androidComponents.onVariants`), so it applies even when `build.gradle(.kts)` hardcodes it. The `versionName` stays as the project defines it unless `--app-version` is passed, which sets it the same way. `--build-number` replaces the automatic increment on both platforms; a value not above the store's latest becomes latest + 1. With `-d appstore`, setup stops the flow when the version was already released (App Store: approved version the same or higher; Google Play: production release with that `versionName`); `--no-version-check` skips this check.
+  - `build`: Executes Gradle `:app:bundleRelease` (or `:app:bundle<Flavor>Release` with `--flavor`) producing an `.aab` with the resolved `versionCode` and `versionName` plus Match signing config if present. Both are passed as `-PversionCode`/`-PversionName`; the `versionCode` is also set on every application variant output through a temporary Gradle init script (`androidComponents.onVariants`), so it applies even when `build.gradle(.kts)` hardcodes it. The `versionName` stays as the project defines it unless `--app-version` is passed, which sets it the same way. `--build-number` replaces the automatic increment on both platforms; a value not above the store's latest becomes latest + 1. With `-d appstore`, setup stops the flow when the version was already released (App Store: approved version the same or higher; Google Play: production release with that `versionName`); `--no-version-check` skips this check.
   - `postbuild`: Verifies `.aab` existence and logs file size.
   - `prerelease`: Generates plain-text release notes (max 500 chars for Google Play) from commits since the latest `🤖_*` tag (excluding `*_adhoc` / `*_development`) via `GenerateReleaseNotesTask`.
   - `release`: Uploads `.aab` and generated release notes to Google Play Console `internal` track with `releaseStatus: .completed` via `UploadToGooglePlayConsoleTask`.
@@ -487,7 +493,7 @@ Same stages and requirements as `IOSAdHocPreset`, with development signing:
 - **Stage Execution**:
   - `setup`: Inspects Android project, resolves the release keystore from Match when configured (failing the flow if the lookup fails), and retrieves the latest Firebase App Distribution build via `FirebasePresetHelpers.fetchLatestBuild` (an app with no releases yet resolves to build `0`; lookup failures stop the flow).
   - `prebuild`: Sets `versionCode` to `max(firebase_build_number, project versionCode) + 1`.
-  - `build`: Runs Gradle `assembleRelease` (default `.apk`) or `bundleRelease` (if `--format aab` is specified); with `--flavor`, runs `assemble<Flavor>Release` / `bundle<Flavor>Release`.
+  - `build`: Runs Gradle `:app:assembleRelease` (default `.apk`) or `:app:bundleRelease` (if `--format aab` is specified); with `--flavor`, runs `:app:assemble<Flavor>Release` / `:app:bundle<Flavor>Release`.
   - `postbuild`: Verifies artifact file integrity and logs size.
   - `prerelease`: Generates plain-text release notes (max 4,000 chars) from commits since the latest `🤖_*` tag via `GenerateReleaseNotesTask`.
   - `release`: Uploads the `.apk`/`.aab` with generated release notes via the shared `FirebasePresetHelpers.distribute` (same as iOS Ad-Hoc), which runs `UploadToFirebaseTask` with `ensureGroupsExist` so the `internal` tester group is created before upload.
@@ -498,7 +504,7 @@ Same stages and requirements as `IOSAdHocPreset`, with development signing:
 Same stages and requirements as `AndroidAdHocPreset`, with a debug build:
 
 - `setup`: Does not resolve a Match keystore; the project's Gradle debug signing config signs the build.
-- `build`: Runs Gradle `assembleDebug` (default `.apk`) or `bundleDebug` (with `--format aab`); with `--flavor`, runs `assemble<Flavor>Debug` / `bundle<Flavor>Debug`. Artifact name: `<Target>_[<flavor>_]debug`.
+- `build`: Runs Gradle `:app:assembleDebug` (default `.apk`) or `:app:bundleDebug` (with `--format aab`); with `--flavor`, runs `:app:assemble<Flavor>Debug` / `:app:bundle<Flavor>Debug`. Artifact name: `<Target>_[<flavor>_]debug`.
 - `release`: Uploads via `FirebasePresetHelpers.distribute`.
 - `postrelease`: Tags `🤖_<version>_<buildNumber>_development`.
 
@@ -890,11 +896,12 @@ Store commands follow `appitool <store> <resource> <action>`: a plural resource 
 | [`google`](https://appitool.appibara.com/commands/google) | `apps`, `signing-certs`, `users`, `invitations`, `assets`, `metadata`, `locales`, `product-pages` | Lists accessible apps and signing certificate fingerprints, and manages Google Play Console store visuals and screenshots (`list`, `upload`, `download`, `delete`, `types`, `specs`), store listing text (`list`, `download`, `upload`), store languages (`list`, `create`, `delete`), local product pages for custom store listings, and Play Console users, invitations, and per-app access. |
 | [`firebase`](https://appitool.appibara.com/commands/firebase) | `apps`, `fingerprints`, `releases`, `groups`, `users`, `firestore` | Manages Firebase apps, App Distribution releases/groups, Firebase Auth users, and Cloud Firestore collections/documents. |
 | [`inspect`](https://appitool.appibara.com/commands/inspect) | — | Inspects local iOS and Android identifiers, versions, build numbers, and flavors (supports `--json`). |
+| [`prebuilds`](https://appitool.appibara.com/commands/prebuilds) | `check`, `build` | Compiles the native libraries of a React Native app once and reuses them in later iOS and Android builds (`check` supports `--json`). |
 | [`fonts`](https://appitool.appibara.com/commands/fonts) | — | Shows the names inside font files (family, style, PostScript name, React Native `fontFamily`) and flags fonts Apple designs, which the App Store refuses to see bundled (ITMS-91182). |
 | [`marketing`](https://appitool.appibara.com/commands/marketing) | `render`, `batch`, `schema`, `template`, `validate` | Renders store marketing images (JPEG or PNG) from a layout JSON (`--layout`: canvas, slots, fonts, alignment, shadows) and a content JSON (`--content`: size, texts or styled spans, screenshots, colors), with more than one font per image, phone frames, laurel tags, color emoji, and right-to-left text; `batch` renders slides × locales × sizes from one manifest into the `apple`/`google assets upload` folders; the same output on macOS and Linux. |
-| [`clean`](https://appitool.appibara.com/commands/clean) | — | Cleans cached build outputs, Xcode DerivedData, (with `--source-packages`) Swift package checkouts, and (with `--assets`) downloaded store assets under `~/.appitool`. |
+| [`clean`](https://appitool.appibara.com/commands/clean) | — | Cleans cached build outputs, Xcode DerivedData, (with `--source-packages`) Swift package checkouts, (with `--assets`) downloaded store assets, and (with `--prebuilds`) prebuilt libraries under `~/.appitool`. |
 | [`notes`](https://appitool.appibara.com/commands/notes) | — | Generates categorized Markdown release notes from Git conventional commits. |
-| [`kokono`](https://appitool.appibara.com/commands/kokono) | — | Sends push notifications to KokoNo webhooks (plain or E2E encrypted), optionally with a photo or as a critical alert. |
+| [`kokono`](https://appitool.appibara.com/commands/kokono) | — | Sends push notifications to KokoNo webhooks (plain or E2E encrypted), optionally with a photo, a link, Markdown or as a critical alert. |
 | [`slack`](https://appitool.appibara.com/commands/slack) | — | Sends Slack messages via an incoming webhook or a bot token (`chat.postMessage`: any channel, thread replies). |
 | [`self-update`](https://appitool.appibara.com/commands/self-update) | — | Checks GitHub Releases and updates the `appitool` binary with SHA256 and build provenance verification (sigstore-swift, cross-checked with `gh` when installed). |
 | [`attestation`](https://appitool.appibara.com/commands/attestation) | `sign`, `verify`, `keys create` | `sign` signs any file with your private key (`--attest-key`) and writes a Sigstore bundle. `verify` checks any file's GitHub artifact attestation with sigstore-swift (`--repo` / `--signer-workflow` / `--predicate-type` default to appitool's release attestations, `--build-type` / `-b` / `--package-name` / `-d` check what the SLSA provenance says was built, `--name` checks the attested file name, and `--key` verifies key-signed attestations). `keys create` makes an ECDSA P-256 key pair for `attestation sign` and `flow --attest --attest-key` (private key) and `attestation verify --key` (public key), without OpenSSL. |
@@ -1000,7 +1007,7 @@ Used by `flow ios` and `flow android`.
 | `--slack-url <url>` | `SLACK_URL` | Slack incoming webhook URL |
 | `--kokono-url <url>` | `KOKONO_URL` | KokoNo notification webhook URL |
 | `--kokono-token <token>` | `KOKONO_TOKEN` (ignored if `--kokono-url` flag is explicitly passed) | Token of a KokoNo connection, instead of its URL; takes precedence over `KOKONO_URL`. See [Connection](https://appitool.appibara.com/commands/kokono#connection) |
-| `--kokono-public-key <key>` | `KOKONO_E2E_PUBLIC_KEY` (ignored if `--kokono-url` or `--kokono-token` flag is explicitly passed) | KokoNo E2E encryption public key |
+| `--kokono-public-key <key>` | `KOKONO_E2E_PUBLIC_KEY` (ignored if `--kokono-url` or `--kokono-token` flag is explicitly passed) | KokoNo E2E encryption public key, or several separated by commas |
 | `--kokono-format <format>` | `KOKONO_FORMAT` (ignored if `--kokono-url` or `--kokono-token` flag is explicitly passed) | Format of KokoNo requests: `protobuf` (default) or `json`. See [Request Format](https://appitool.appibara.com/commands/kokono#request-format) |
 | `--slack-success-title <text>` | `SLACK_SUCCESS_TITLE` | Template text appended to the Slack success title. See [Notification templates](https://appitool.appibara.com/commands/flow#notification-templates) |
 | `--slack-success-message <text>` | `SLACK_SUCCESS_MESSAGE` | Slack success message template |
@@ -1065,6 +1072,8 @@ Executes the automated release flow for iOS.
 | `-b, --bundle-id <id>` | `APPLE_BUNDLE_ID` | Target iOS bundle identifier. Auto-detected from Xcode project if omitted. |
 | `-s, --scheme <scheme>` | `XCODE_SCHEME` | Xcode scheme to build. Auto-inferred if omitted. |
 | `-c, --configuration <config>` | `XCODE_CONFIGURATION` | Build configuration (`Debug`, `Release`). |
+| `--prebuilds` | `false` | Use the React Native libraries that [`prebuilds build`](https://appitool.appibara.com/commands/prebuilds#appitool-prebuilds-build) compiled. Missing ones are compiled with the app. Prepare them with the same `-c`. See [Prebuilt libraries](#prebuilt-libraries-prebuilds). |
+| `--compilation-cache` | `false` | Keep Xcode's compiled files under `~/.appitool/ios/<BundleId>/compilationCache/` and reuse them in later builds (Xcode 26 or later). See [Compilation cache](https://appitool.appibara.com/commands/build#compilation-cache). |
 | `--firebase-app-id <id>` | `FIREBASE_IOS_APP_ID` | Firebase App ID for iOS (used for Ad-Hoc / Firebase distribution). |
 | `--app-version <version>` | project `MARKETING_VERSION` | Marketing version (`CFBundleShortVersionString`) to build, e.g. `1.2.0`: one to three period-separated integers. Passed to `xcodebuild archive` as `MARKETING_VERSION=<version>`, so `Info.plist` must use `$(MARKETING_VERSION)` (the Xcode default). The project file is not changed. |
 | `--build-number <number>` | `max(project, store) + 1` | Build number (`CFBundleVersion`) to build, e.g. `42` or `1.0.42`. Skips the automatic increment. When it is not above the latest store build number, the flow logs it and uses latest + 1 instead (integer build numbers only). |
@@ -1119,11 +1128,12 @@ Executes the automated release flow for Android.
 | `--dry-run` | `false` | Validate configuration, resolve Match keystore, inspect remote `versionCode`, and simulate upload without building or mutating state. |
 | `--package-name <name>` | `GOOGLE_PACKAGE_NAME` | Target Android package name. Auto-detected from Gradle if omitted. |
 | `--format <format>` | `aab` for `appstore`; `apk` for `adhoc`/`development` | Packaging format (`aab` or `apk`). `-d appstore` requires `aab` (Google Play rejects APKs); `--format apk` with `appstore` fails validation. |
-| `--flavor <name>` | `ANDROID_FLAVOR` | Gradle product flavor (e.g., `production`, `staging`). Builds `bundle<Flavor>Release` / `assemble<Flavor>Release`, resolves flavor-specific `applicationId` (when `--package-name` is omitted), `versionName`, and `versionCode`, and names the artifact `<Target>_<flavor>_release`. |
+| `--flavor <name>` | `ANDROID_FLAVOR` | Gradle product flavor (e.g., `production`, `staging`). Builds `:app:bundle<Flavor>Release` / `:app:assemble<Flavor>Release`, resolves flavor-specific `applicationId` (when `--package-name` is omitted), `versionName`, and `versionCode`, and names the artifact `<Target>_<flavor>_release`. |
 | `--firebase-app-id <id>` | `FIREBASE_ANDROID_APP_ID` | Firebase App ID for Android (used for Ad-Hoc / Firebase distribution). |
 | `--app-version <name>` | project `versionName` | `versionName` to build, e.g. `1.2.0`. Set on every variant output, replacing flavor or build type `versionNameSuffix`. Without it the project's `versionName` is kept as is. |
 | `--build-number <code>` | `max(project, store) + 1` | `versionCode` to build: an integer from `1` to `2100000000`. Skips the automatic increment. When it is not above the latest store `versionCode`, the flow logs it and uses latest + 1 instead. |
 | `--silent` / `--no-silent` | `true` (`--silent`) | Suppress (`--silent`) or show (`--no-silent`) Gradle and Match output. |
+| `--prebuilds` | `false` | Use the React Native libraries that [`prebuilds build`](https://appitool.appibara.com/commands/prebuilds#appitool-prebuilds-build) compiled. Missing ones are compiled with the app. Prepare them with the same `--flavor`, and with `-c Debug` for `-d development`. See [Prebuilt libraries](#prebuilt-libraries-prebuilds). |
 | `--max-workers <n>` | `ANDROID_MAX_WORKERS`, else Gradle's default (CPU cores) | Maximum parallel Gradle workers, passed as Gradle `--max-workers`. Lower it (e.g. `2`) when a small CI runner runs out of memory; overrides `org.gradle.workers.max`. Must be at least `1`. |
 | `--version-check` / `--no-version-check` | `true` (`--version-check`) | With `-d appstore`, stop before building when the `versionName` was already released on production (see [Released versionName check](#released-versionname-check-d-appstore)). `--no-version-check` skips it. |
 | `--attest` | `false` | Sign SLSA build provenance for the `.aab`/`.apk` with Sigstore and write `<artifact>.sigstore.json` (see [Build provenance](#build-provenance-attest)). GitHub Actions only. |
@@ -1261,9 +1271,37 @@ Recorded by the stages as the flow runs; empty when the stage that sets them did
 | `{{attestation_path}}` | Signed build provenance bundle path (`--attest`) |
 :::
 
+## Prebuilt libraries (`--prebuilds`)
+
+For React Native apps. The `build` stage uses the libraries that [`prebuilds build`](https://appitool.appibara.com/commands/prebuilds) compiled, and compiles the missing ones with the app.
+
+```bash
+appitool prebuilds build
+appitool flow ios --prebuilds
+appitool flow android --prebuilds
+```
+
+- **Same build as the flow:** prepare the libraries for what the flow builds.
+
+  | Flow | Matching libraries |
+  |:---|:---|
+  | `flow ios` | `prebuilds build -p ios` |
+  | `flow ios -c Release-Staging` | `prebuilds build -p ios -c Release-Staging` |
+  | `flow android`, also with `-d adhoc` | `prebuilds build -p android` |
+  | `flow android --flavor staging` | `prebuilds build -p android --flavor staging` |
+  | `flow android -d development` | `prebuilds build -p android -c Debug` |
+
+  Without `-c` and `XCODE_CONFIGURATION`, `flow ios` takes the configuration from the Xcode project. The log names the matching `prebuilds build` command when libraries are missing.
+- **iOS:** the app is built in a [temporary clone](https://appitool.appibara.com/commands/prebuilds#ios-app-builds), made after the flow has set signing and the build number.
+- **Dry run:** `--dry-run` shows how many libraries would be reused.
+- **With `--attest`:** the provenance lists each prebuilt file with its SHA-256.
+- **In CI:** see the [GitHub Actions example](https://appitool.appibara.com/commands/prebuilds#github-actions).
+
+---
+
 ## Build provenance (`--attest`)
 
-With `--attest`, the `postbuild` stage signs an [SLSA provenance](https://slsa.dev/spec/v1.0/provenance) statement for the verified artifact with [Sigstore](https://www.sigstore.dev) (via [sigstore-swift](https://github.com/appibara-ltd/sigstore-swift)) and writes the bundle next to it as `<artifact>.sigstore.json`. The statement follows the [appitool iOS build type](https://appitool.appibara.com/buildtypes/ios/v1) or [Android build type](https://appitool.appibara.com/buildtypes/android/v1): the artifact's sha256 (plus the `.dSYM.zip` on iOS), the flow's parameters, the source repository and commit, the appitool version, and the workflow run.
+With `--attest`, the `postbuild` stage signs an [SLSA provenance](https://slsa.dev/spec/v1.0/provenance) statement for the verified artifact with [Sigstore](https://www.sigstore.dev) (via [sigstore-swift](https://github.com/appibara-ltd/sigstore-swift)) and writes the bundle next to it as `<artifact>.sigstore.json`. The statement follows the [appitool iOS build type](https://appitool.appibara.com/buildtypes/ios/v1) or [Android build type](https://appitool.appibara.com/buildtypes/android/v1): the artifact's sha256 (plus the `.dSYM.zip` on iOS), the flow's parameters, the source repository and commit, the appitool version, the prebuilt libraries (`--prebuilds`), and the workflow run.
 
 - **Where it runs:** GitHub Actions only; the statement records the workflow run. Keyless signing needs `permissions: id-token: write`: appitool requests the job's OIDC token (audience `sigstore`) and fails before the flow starts if it cannot.
 - **How it signs (keyless, the default):** an ephemeral key, a short-lived certificate from public-good Fulcio for the workflow's identity, an entry in public-good Rekor, and an RFC 3161 timestamp, using the services in Sigstore's public signing config. The bundle is verified against Sigstore's trusted root before it is written.
@@ -1348,6 +1386,8 @@ Artifacts are written under `~/.appitool/ios/<BundleId>/build/<version>_<build>[
 | `--simulator` | `false` | Build a `.app` for the iOS Simulator (`xcodebuild build -sdk iphonesimulator`, signed to run locally) instead of an archive and IPA. Cannot be used with `--skip-build-archive` or `--skip-package-ipa`. See [Simulator builds](#simulator-builds). |
 | `--simulator-signing <local\|development>` | `local` | How `--simulator` signs the app. `local` signs ad hoc; `development` signs with the Apple Development certificate in the keychain (or `--codesigning-identity`) and `--team-id`. Only with `--simulator`. |
 | `--clean` | `false` | Clean build folder before building. |
+| `--prebuilds` | `false` | Use the React Native libraries that [`prebuilds build`](https://appitool.appibara.com/commands/prebuilds#appitool-prebuilds-build) compiled. Missing ones are compiled with the app. Prepare them with the same `-c` (and `--flavor` on Android). |
+| `--compilation-cache` | `false` | Keep Xcode's compiled files and reuse them in later builds. Needs Xcode 26 or later. See [Compilation cache](#compilation-cache). |
 | `--skip-build-archive` | `false` | Skip compiling `.xcarchive` and export an IPA from the latest `.xcarchive` found under `~/.appitool/ios/<BundleId>/build/`. |
 | `--skip-package-ipa` | `false` | Only compile `.xcarchive` and skip IPA packaging. |
 | `--allow-provisioning-updates` | `false` | Allow `xcodebuild` to communicate with Apple Developer Portal for provisioning updates (passes `-authenticationKeyPath`, `-authenticationKeyID`, `-authenticationKeyIssuerID` automatically if `APPLE_KEY` is a file path). |
@@ -1363,6 +1403,29 @@ Plus [`AppleCredentialsOptions`](https://appitool.appibara.com/commands/overview
 
 `--simulator-signing development` signs the app with your Apple Development certificate instead, the way an ad hoc build signs with the ad hoc certificate. The certificate must be in the keychain first, for example from `appitool match ios -t development`; the identity defaults to `Apple Development` (override it with `--codesigning-identity`), and the team comes from `--team-id` or `APPLE_TEAM_ID`. The simulator needs no provisioning profile either way, and both ways embed the entitlements, so `local` is the default because it needs no credentials.
 
+### Prebuilt React Native libraries
+
+`--prebuilds` uses the libraries that [`prebuilds build`](https://appitool.appibara.com/commands/prebuilds) compiled, and compiles only the missing ones with the app. The app is built in a [temporary clone](https://appitool.appibara.com/commands/prebuilds#ios-app-builds), so your project and its pods don't change. The libraries must be compiled for the same [configuration](https://appitool.appibara.com/commands/prebuilds#configurations-and-flavors). It can't be used with `--skip-build-archive`.
+
+### Compilation cache
+
+With `--compilation-cache`, Xcode stores the result of each file it compiles and reuses it in later builds when all inputs are the same: the source, compiler flags, and Xcode version. This covers your own code, Swift packages, and pods. The first build fills the cache. Later builds find those files even with new derived data, after `--clean`, or after switching branches. Linking, signing, asset catalogs, and scripts always run.
+
+Without new derived data, Xcode already skips unchanged files, so the option doesn't help when you build the same code again and again.
+
+The cache is in `~/.appitool/ios/<BundleId>/compilationCache/`. It is limited to 5 GB per app: above that, Xcode removes the oldest entries. `appitool clean --derived-data` deletes it. Nothing is written to the project.
+
+Measured on a SwiftUI app with 78 Swift files plus Firebase, Supabase, and GRDB as packages. Release builds for the simulator, arm64 only, with new derived data each time; middle value of three runs on a Mac with 10 cores, Xcode 27.2:
+
+| Build | Time |
+|:---|:---|
+| Without the option | 103 s |
+| With an empty cache | 104 s |
+| With a filled cache | 26 s |
+| With a filled cache, after changing one file (one run) | 39 s |
+
+The cache took 1 GB.
+
 ### Examples
 
 ```bash
@@ -1371,6 +1434,13 @@ appitool build ios -d appstore
 
 # Build Ad-Hoc IPA with automatic provisioning updates and clean build
 appitool build ios -d adhoc --clean --allow-provisioning-updates
+
+# Reuse files compiled by earlier builds
+appitool build ios --compilation-cache
+
+# Reuse prebuilt React Native libraries
+appitool prebuilds build -p ios
+appitool build ios --prebuilds
 
 # Re-export IPA from the most recent existing .xcarchive
 appitool build ios -d adhoc --skip-build-archive
@@ -1388,7 +1458,7 @@ appitool compliance check --simulator-app ~/.appitool/ios/com.example.app/derive
 
 ## `appitool build android`
 
-Builds an Android App Bundle (`.aab`) or APK (`.apk`) using Gradle (`./gradlew`).
+Builds an Android App Bundle (`.aab`) or APK (`.apk`) using Gradle (`./gradlew`). It runs only the task of the module `app` (`:app:bundleRelease` or `:app:assembleRelease`), so libraries aren't also built as packages of their own. In a project without a module `app`, the task runs in every module that has it.
 
 Artifacts are written under `~/.appitool/android/<PackageName>/build/<version>_<build>[_adhoc|_development]/` (falling back to `<yyyy_MM_dd_HH_mm>` when version or build number cannot be resolved) named `<Target>_<flavor_><buildType>.<aab|apk>`. `<PackageName>` is the project's default `applicationId` (flavors share the folder), falling back to `--package-name` / `GOOGLE_PACKAGE_NAME`, then the app name.
 
@@ -1418,6 +1488,7 @@ Artifacts are written under `~/.appitool/android/<PackageName>/build/<version>_<
 | `--key-password <pass>` | `ANDROID_KEY_PASSWORD` | Key password. |
 | `--gradle-opts <opts>` | — | Custom JVM options passed via `GRADLE_OPTS` (automatically appends `-Dorg.gradle.daemon=false` if omitted). |
 | `--max-workers <n>` | `ANDROID_MAX_WORKERS`, else Gradle's default (CPU cores) | Maximum parallel Gradle workers, passed as Gradle `--max-workers`. Lower it (e.g. `2`) when a small CI runner runs out of memory; overrides `org.gradle.workers.max`. Must be at least `1`. |
+| `--prebuilds` | `false` | Use the React Native libraries that [`prebuilds build`](https://appitool.appibara.com/commands/prebuilds#appitool-prebuilds-build) compiled. Missing ones are compiled with the app. Prepare them with the same `-c` (and `--flavor` on Android). |
 | `--match` | `false` | Fetch signing keystore from Match Git repository. |
 
 Plus [`MatchStorageOptions`](https://appitool.appibara.com/commands/overview#matchstorageoptions).
@@ -1433,6 +1504,10 @@ appitool build android -d adhoc --flavor staging --format apk --clean --gradle-o
 
 # Limit Gradle to 2 parallel workers on a small CI runner
 appitool build android -d appstore --match --max-workers 2
+
+# React Native: compile the libraries once, then reuse them
+appitool prebuilds build
+appitool build android -d adhoc --prebuilds
 ```
 
 ---
@@ -4622,6 +4697,195 @@ appitool inspect --project-dir ~/projects/my-mobile-app
 
 ---
 
+<!-- source: commands/prebuilds.md -->
+
+# `appitool prebuilds`
+
+Compiles the native libraries of a React Native app once and reuses them in later builds. Each library gets a fingerprint of everything it is compiled from. As long as the fingerprint stays the same, the library isn't compiled again.
+
+```bash
+appitool prebuilds build               # compiles what is missing
+appitool build android --prebuilds     # uses it
+appitool build ios --prebuilds
+appitool flow ios --prebuilds          # also when releasing
+```
+
+### How much time it saves
+
+Clean release builds of a React Native app on a Mac with 10 cores, while other programs were running:
+
+| Build | From source | With `--prebuilds` | Compiling the libraries once |
+|:---|:---|:---|:---|
+| Android (AAB, two processor types, 4 Gradle workers) | 529–666 s (2 runs) | 216–266 s (3 runs) | 542 s |
+| iOS (device archive, Xcode 27.2) | 294–381 s (7 runs) | 187–279 s (3 runs) | 717 s |
+
+- **Libraries:** 31 of 37 were prebuilt on Android, 31 of 36 on iOS. The others, e.g. Firebase, are compiled with the app each time.
+- **Android** builds had an empty Gradle build cache.
+- **iOS** times with `--prebuilds` include the clone and its `pod install`. Those from source don't include a `pod install`. The libraries are compiled for devices and simulators, which is why compiling them takes longer than one app build.
+- **Repeated iOS archives** gain as much: Xcode compiled everything again in the second archive too, with and without `--prebuilds`. Adding `--compilation-cache` made no clear difference for this app (202–228 s, 3 runs).
+
+## `appitool prebuilds check`
+
+Lists the native libraries by platform: reused, to compile, or compiled with the app, with a reason for the last two. It writes no files and doesn't start Gradle.
+
+```bash
+appitool prebuilds check [options]
+```
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `-p, --platform <platform>` | both | `ios` or `android`. `ios` needs macOS with Xcode; without `-p`, iOS is skipped on Linux. |
+| `-c, --configuration <name>` | `XCODE_CONFIGURATION` (iOS) and `ANDROID_CONFIGURATION` (Android), else `Release` | Build configuration of the app, e.g. `Release` or `Debug`: see [Configurations and flavors](#configurations-and-flavors). |
+| `--flavor <flavor>` | `ANDROID_FLAVOR` | Gradle product flavor of the app. Android only; with `-p ios` it is an error. |
+| `--exclude <names>` | — | Comma-separated package names to compile with the app, e.g. a library that causes trouble. An unknown name is an error. |
+| `--project-dir <path>` | Current directory | Path to the project root directory (the one with `package.json`). |
+| `--fail-on-missing` | `false` | Exit with code `1` when a library has to be compiled. Libraries compiled with the app don't count. |
+| `--json` | `false` | Print JSON: one object per platform with `platform`, `configuration`, `flavor` (when there is one) and `libraries[]` (`name`, `version`, `status`: `reused`, `missing`, or `app`, and, where they apply, `file` and `reason`). Messages go to standard error. |
+
+```bash
+# Both platforms
+appitool prebuilds check
+
+# For a debug build of the app
+appitool prebuilds check -c Debug
+
+# Android only, as JSON
+appitool prebuilds check -p android --json
+
+# Compile one library with the app
+appitool prebuilds check --exclude react-native-svg
+```
+
+## `appitool prebuilds build`
+
+Compiles the missing libraries and stores each one in `~/.appitool/<platform>/prebuilds/`. All projects share that folder: the same fingerprint gives the same file.
+
+- **Android:** Gradle compiles them in your project, as a normal build would, and writes only to its usual build folders.
+- **iOS:** Xcode compiles them for devices and simulators (arm64) in a temporary clone of the project, because they need pods installed in another way. Your project and its `Pods` stay as they are. The clone leaves out `.git` and `.env` files, and is deleted at the end, also after an error or Ctrl-C.
+
+```bash
+appitool prebuilds build [options]
+```
+
+| Option / Flag | Default | Description |
+|:---|:---|:---|
+| `-p, --platform <platform>` | both | `ios` or `android`. `ios` needs macOS with Xcode; without `-p`, iOS is skipped on Linux. |
+| `-c, --configuration <name>` | `XCODE_CONFIGURATION` (iOS) and `ANDROID_CONFIGURATION` (Android), else `Release` | Build configuration of the app, e.g. `Release` or `Debug`: see [Configurations and flavors](#configurations-and-flavors). |
+| `--flavor <flavor>` | `ANDROID_FLAVOR` | Gradle product flavor of the app. Android only; with `-p ios` it is an error. |
+| `--exclude <names>` | — | Comma-separated package names to compile with the app. Libraries that need one of them get another fingerprint, so an app build with `--prebuilds` won't find those. To leave a library out for good, put it on the `denyList` of `rnrepo.config.json`: every command reads that. |
+| `--project-dir <path>` | Current directory | Path to the project root directory (the one with `package.json`). |
+| `--max-workers <n>` | `ANDROID_MAX_WORKERS`, else Gradle's default | Maximum parallel Gradle workers (Android). |
+| `--silent` / `--no-silent` | `true` (`--silent`) | Suppress or stream the output of Gradle and Xcode. |
+| `--dry-run` | `false` | Show what would be compiled. |
+
+- When a library fails, the others are finished and stored, and the command ends with code `1`. App builds still work: they compile it with the app.
+- Files that change while it compiles aren't stored, because nobody could tell what they were compiled from.
+
+## Configurations and flavors
+
+The libraries must match the build of the app, so both take the same options with the same defaults:
+
+| App build | Matching libraries |
+|:---|:---|
+| `build ios --prebuilds` | `prebuilds build -p ios` |
+| `build ios -c Debug --prebuilds` | `prebuilds build -p ios -c Debug` |
+| `build ios -s Staging -c Release-Staging --prebuilds` | `prebuilds build -p ios -c Release-Staging` |
+| `build android --flavor staging --prebuilds` | `prebuilds build -p android --flavor staging` |
+| `build android -c Debug --flavor staging --prebuilds` | `prebuilds build -p android -c Debug --flavor staging` |
+
+- **Configurations:** each one has files of its own, also when two have the same settings, because a Podfile or Gradle file can treat them differently. So debug and release libraries are never mixed up. `-c` accepts every configuration of the Xcode project and every build type in `android/app/build.gradle`.
+- **Both platforms:** without `-p`, both need a configuration of that name. For one that only Xcode has, add `-p ios`.
+- **Schemes** (`-s` of `build ios`) don't change how libraries are compiled, so there is no option for them here.
+- **Flavors:** most libraries have none, and all flavors share one file of them. A library with flavors gets a file for each, compiled in the variant the app would take. Name several dimensions together, as in Gradle's tasks: `--flavor stagingPlay`.
+- **`flow`** builds the same configurations, except that `flow android` always takes `Release`, or `Debug` with `-d development`: see [the table there](https://appitool.appibara.com/commands/flow#prebuilt-libraries-prebuilds).
+- An unknown configuration or flavor stops the command before anything is compiled.
+
+## Using the libraries
+
+`--prebuilds` of `build` and `flow` uses the files that exist and never compiles extra ones: what is missing or damaged is compiled with the app, as without the option.
+
+- **Setup:** the project needs [`@rnrepo/build-tools`](https://www.npmjs.com/package/@rnrepo/build-tools) with its setup for the platform, because its Gradle and CocoaPods plugins put the files in place. Without it, `--prebuilds` says so and everything is compiled.
+- **Only your files:** libraries from rnrepo's own server aren't used in such a build. For that, the others are added to the `denyList` in `rnrepo.config.json` (or taken from its `allowList`) while Gradle runs, and the file is restored afterwards, also after an error or Ctrl-C. On iOS, only the clone's file changes.
+- **Space:** each new version of a library adds a file. `appitool clean --prebuilds --unused-for 30` removes old ones.
+
+### iOS app builds
+
+The app is built in a temporary clone of the project, with a `pod install` of its own. So your project keeps its normal pods, and you can go on working in Xcode.
+
+- On a Mac's own disk (APFS), the clone takes no space for unchanged files. On other disks it is a full copy.
+- The archive, IPA and derived data are in `~/.appitool/ios/<BundleId>/`, as always. The clone is deleted at the end, so paths of source files in the dSYM don't exist any more. File names and line numbers in crash reports still work.
+- `pod install` runs with the environment of the command. If your Podfile reads a variable, e.g. `USE_FRAMEWORKS`, set it as you do for a normal `pod install`. It runs through Bundler when the project's gems are installed.
+- In a workspace (monorepo), the folder that holds `node_modules` is cloned. Libraries linked from outside of it stop `prebuilds build`.
+- Two builds of the same app can't use `--prebuilds` at the same time: the second one compiles everything.
+
+### GitHub Actions
+
+Keep the folder in the cache of GitHub Actions. This example releases the iOS app; for Android, use `android` in all places.
+
+```yaml
+steps:
+  - uses: actions/checkout@v7
+  # Install appitool, the packages (node_modules) and the pods here, as for a release without prebuilds.
+
+  - name: Name the libraries this commit needs
+    id: libraries
+    run: |
+      appitool prebuilds check -p ios --json > libraries.json
+      echo "key=$(jq -r '.[].libraries[].file // empty' libraries.json | sort | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      rm libraries.json
+
+  - uses: actions/cache@v6
+    with:
+      path: ~/.appitool/ios/prebuilds
+      key: prebuilds-ios-${{ steps.libraries.outputs.key }}
+      restore-keys: prebuilds-ios-
+
+  - run: appitool prebuilds build -p ios
+  - run: appitool flow ios --prebuilds
+  - run: appitool clean -p ios --prebuilds --unused-for 30
+```
+
+- **Key:** it is made from the file names, which contain the fingerprints. So the cache is saved again only when a library changes. `restore-keys` then brings the newest older cache, and only the changed libraries are compiled.
+- **Options:** give `check`, `build` and `flow` the same configuration and flavor.
+- **Last step:** it removes libraries that weren't used for 30 days, so the cache doesn't grow. It also deletes the builds, so upload the IPA as an artifact before it if you need it.
+- **Pods:** keep the normal `pod install`. When no prebuilt file can be used, the app is built from the project itself.
+- **Trust:** whoever can write to that cache can change what goes into the app. The checksum beside each file finds damage, not a deliberate change. For the strictest releases, leave out `--prebuilds`, or don't cache the folder.
+
+### Requirements
+
+- The packages must be installed (`node_modules`), with Bun, npm, Yarn (`node-modules` linker), or pnpm. The installed files are read, not the lock file.
+- `node` finds the libraries through React Native's own `config` command, the same way autolinking does.
+- iOS also needs `ios/Podfile.lock`, so run `pod install` once.
+- Compiling needs free disk space for a while: about 8 GB for 31 iOS libraries.
+
+## What changes a fingerprint
+
+| Input | Libraries with a new fingerprint |
+|:---|:---|
+| Version of a library, its files, or a patch of them | That library, and those compiled with it, also indirectly |
+| A pod from a CocoaPods server that a library needs | The libraries that need it (iOS) |
+| Xcode or its Swift compiler, `ios/Podfile`, the build settings of the configuration in the Xcode project | All (iOS) |
+| Java, Gradle files and properties outside the app's module, React Native and `android.` settings in `~/.gradle/gradle.properties` | All (Android) |
+| The configuration (`-c`) | All: each configuration has files of its own |
+| The flavor (`--flavor`), and lines such as `missingDimensionStrategy` in the app's Gradle file | Libraries that have flavors, and those compiled with them (Android) |
+| Version of React Native, patches of its packages, fields of `package.json` a library's build can read | All |
+
+These change nothing: the app's own code, its version, build number, bundle ID and signing, JavaScript-only packages, unrelated libraries, the location of the project, and files that builds write into `node_modules`. When it's unclear whether something matters, it counts: compiling once too often costs minutes, a wrong reuse costs much more.
+
+## Libraries compiled with the app
+
+Some libraries can't be prebuilt. The output names the reason:
+
+- `@react-native-firebase/*`, `react-native-google-mobile-ads` (Android), `react-native-notify-kit` (Android), `expo` (Android), and `react-native-nitro-google-signin` (iOS).
+- Libraries whose Gradle files or podspec read the app's `app.json`: the settings of one app could end up in another.
+- Libraries without code for iOS, e.g. `react-native-navigation-mode`, which only has a header file there (iOS).
+- Packages the app uses several pods of, e.g. `react-native-notify-kit` with a notification service extension (iOS): rnrepo would put one file in place of all of them.
+- `expo-modules-core` in debug apps (Android): rnrepo always leaves it to them.
+- Libraries with flavors of their own, when no `--flavor` is given (Android).
+- Libraries on the `denyList` of `rnrepo.config.json`, or not on its `allowList`, and those named with `--exclude`.
+
+---
+
 <!-- source: commands/marketing.md -->
 
 # `appitool marketing`
@@ -5348,7 +5612,7 @@ Rasterization (text and image drawing, masks, opacity, drop shadow blur, color e
 
 # `appitool clean`
 
-Scans `~/.appitool/ios` and `~/.appitool/android` and deletes previously built archives (`.xcarchive`, `.ipa`, `.aab`, `.apk`), optional Xcode DerivedData directories, (with `--source-packages`) Swift package checkouts, and (with `--assets`) downloaded store assets under `~/.appitool/assets` (plus the legacy `~/.appitool/screenshots` folder used by older versions). System folders such as `~/.appitool/android/keystores` and `tmp` are preserved, and asset folders are only touched with `--assets`.
+Scans `~/.appitool/ios` and `~/.appitool/android` and deletes previously built archives (`.xcarchive`, `.ipa`, `.aab`, `.apk`), optional Xcode DerivedData directories, (with `--source-packages`) Swift package checkouts, (with `--assets`) downloaded store assets under `~/.appitool/assets` (plus the legacy `~/.appitool/screenshots` folder used by older versions), and (with `--prebuilds`) prebuilt native libraries. System folders such as `~/.appitool/android/keystores` and `tmp` are preserved, and asset folders are only touched with `--assets`.
 
 ## Synopsis
 
@@ -5361,10 +5625,13 @@ appitool clean [options]
 | Option / Flag | Default | Description |
 |:---|:---|:---|
 | `-p, --platform <platform>` | `all` | Platform to clean: `ios`, `android`, or `all`. |
-| `--dd, --derived-data` | `false` | Also clean Xcode `derivedData` directories under `~/.appitool/ios/<project>/derivedData`. Swift package checkouts in `~/.appitool/ios/<project>/SourcePackages` are kept (see `--source-packages`). |
-| `--ddo, --derived-data-only` | `false` | Only clean Xcode `derivedData` directories without deleting build archives. |
+| `--dd, --derived-data` | `false` | Also clean Xcode `derivedData` directories under `~/.appitool/ios/<project>/derivedData`, and the `compilationCache` beside them (see [`build ios --compilation-cache`](https://appitool.appibara.com/commands/build#compilation-cache)). Swift package checkouts in `~/.appitool/ios/<project>/SourcePackages` are kept (see `--source-packages`). |
+| `--ddo, --derived-data-only` | `false` | Only clean Xcode `derivedData` and `compilationCache` directories without deleting build archives. |
 | `--sp, --source-packages` | `false` | Also clean Swift Package Manager checkouts under `~/.appitool/ios/<project>/SourcePackages` (`-clonedSourcePackagesDirPath`). They are fetched again on the next build; use it to recover from a broken package state. Ignored with `-p android`. Combined with `--ddo`, cleans derived data and packages but no build archives. |
 | `--assets` | `false` | Also clean downloaded store assets (screenshots, header/search images, Google Play graphics, their sync manifests, and downloaded `metadata/` text files) under `~/.appitool/assets/<project>/<store>/` and the legacy `~/.appitool/screenshots/<project>/<store>/` (removed once empty). A custom `STORE_ASSETS_PATH` folder is never cleaned (it usually lives in your project). `-p ios` limits it to `apple` and `apple-product-pages`, `-p android` to `google` and `google-product-pages`, `all` cleans every store folder. Combined with `--ddo`, cleans derived data and assets but no build archives. |
+| `--prebuilds` | `false` | Also clean the libraries that [`prebuilds build`](https://appitool.appibara.com/commands/prebuilds) stored in `~/.appitool/<platform>/prebuilds`. They are compiled again when needed. Without this option they stay, and the output says how much space they take. |
+| `--unused-for <days>` | — | With `--prebuilds`: only libraries that no app used for this many days. Compiling a library counts as a use. |
+| `-b, --bundle-id <id>` | — | Clean everything of one app only, by its bundle ID or Android package name: builds, derived data, compilation cache, Swift packages, store assets, and prebuilt libraries that no other app uses. `-p` limits it to one platform. Its keystore is kept, because a lost one can't be made again. Can't be combined with `--ddo` or `--unused-for`. |
 | `--dry-run` | `false` | Scan and display items with disk sizes without deleting anything. |
 
 ## Examples
@@ -5387,6 +5654,12 @@ appitool clean -p android
 
 # Preview build artifacts plus downloaded App Store assets for iOS
 appitool clean -p ios --assets --dry-run
+
+# Android builds, and prebuilt libraries nobody used for a month
+appitool clean -p android --prebuilds --unused-for 30
+
+# Preview everything appitool keeps for one app
+appitool clean -b com.example.app --dry-run
 ```
 
 ---
@@ -5472,6 +5745,14 @@ The token is the part after `?token=` in the URL of your connection.
 ## End-to-End Encryption & Keypair Isolation
 
 - When an E2E public key is resolved (Base64-encoded 32-byte Curve25519 / X25519 public key), `NotifyTask` encrypts both `title` and `message` using an ephemeral X25519 key pair + `HKDF-SHA256` (`salt: "kokono-salt-v1"`, `info: "kokono-info-v1"`) + `AES-256-GCM`.
+- **One key** is the connection's own key, or that of its only phone. Only the phone that has the private key can read the notification.
+- **Several keys**, separated by commas, are the keys of the devices. `appitool` encrypts one copy for each, so every one of them can read the notification. Spaces and line breaks around a key are ignored. If a key is invalid, nothing is sent.
+
+  ```bash
+  KOKONO_E2E_PUBLIC_KEY="<key of phone 1>,<key of phone 2>"
+  ```
+
+- Devices whose key is missing do not get the notification. The command then prints a warning and still succeeds. Copy the keys again when someone joins the connection or gets a new phone.
 - **Per-Connection Keypair Isolation**: If `--url` or `--token` is explicitly passed on the command line, `appitool kokono` will **not** fall back to `KOKONO_E2E_PUBLIC_KEY` from `.env`—you must also pass `--e2e` explicitly if you want encryption for that connection.
 
 ## Request Format
@@ -5488,7 +5769,7 @@ Requests are protobuf by default. `--format json` or `KOKONO_FORMAT=json` sends 
 - Files are converted to WebP with a longest side of at most 2048 pixels, or 1024 if the photo would still be larger than 3 MB. This also removes the location and other details of the original. Transparent areas become white.
 - GIFs and animated WebP files are sent as they are, to keep the animation, and may have up to 3 MB. So may linked photos without E2E encryption, which are not converted either.
 - The owner of the connection needs **KokoNo Pro**, and the devices need version 2.0.0 of the KokoNo app or later. Older versions show only the text.
-- With an E2E public key, the photo is encrypted on your machine with a new key (AES-256-GCM), and that key is encrypted like the title. A link is downloaded on your machine, then converted and encrypted like a file, so the server sees neither the photo nor the link. If the download fails, nothing is sent.
+- With an E2E public key, the photo is encrypted on your machine with a new key (AES-256-GCM), and that key is encrypted like the title, for each device if you use several keys. A link is downloaded on your machine, then converted and encrypted like a file, so the server sees neither the photo nor the link. If the download fails, nothing is sent.
 - Requests with a photo are sent as `multipart/form-data`, whatever `--format` is.
 - If the server cannot use the photo, for example without KokoNo Pro, it sends only the text. The command then prints the reason as a warning and still succeeds.
 
@@ -5500,7 +5781,28 @@ Requests are protobuf by default. `--format json` or `KOKONO_FORMAT=json` sends 
 - The owner of the connection needs **KokoNo Pro**. Without it, the notification is sent as a normal one. The command then prints a warning and still succeeds.
 - It works with both formats, `--e2e` and `--image`. With E2E encryption, the server sees that a notification is critical, but not what it says.
 
+## Markdown
+
+With `--markdown`, the KokoNo app shows the title and message formatted. Without it, `*` and other marks stay as you wrote them.
+
+- The message can have headings, bold, italic, strikethrough, code, lists and links to websites. The title can have the inline styles and links. Pictures are not shown.
+- Notifications show the text without the marks.
+- The devices need version 2.0.0 of the KokoNo app or later. Older versions show the marks.
+- [Variables](#templates) are inserted as they are, so marks in a value, for example in a commit message, count as Markdown too.
+- It works with both formats, `--e2e`, `--image` and `--critical`. With E2E encryption, the server sees that a notification is Markdown, but not what it says.
+
+## Link
+
+`--link` adds a website that opens when the notification is tapped, for example the page of a build.
+
+- It must start with `https://` or `http://` and may have up to 500 characters. With any other link, the command prints a warning and sends the notification without it.
+- In a public connection of someone else, the app shows the link, but only opens it when the user taps it there.
+- The devices need version 2.0.0 of the KokoNo app or later.
+- It works with both formats, `--e2e`, `--image`, `--critical` and `--markdown`. With E2E encryption, the link is encrypted like the message.
+
 ## Length Limits
+
+With several E2E keys, everything goes into one request of up to 300 KB. That is enough for hundreds of devices, or for at least about 30 with the longest messages. If it is not, `appitool` sends several requests, one after the other, each with the copies for some of the devices. A device never gets the notification twice. If only some of the requests fail, the others are still sent, and the command ends with an error that says so.
 
 Titles longer than 100 and messages longer than 2,048 characters are truncated with `...`, also when they are encrypted. The limits count UTF-16 units like the KokoNo servers do, so most emoji count as two or more.
 
@@ -5518,7 +5820,7 @@ Titles longer than 100 and messages longer than 2,048 characters are truncated w
 | `{{flavor}}` | With `-p android`: `--flavor` |
 | any name | `--var name=value` (repeatable); overrides a built-in variable of the same name |
 
-- KokoNo is plain text: values are inserted as they are.
+- Values are inserted as they are. KokoNo shows plain text, unless you use [`--markdown`](#markdown).
 - A known variable without a value (for example a [flow variable](https://appitool.appibara.com/commands/flow#flow-variables) such as `{{duration}}` in a template shared with `flow`) becomes empty. An unknown name stays as written and a warning lists it.
 - Without `-m`, `KOKONO_SUCCESS_MESSAGE` or `KOKONO_FAILURE_MESSAGE` (picked by `--status`) is the message, and without `--title`, `KOKONO_SUCCESS_TITLE` / `KOKONO_FAILURE_TITLE` is appended to `appitool`. These are the same variables `flow` uses ([Notification templates](https://appitool.appibara.com/commands/flow#notification-templates)). Without `-m` and without the template, the command fails.
 
@@ -5549,10 +5851,12 @@ appitool kokono [-m <message>] [options]
 | `--var <key=value>` | — | Template variable (repeatable); keys use letters, digits and `_`. |
 | `--url <url>` | `KOKONO_URL` | KokoNo notification webhook URL (`https://kokono.me/notify?token=...`). |
 | `--token <token>` | `KOKONO_TOKEN` (when `--url` is omitted) | Token of a KokoNo connection, instead of its URL. See [Connection](#connection). |
-| `--e2e <public-key>` | `KOKONO_E2E_PUBLIC_KEY` (when `--url` and `--token` are omitted) | Base64 X25519 public key for E2E encryption. |
+| `--e2e <public-key>` | `KOKONO_E2E_PUBLIC_KEY` (when `--url` and `--token` are omitted) | Base64 X25519 public key for E2E encryption, or several separated by commas. See [End-to-End Encryption](#end-to-end-encryption-keypair-isolation). |
 | `--format <format>` | `KOKONO_FORMAT` (when `--url` and `--token` are omitted), then `protobuf` | Request format: `protobuf` or `json`. See [Request Format](#request-format). |
 | `--image <path-or-link>` | — | One photo: a JPEG, PNG, WebP or GIF file, or an `https` link to one. Files are converted to a small WebP. Needs KokoNo Pro. See [Photos](#photos). |
 | `--critical` | — | Critical alert: makes a sound even on a silent device, if its owner allows that. Needs KokoNo Pro. See [Critical Alerts](#critical-alerts). |
+| `--markdown` | — | The title and message are Markdown, which the app shows formatted. See [Markdown](#markdown). |
+| `--link <url>` | — | A website that opens when the notification is tapped. See [Link](#link). |
 
 ## Examples
 
@@ -5563,6 +5867,9 @@ appitool kokono -m "Release v0.9.0 deployed to TestFlight."
 # Send E2E encrypted notification with explicit title
 appitool kokono --title "CI Alert" -m "Build #128 succeeded." --e2e "<base64_x25519_public_key>"
 
+# Encrypt for several phones
+appitool kokono -m "Build #128 succeeded." --e2e "<key of phone 1>,<key of phone 2>"
+
 # Send JSON instead of protobuf
 appitool kokono -m "Build #128 succeeded." --format json
 
@@ -5571,6 +5878,12 @@ appitool kokono -m "UI test failed." --status failure --image ./screenshot.png
 
 # Send a critical alert
 appitool kokono -m "Production is down." --status failure --critical
+
+# Send Markdown
+appitool kokono --title "**Nightly** build" -m "2 of 40 tests failed: [log](https://ci.example.com/7)" --markdown
+
+# Open a page when the notification is tapped
+appitool kokono -m "Build failed." --status failure --link https://ci.example.com/7
 ```
 
 ---
@@ -6111,6 +6424,11 @@ Each entry is an in-toto resource descriptor.
    - `name`: `appitool`.
    - `uri`: `https://github.com/appibara-ltd/appitool/releases/tag/v<version>`, for example `https://github.com/appibara-ltd/appitool/releases/tag/v0.11.10`.
    - `digest` (optional): `{ "sha256": "<SHA-256 of the appitool executable>" }`.
+3. **Prebuilt libraries** (optional): one entry for each library that was compiled before this build and used in it, with `--prebuilds`. Without them, everything was compiled in this build.
+   - `name`: the file name, `<library>-<version>-<fingerprint>.zip`.
+   - `digest`: `{ "sha256": "<SHA-256 of the file>" }`.
+
+The statement says which prebuilt files went into the build, not who compiled them or from what.
 
 The `uri` identifies the appitool release that ran the build. appitool's releases carry their own Sigstore-signed provenance, but it covers the release archives (`appitool-*.tar.gz`), not the extracted executable, so the executable's `sha256` identifies the binary that ran and cannot be checked against that provenance directly.
 
@@ -6214,12 +6532,13 @@ The App Store re-signs and encrypts apps before delivering them, so for `appstor
 ## Versioning
 
 - This page describes `v1`, which is stable: the meaning of its fields will not change.
-- New optional fields may be added to the internal parameters of `v1`.
+- New optional fields may be added to the internal parameters of `v1`, and new kinds of entries to its resolved dependencies.
 - The external parameters of `v1` are fixed: verifiers should reject external parameters they do not recognise, so adding one requires a new version.
 - Renaming or removing a field, or changing what a field means, requires a new build type at `…/ios/v2`. This page stays online so older attestations can still be read.
 
 ## Changelog
 
+- **v1:** prebuilt libraries may be listed in the resolved dependencies.
 - **v1:** declared stable, with the same fields as the draft.
 - **v1 (draft):** first version.
 
@@ -6270,7 +6589,7 @@ Values appitool derived during the build. They are informational: useful for aud
 - **`versionName`** (required): the app's `versionName`.
 - **`versionCode`** (required): the `versionCode` appitool assigned, computed as the latest remote version code or the project's, whichever is higher, plus one.
 - **`buildType`** (required): the Gradle build type, `release` (for `appstore` and `adhoc`) or `debug` (for `development`).
-- **`gradleTask`** (required): the Gradle task that produced the subject, for example `bundleRelease` or `assembleProductionRelease`.
+- **`gradleTask`** (required): the Gradle task that produced the subject, for example `:app:bundleRelease` or `:app:assembleProductionRelease`.
 - **`signing`** (required): how the subject was signed: `match` (the release keystore from appitool Match) or `gradle` (the project's own Gradle signing config, as used for debug builds).
 - **`releaseTag`** (optional): the git tag appitool creates for the release, for example `🤖_1.2.0_42`.
 
@@ -6287,6 +6606,11 @@ Each entry is an in-toto resource descriptor.
    - `name`: `appitool`.
    - `uri`: `https://github.com/appibara-ltd/appitool/releases/tag/v<version>`, for example `https://github.com/appibara-ltd/appitool/releases/tag/v0.11.10`.
    - `digest` (optional): `{ "sha256": "<SHA-256 of the appitool executable>" }`.
+3. **Prebuilt libraries** (optional): one entry for each library that was compiled before this build and used in it, with `--prebuilds`. Without them, everything was compiled in this build.
+   - `name`: the file name, `<library>-<version>-<fingerprint>.zip`.
+   - `digest`: `{ "sha256": "<SHA-256 of the file>" }`.
+
+The statement says which prebuilt files went into the build, not who compiled them or from what.
 
 The `uri` identifies the appitool release that ran the build. appitool's releases carry their own Sigstore-signed provenance, but it covers the release archives (`appitool-*.tar.gz`), not the extracted executable, so the executable's `sha256` identifies the binary that ran and cannot be checked against that provenance directly.
 
@@ -6330,7 +6654,7 @@ The `uri` identifies the appitool release that ran the build. appitool's release
         "versionName": "1.2.0",
         "versionCode": "42",
         "buildType": "release",
-        "gradleTask": "bundleProductionRelease",
+        "gradleTask": ":app:bundleProductionRelease",
         "signing": "match",
         "releaseTag": "🤖_1.2.0_42"
       },
@@ -6390,12 +6714,13 @@ Google Play re-signs and splits the uploaded AAB, so this attestation covers the
 ## Versioning
 
 - This page describes `v1`, which is stable: the meaning of its fields will not change.
-- New optional fields may be added to the internal parameters of `v1`.
+- New optional fields may be added to the internal parameters of `v1`, and new kinds of entries to its resolved dependencies.
 - The external parameters of `v1` are fixed: verifiers should reject external parameters they do not recognise, so adding one requires a new version.
 - Renaming or removing a field, or changing what a field means, requires a new build type at `…/android/v2`. This page stays online so older attestations can still be read.
 
 ## Changelog
 
+- **v1:** prebuilt libraries may be listed in the resolved dependencies.
 - **v1:** declared stable, with the same fields as the draft.
 - **v1 (draft):** first version.
 

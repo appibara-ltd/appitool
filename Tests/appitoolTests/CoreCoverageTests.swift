@@ -269,6 +269,8 @@ struct CoreHelpersCoverageTests {
         let root = AppitoolPaths.rootDirectory
         #expect(AppitoolPaths.targetBuildRoot(platform: "ios", target: "App") == root.appendingPathComponent("ios/App/build"))
         #expect(AppitoolPaths.iosDerivedDataDirectory(target: "App") == root.appendingPathComponent("ios/App/derivedData"))
+        #expect(AppitoolPaths.iosCompilationCacheDirectory(target: "App") == root.appendingPathComponent("ios/App/compilationCache"))
+        #expect(AppitoolPaths.prebuildsDirectory(platform: "ios") == root.appendingPathComponent("ios/prebuilds"))
         #expect(AppitoolPaths.iosSourcePackagesDirectory(target: "App") == root.appendingPathComponent("ios/App/SourcePackages"))
 
         // Project key: identifier first, target name as fallback, both sanitized.
@@ -319,6 +321,9 @@ struct CoreHelpersCoverageTests {
 
         let partial = try await ProcessRunner.stream("/usr/bin/printf", arguments: ["a\\nno-newline"], style: .logLines)
         #expect(partial.stdout.contains("no-newline"))
+
+        let invalid = try await ProcessRunner.stream("/usr/bin/printf", arguments: ["before\\377after"], style: .silent)
+        #expect(invalid.stdout == "before\u{FFFD}after")
 
         let raw = try await ProcessRunner.stream("/bin/echo", arguments: ["raw"], style: .rawStdout)
         #expect(raw.stdout.contains("raw"))

@@ -62,6 +62,14 @@ struct FlowContext: Sendable {
     var installedCertificates: [String] = []
     var installedProfiles: [String: MatchTask.ProfileInfo] = [:]
 
+    /// `--compilation-cache`: Xcode reuses files compiled by earlier builds.
+    var iosCompilationCache: Bool = false
+
+    /// `--prebuilds`: use the libraries that `prebuilds build` compiled.
+    var prebuilds: Bool = false
+    /// Those the build used, for the provenance.
+    var prebuiltFiles: [BuildProvenance.PrebuiltFile] = []
+
     // Android Product Flavors & Packaging Format
     var androidFlavors: [AndroidTasks.AndroidFlavor] = []
     var androidFlavor: String? = nil
@@ -211,6 +219,8 @@ struct FlowContext: Sendable {
         slackTemplates: NotificationTemplates = NotificationTemplates(),
         kokonoTemplates: NotificationTemplates = NotificationTemplates(),
         preset: (any FlowPreset)? = nil,
+        iosCompilationCache: Bool = false,
+        prebuilds: Bool = false,
         androidFlavor: String? = nil,
         androidFormat: GradleTask.BuildFormat? = nil,
         androidMaxWorkers: Int? = nil,
@@ -257,6 +267,8 @@ struct FlowContext: Sendable {
         self.slackTemplates = slackTemplates
         self.kokonoTemplates = kokonoTemplates
         self.preset = preset
+        self.iosCompilationCache = iosCompilationCache
+        self.prebuilds = prebuilds
         self.androidFlavor = androidFlavor
         self.androidFormat = androidFormat
         self.androidMaxWorkers = androidMaxWorkers

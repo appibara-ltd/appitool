@@ -29,6 +29,46 @@ struct GradleTaskCoverageTests {
         #expect(GradleTask.resolveTaskName(format: .apk, buildType: "debug", flavor: "") == "assembleDebug")
     }
 
+    @Test("An app build runs only the app's task, unless there is no module 'app'")
+    func appTaskNames() throws {
+        let root = try makeDir()
+        defer { try? FileManager.default.removeItem(at: root) }
+        func name(_ format: GradleTask.BuildFormat, _ type: String, _ flavor: String? = nil) -> String {
+            GradleTask.appTaskName(format: format, buildType: type, flavor: flavor, androidRoot: root)
+        }
+        #expect(name(.apk, "release") == "assembleRelease")
+        for file in ["build.gradle", "build.gradle.kts"] {
+            let app = root.appendingPathComponent("app")
+            try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+            try Data().write(to: app.appendingPathComponent(file))
+            #expect(name(.apk, "release") == ":app:assembleRelease")
+            #expect(name(.apk, "debug", "staging") == ":app:assembleStagingDebug")
+            #expect(name(.aab, "release") == ":app:bundleRelease")
+            try FileManager.default.removeItem(at: app)
+        }
+    }
+
+    @Test("run without tasks builds the APK of the app module")
+    func runNamesAppModule() async throws {
+        let dir = try makeDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try writeScript(
+            """
+            HERE="$(cd "$(dirname "$0")" && pwd)"
+            for last; do :; done
+            echo "$last" > "$HERE/task.txt"
+            mkdir -p "$HERE/app/build/outputs/apk/release"
+            echo apk > "$HERE/app/build/outputs/apk/release/app-release.apk"
+            """,
+            to: dir.appendingPathComponent("gradlew"),
+            executable: true
+        )
+        try FileManager.default.createDirectory(at: dir.appendingPathComponent("app"), withIntermediateDirectories: true)
+        try Data().write(to: dir.appendingPathComponent("app/build.gradle"))
+        _ = try await GradleTask().run(.init(projectDirectory: dir.path, format: .apk, silent: true))
+        #expect(try String(contentsOf: dir.appendingPathComponent("task.txt"), encoding: .utf8) == ":app:assembleRelease\n")
+    }
+
     @Test("run passes sanitized flags, properties, and signing; copies the artifact to the output directory")
     func runWithOutputDirectory() async throws {
         let dir = try makeDir()

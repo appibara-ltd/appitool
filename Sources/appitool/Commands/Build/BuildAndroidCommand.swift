@@ -58,10 +58,15 @@ struct BuildAndroidCommand: BaseCommand {
     @Option(name: .long, help: BuildAndroidCommand.maxWorkersHelp)
     var maxWorkers: Int?
 
+    @Flag(name: .long, help: BuildAndroidCommand.prebuildsHelp)
+    var prebuilds: Bool = false
+
     @Flag(name: .long, help: "Fetch signing keystore from Match Git repository.")
     var match: Bool = false
 
     @OptionGroup var matchOptions: MatchStorageOptions
+
+    static let prebuildsHelp: ArgumentHelp = "Use the React Native libraries that 'prebuilds build' compiled. Missing ones are compiled with the app."
 
     static let maxWorkersHelp: ArgumentHelp = "Maximum parallel Gradle workers (Gradle --max-workers), e.g. 2 to limit memory on small CI runners. Defaults to ANDROID_MAX_WORKERS in .env, else Gradle's default (CPU cores)."
 
@@ -197,6 +202,13 @@ struct BuildAndroidCommand: BaseCommand {
             gradleEnvironment = ["GRADLE_OPTS": finalGradleOpts]
         }
 
+        let restorer = TemporaryFileRestorer()
+        defer { restorer.restoreAll() }
+        let use = prebuilds ? await AndroidPrebuildsUse.prepare(
+            projectDirectory: projectURL, configuration: resolvedBuildType, flavor: resolvedFlavor, restorer: restorer
+        ) : nil
+        if let use { gradleEnvironment = (gradleEnvironment ?? [:]).merging(use.overlay.environment) { _, new in new } }
+
         let output = try await task.run(.init(
             projectDirectory: resolvedProjectDir,
             buildType: resolvedBuildType,
@@ -205,11 +217,14 @@ struct BuildAndroidCommand: BaseCommand {
             outputDirectory: resolvedOutputDir,
             artifactName: artifactBaseName,
             signing: signingConfig,
+            flags: GradleTask.defaultFlags + (use?.overlay.flags ?? []),
             clean: clean,
             maxWorkers: resolvedMaxWorkers,
             silent: silent,
             environment: gradleEnvironment
         ))
+
+        use?.recordUse()
 
         Log("\n" + "🎉 Android Build Completed Successfully!".green.bold)
         if let aab = output.aabPath {

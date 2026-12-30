@@ -144,7 +144,8 @@ enum ProcessRunner {
             var stringValue: String {
                 lock.lock()
                 defer { lock.unlock() }
-                return String(data: data, encoding: .utf8) ?? ""
+                // One invalid byte must not hide the whole output.
+                return String(decoding: data, as: UTF8.self)
             }
         }
 

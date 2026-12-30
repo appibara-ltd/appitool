@@ -30,6 +30,8 @@ Executes the automated release flow for iOS.
 | `-b, --bundle-id <id>` | `APPLE_BUNDLE_ID` | Target iOS bundle identifier. Auto-detected from Xcode project if omitted. |
 | `-s, --scheme <scheme>` | `XCODE_SCHEME` | Xcode scheme to build. Auto-inferred if omitted. |
 | `-c, --configuration <config>` | `XCODE_CONFIGURATION` | Build configuration (`Debug`, `Release`). |
+| `--prebuilds` | `false` | Use the React Native libraries that [`prebuilds build`](/commands/prebuilds#appitool-prebuilds-build) compiled. Missing ones are compiled with the app. Prepare them with the same `-c`. See [Prebuilt libraries](#prebuilt-libraries-prebuilds). |
+| `--compilation-cache` | `false` | Keep Xcode's compiled files under `~/.appitool/ios/<BundleId>/compilationCache/` and reuse them in later builds (Xcode 26 or later). See [Compilation cache](/commands/build#compilation-cache). |
 | `--firebase-app-id <id>` | `FIREBASE_IOS_APP_ID` | Firebase App ID for iOS (used for Ad-Hoc / Firebase distribution). |
 | `--app-version <version>` | project `MARKETING_VERSION` | Marketing version (`CFBundleShortVersionString`) to build, e.g. `1.2.0`: one to three period-separated integers. Passed to `xcodebuild archive` as `MARKETING_VERSION=<version>`, so `Info.plist` must use `$(MARKETING_VERSION)` (the Xcode default). The project file is not changed. |
 | `--build-number <number>` | `max(project, store) + 1` | Build number (`CFBundleVersion`) to build, e.g. `42` or `1.0.42`. Skips the automatic increment. When it is not above the latest store build number, the flow logs it and uses latest + 1 instead (integer build numbers only). |
@@ -84,11 +86,12 @@ Executes the automated release flow for Android.
 | `--dry-run` | `false` | Validate configuration, resolve Match keystore, inspect remote `versionCode`, and simulate upload without building or mutating state. |
 | `--package-name <name>` | `GOOGLE_PACKAGE_NAME` | Target Android package name. Auto-detected from Gradle if omitted. |
 | `--format <format>` | `aab` for `appstore`; `apk` for `adhoc`/`development` | Packaging format (`aab` or `apk`). `-d appstore` requires `aab` (Google Play rejects APKs); `--format apk` with `appstore` fails validation. |
-| `--flavor <name>` | `ANDROID_FLAVOR` | Gradle product flavor (e.g., `production`, `staging`). Builds `bundle<Flavor>Release` / `assemble<Flavor>Release`, resolves flavor-specific `applicationId` (when `--package-name` is omitted), `versionName`, and `versionCode`, and names the artifact `<Target>_<flavor>_release`. |
+| `--flavor <name>` | `ANDROID_FLAVOR` | Gradle product flavor (e.g., `production`, `staging`). Builds `:app:bundle<Flavor>Release` / `:app:assemble<Flavor>Release`, resolves flavor-specific `applicationId` (when `--package-name` is omitted), `versionName`, and `versionCode`, and names the artifact `<Target>_<flavor>_release`. |
 | `--firebase-app-id <id>` | `FIREBASE_ANDROID_APP_ID` | Firebase App ID for Android (used for Ad-Hoc / Firebase distribution). |
 | `--app-version <name>` | project `versionName` | `versionName` to build, e.g. `1.2.0`. Set on every variant output, replacing flavor or build type `versionNameSuffix`. Without it the project's `versionName` is kept as is. |
 | `--build-number <code>` | `max(project, store) + 1` | `versionCode` to build: an integer from `1` to `2100000000`. Skips the automatic increment. When it is not above the latest store `versionCode`, the flow logs it and uses latest + 1 instead. |
 | `--silent` / `--no-silent` | `true` (`--silent`) | Suppress (`--silent`) or show (`--no-silent`) Gradle and Match output. |
+| `--prebuilds` | `false` | Use the React Native libraries that [`prebuilds build`](/commands/prebuilds#appitool-prebuilds-build) compiled. Missing ones are compiled with the app. Prepare them with the same `--flavor`, and with `-c Debug` for `-d development`. See [Prebuilt libraries](#prebuilt-libraries-prebuilds). |
 | `--max-workers <n>` | `ANDROID_MAX_WORKERS`, else Gradle's default (CPU cores) | Maximum parallel Gradle workers, passed as Gradle `--max-workers`. Lower it (e.g. `2`) when a small CI runner runs out of memory; overrides `org.gradle.workers.max`. Must be at least `1`. |
 | `--version-check` / `--no-version-check` | `true` (`--version-check`) | With `-d appstore`, stop before building when the `versionName` was already released on production (see [Released versionName check](#released-versionname-check-d-appstore)). `--no-version-check` skips it. |
 | `--attest` | `false` | Sign SLSA build provenance for the `.aab`/`.apk` with Sigstore and write `<artifact>.sigstore.json` (see [Build provenance](#build-provenance-attest)). GitHub Actions only. |
@@ -226,9 +229,37 @@ Recorded by the stages as the flow runs; empty when the stage that sets them did
 | `{{attestation_path}}` | Signed build provenance bundle path (`--attest`) |
 :::
 
+## Prebuilt libraries (`--prebuilds`)
+
+For React Native apps. The `build` stage uses the libraries that [`prebuilds build`](/commands/prebuilds) compiled, and compiles the missing ones with the app.
+
+```bash
+appitool prebuilds build
+appitool flow ios --prebuilds
+appitool flow android --prebuilds
+```
+
+- **Same build as the flow:** prepare the libraries for what the flow builds.
+
+  | Flow | Matching libraries |
+  |:---|:---|
+  | `flow ios` | `prebuilds build -p ios` |
+  | `flow ios -c Release-Staging` | `prebuilds build -p ios -c Release-Staging` |
+  | `flow android`, also with `-d adhoc` | `prebuilds build -p android` |
+  | `flow android --flavor staging` | `prebuilds build -p android --flavor staging` |
+  | `flow android -d development` | `prebuilds build -p android -c Debug` |
+
+  Without `-c` and `XCODE_CONFIGURATION`, `flow ios` takes the configuration from the Xcode project. The log names the matching `prebuilds build` command when libraries are missing.
+- **iOS:** the app is built in a [temporary clone](/commands/prebuilds#ios-app-builds), made after the flow has set signing and the build number.
+- **Dry run:** `--dry-run` shows how many libraries would be reused.
+- **With `--attest`:** the provenance lists each prebuilt file with its SHA-256.
+- **In CI:** see the [GitHub Actions example](/commands/prebuilds#github-actions).
+
+---
+
 ## Build provenance (`--attest`)
 
-With `--attest`, the `postbuild` stage signs an [SLSA provenance](https://slsa.dev/spec/v1.0/provenance) statement for the verified artifact with [Sigstore](https://www.sigstore.dev) (via [sigstore-swift](https://github.com/appibara-ltd/sigstore-swift)) and writes the bundle next to it as `<artifact>.sigstore.json`. The statement follows the [appitool iOS build type](/buildtypes/ios/v1) or [Android build type](/buildtypes/android/v1): the artifact's sha256 (plus the `.dSYM.zip` on iOS), the flow's parameters, the source repository and commit, the appitool version, and the workflow run.
+With `--attest`, the `postbuild` stage signs an [SLSA provenance](https://slsa.dev/spec/v1.0/provenance) statement for the verified artifact with [Sigstore](https://www.sigstore.dev) (via [sigstore-swift](https://github.com/appibara-ltd/sigstore-swift)) and writes the bundle next to it as `<artifact>.sigstore.json`. The statement follows the [appitool iOS build type](/buildtypes/ios/v1) or [Android build type](/buildtypes/android/v1): the artifact's sha256 (plus the `.dSYM.zip` on iOS), the flow's parameters, the source repository and commit, the appitool version, the prebuilt libraries (`--prebuilds`), and the workflow run.
 
 - **Where it runs:** GitHub Actions only; the statement records the workflow run. Keyless signing needs `permissions: id-token: write`: appitool requests the job's OIDC token (audience `sigstore`) and fails before the flow starts if it cannot.
 - **How it signs (keyless, the default):** an ephemeral key, a short-lived certificate from public-good Fulcio for the workflow's identity, an entry in public-good Rekor, and an RFC 3161 timestamp, using the services in Sigstore's public signing config. The bundle is verified against Sigstore's trusted root before it is written.

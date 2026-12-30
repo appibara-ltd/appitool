@@ -321,11 +321,6 @@ enum IOSPresetHelpers {
         Log("🔨 Compiling iOS archive with \(label) export configuration...".dim)
         context.metadata["export_method"] = exportMethod.rawValue
 
-        if context.isDryRun {
-            Log("🟡 Dry-run enabled: skipping xcodebuild archive/export.".yellow)
-            return
-        }
-
         defer {
             restoreTemporaryFiles(context: context)
         }
@@ -333,6 +328,21 @@ enum IOSPresetHelpers {
         let target = context.targetName ?? context.scheme ?? "app"
         // Same folder as `build ios`: the bundle ID, else the target name.
         let projectKey = AppitoolPaths.projectKey(identifier: context.bundleId, fallback: target)
+
+        // The clone is made here, after signing and the build number were written into the project.
+        var use: IOSPrebuildsUse?
+        if context.prebuilds, let container = context.workspacePath ?? context.xcodeProjectPath {
+            use = await IOSPrebuildsUse.prepare(
+                container: URL(fileURLWithPath: container), key: projectKey, configuration: context.configuration ?? "Release",
+                restorer: context.fileRestorer, dryRun: context.isDryRun
+            )
+        }
+
+        if context.isDryRun {
+            Log("🟡 Dry-run enabled: skipping xcodebuild archive/export.".yellow)
+            return
+        }
+
         let outputDir = AppitoolPaths.buildDirectory(platform: "ios", target: projectKey, name: context.buildDirectoryName).path
         let derivedData = AppitoolPaths.iosDerivedDataDirectory(target: projectKey).path
         let sourcePackages = AppitoolPaths.iosSourcePackagesDirectory(target: projectKey).path
@@ -349,14 +359,16 @@ enum IOSPresetHelpers {
 
         let output = try await XcodeBuildTask().run(
             .init(
-                workspace: context.workspacePath,
-                project: context.xcodeProjectPath,
+                workspace: use.map { $0.path(context.workspacePath) } ?? context.workspacePath,
+                project: use.map { $0.path(context.xcodeProjectPath) } ?? context.xcodeProjectPath,
                 scheme: context.scheme,
                 configuration: context.configuration ?? "Release",
                 outputDirectory: outputDir,
                 outputName: outputName,
                 derivedDataPath: derivedData,
                 sourcePackagesPath: sourcePackages,
+                compilationCachePath: context.iosCompilationCache
+                    ? AppitoolPaths.iosCompilationCacheDirectory(target: projectKey).path : nil,
                 buildNumber: context.buildNumber,
                 marketingVersion: context.versionOverride,
                 exportMethod: exportMethod,
@@ -366,6 +378,9 @@ enum IOSPresetHelpers {
                 silent: context.silent,
             )
         )
+
+        use?.recordUse(app: projectKey)
+        context.prebuiltFiles = use?.dependencies ?? []
 
         if let ipaPath = output.ipaPath {
             context.artifactPaths.append(URL(fileURLWithPath: ipaPath))
