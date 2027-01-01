@@ -10,6 +10,8 @@ struct PrebuildRecord: Codable, Equatable, Sendable {
     /// Of the `.zip`.
     let sha256: String
     let size: Int
+    /// Only of a Swift package.
+    var swiftPackage: SwiftPackageContent?
 
     var fileName: String {
         PrebuildUnit(name: name, version: version, inputs: inputs, skipReason: nil).fileName
@@ -46,7 +48,7 @@ struct PrebuildFolder: Sendable {
     /// Moves a compiled library in. The first complete file stays, also when two builds make the same one.
     /// - Returns: `false` when there was one already.
     @discardableResult
-    func store(_ file: URL, for unit: PrebuildUnit, createdAt: Date = Date()) throws -> Bool {
+    func store(_ file: URL, for unit: PrebuildUnit, swiftPackage: SwiftPackageContent? = nil, createdAt: Date = Date()) throws -> Bool {
         let fm = FileManager.default
         guard !fm.fileExists(atPath: json(unit.fileName).path) || !fm.fileExists(atPath: zip(unit.fileName).path) else {
             return false
@@ -60,7 +62,8 @@ struct PrebuildFolder: Sendable {
         try? fm.removeItem(at: zip(unit.fileName))
         try fm.moveItem(at: unfinished, to: zip(unit.fileName))
         let record = PrebuildRecord(
-            name: unit.name, version: unit.version, inputs: unit.inputs, createdAt: createdAt, sha256: digest, size: size
+            name: unit.name, version: unit.version, inputs: unit.inputs, createdAt: createdAt, sha256: digest, size: size,
+            swiftPackage: swiftPackage
         )
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
@@ -108,7 +111,7 @@ struct PrebuildFolder: Sendable {
         try? FileManager.default.removeItem(at: zip(fileName))
     }
 
-    private static func checksum(_ file: URL) throws -> (sha256: String, size: Int) {
+    static func checksum(_ file: URL) throws -> (sha256: String, size: Int) {
         let data = try Data(contentsOf: file, options: .mappedIfSafe)
         return (SHA256.hash(data: data).map { byte in (byte < 16 ? "0" : "") + String(byte, radix: 16) }.joined(), data.count)
     }

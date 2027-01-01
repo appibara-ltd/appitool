@@ -136,7 +136,7 @@ struct PrebuildsCleanTests {
     func oneApp() async throws {
         let root = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: root) }
-        let mine = ["ios/com.me/build/1_1/a.ipa", "ios/com.me/derivedData/a", "ios/com.me/compilationCache/a", "ios/com.me/SourcePackages/a",
+        let mine = ["ios/com.me/build/1_1/a.ipa", "ios/com.me/derivedData/a", "ios/com.me/compilationCache/a", "ios/com.me/SourcePackages/a", "ios/com.me/SourcePackages-prebuilds/a",
                     "android/com.me/build/1_1/a.aab", "assets/com.me/apple/a.png"]
         let others = ["ios/com.me.other/build/1_1/a.ipa", "ios/com.me.other/derivedData/a", "android/com.other/build/1_1/a.aab",
                       "assets/com.other/google/a.png", "android/keystores/com.me.keystore"]

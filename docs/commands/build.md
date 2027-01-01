@@ -31,7 +31,7 @@ Artifacts are written under `~/.appitool/ios/<BundleId>/build/<version>_<build>[
 | `--simulator` | `false` | Build a `.app` for the iOS Simulator (`xcodebuild build -sdk iphonesimulator`, signed to run locally) instead of an archive and IPA. Cannot be used with `--skip-build-archive` or `--skip-package-ipa`. See [Simulator builds](#simulator-builds). |
 | `--simulator-signing <local\|development>` | `local` | How `--simulator` signs the app. `local` signs ad hoc; `development` signs with the Apple Development certificate in the keychain (or `--codesigning-identity`) and `--team-id`. Only with `--simulator`. |
 | `--clean` | `false` | Clean build folder before building. |
-| `--prebuilds` | `false` | Use the React Native libraries that [`prebuilds build`](/commands/prebuilds#appitool-prebuilds-build) compiled. Missing ones come from [rnrepo's server](/commands/prebuilds#using-the-libraries) if it has them, and are compiled with the app if not. Prepare them with the same `-c` (and `--flavor` on Android). |
+| `--prebuilds` | `false` | Use the [Swift packages](/commands/prebuilds#swift-packages) and React Native libraries that [`prebuilds build`](/commands/prebuilds#appitool-prebuilds-build) compiled. Missing libraries come from [rnrepo's server](/commands/prebuilds#using-the-libraries) if it has them. Everything else is compiled with the app. Prepare them with the same `-c` (and `--flavor` on Android). |
 | `--compilation-cache` | `false` | Keep Xcode's compiled files and reuse them in later builds. Needs Xcode 26 or later. See [Compilation cache](#compilation-cache). |
 | `--skip-build-archive` | `false` | Skip compiling `.xcarchive` and export an IPA from the latest `.xcarchive` found under `~/.appitool/ios/<BundleId>/build/`. |
 | `--skip-package-ipa` | `false` | Only compile `.xcarchive` and skip IPA packaging. |
@@ -48,9 +48,9 @@ Plus [`AppleCredentialsOptions`](/commands/overview#applecredentialsoptions) (`-
 
 `--simulator-signing development` signs the app with your Apple Development certificate instead, the way an ad hoc build signs with the ad hoc certificate. The certificate must be in the keychain first, for example from `appitool match ios -t development`; the identity defaults to `Apple Development` (override it with `--codesigning-identity`), and the team comes from `--team-id` or `APPLE_TEAM_ID`. The simulator needs no provisioning profile either way, and both ways embed the entitlements, so `local` is the default because it needs no credentials.
 
-### Prebuilt React Native libraries
+### Prebuilt Swift packages and React Native libraries
 
-`--prebuilds` uses the libraries that [`prebuilds build`](/commands/prebuilds) compiled. Missing ones come from [rnrepo's server](/commands/prebuilds#using-the-libraries) if it has them, and are compiled with the app if not. The app is built in a [temporary clone](/commands/prebuilds#ios-app-builds), so your project and its pods don't change. The libraries must be compiled for the same [configuration](/commands/prebuilds#configurations-and-flavors). It can't be used with `--skip-build-archive`.
+`--prebuilds` uses the [Swift packages](/commands/prebuilds#swift-packages) of any iOS app and the libraries of React Native apps that [`prebuilds build`](/commands/prebuilds) compiled. Missing ones come from [rnrepo's server](/commands/prebuilds#using-the-libraries) if it has them, and are compiled with the app if not. A React Native app is built in a [temporary clone](/commands/prebuilds#ios-app-builds), and a native one in place, so your project and its pods don't change. The libraries must be compiled for the same [configuration](/commands/prebuilds#configurations-and-flavors). It can't be used with `--skip-build-archive`.
 
 ### Compilation cache
 
@@ -83,7 +83,7 @@ appitool build ios -d adhoc --clean --allow-provisioning-updates
 # Reuse files compiled by earlier builds
 appitool build ios --compilation-cache
 
-# Reuse prebuilt React Native libraries
+# Reuse prebuilt Swift packages and React Native libraries
 appitool prebuilds build -p ios
 appitool build ios --prebuilds
 

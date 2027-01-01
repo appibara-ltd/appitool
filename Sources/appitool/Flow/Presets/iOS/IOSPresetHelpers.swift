@@ -329,7 +329,7 @@ enum IOSPresetHelpers {
         // Same folder as `build ios`: the bundle ID, else the target name.
         let projectKey = AppitoolPaths.projectKey(identifier: context.bundleId, fallback: target)
 
-        // The clone is made here, after signing and the build number were written into the project.
+        // Made here, after signing and the build number were written into the project.
         var use: IOSPrebuildsUse?
         if context.prebuilds, let container = context.workspacePath ?? context.xcodeProjectPath {
             use = await IOSPrebuildsUse.prepare(
@@ -357,16 +357,18 @@ enum IOSPresetHelpers {
         try? await kcManager.prepareKeychainIfNeeded()
         #endif
 
+        let containers = use?.containers(workspace: context.workspacePath, project: context.xcodeProjectPath)
+            ?? (workspace: context.workspacePath, project: context.xcodeProjectPath)
         let output = try await XcodeBuildTask().run(
             .init(
-                workspace: use.map { $0.path(context.workspacePath) } ?? context.workspacePath,
-                project: use.map { $0.path(context.xcodeProjectPath) } ?? context.xcodeProjectPath,
+                workspace: containers.workspace,
+                project: containers.project,
                 scheme: context.scheme,
                 configuration: context.configuration ?? "Release",
                 outputDirectory: outputDir,
                 outputName: outputName,
                 derivedDataPath: derivedData,
-                sourcePackagesPath: sourcePackages,
+                sourcePackagesPath: use?.sourcePackages(sourcePackages, key: projectKey) ?? sourcePackages,
                 compilationCachePath: context.iosCompilationCache
                     ? AppitoolPaths.iosCompilationCacheDirectory(target: projectKey).path : nil,
                 buildNumber: context.buildNumber,
@@ -376,6 +378,7 @@ enum IOSPresetHelpers {
                 signingStyle: profiles.isEmpty ? nil : .manual,
                 provisioningProfiles: profiles.isEmpty ? nil : profiles,
                 silent: context.silent,
+                xcargs: use?.arguments ?? []
             )
         )
 

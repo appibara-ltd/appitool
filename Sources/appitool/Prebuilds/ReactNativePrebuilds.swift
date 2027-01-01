@@ -8,10 +8,29 @@ struct PrebuildToolchain: Sendable {
 
     /// `xcrun swiftc`, not `swift`: a separately installed Swift isn't the one Xcode compiles with.
     static func ios() async throws -> PrebuildToolchain {
-        PrebuildToolchain(inputs: [
+        let settings = try await settings()
+        return PrebuildToolchain(inputs: [
             try await version("Xcode", "xcodebuild", ["-version"]),
             try await version("Swift", "xcrun", ["swiftc", "--version"]),
-        ])
+        ] + (settings.map { [$0] } ?? []))
+    }
+
+    /// Xcode applies this file to everything it compiles, also to packages.
+    private static func settings() async throws -> FingerprintInput? {
+        let output = try await ProcessRunner.run("/bin/sh", arguments: ["-c", #"printf %s "$XCODE_XCCONFIG_FILE""#])
+        return output.stdout.isEmpty ? nil : settings(URL(fileURLWithPath: output.stdout))
+    }
+
+    static func settings(_ file: URL) -> FingerprintInput {
+        var open = [file], seen: Set<String> = [], texts: [String] = []
+        while let next = open.popLast()?.standardizedFileURL {
+            guard seen.insert(next.path).inserted, let text = try? String(contentsOf: next, encoding: .utf8) else { continue }
+            texts.append(text)
+            for match in text.matches(of: #/(?m)^\s*#include\??\s*"([^"\n]+)"/#) {
+                open.append(URL(fileURLWithPath: String(match.1), relativeTo: next.deletingLastPathComponent()))
+            }
+        }
+        return FingerprintInput(label: "XCODE_XCCONFIG_FILE", digest: DigestBuilder.digest(texts.joined(separator: "\n")))
     }
 
     /// The Java that `gradlew` picks.

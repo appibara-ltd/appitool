@@ -58,6 +58,7 @@ App identifiers are resolved the same way by every command: **CLI option → `.e
 | `XCODE_PROJECT` | Path to `.xcodeproj` | Auto-discovered in `.` or `ios/` |
 | `XCODE_SCHEME` | Xcode scheme name to build | Auto-inferred via `xcodebuild -list -json` |
 | `XCODE_CONFIGURATION` | Build configuration (e.g. `Release` or `Debug`); also the default of `prebuilds -c` for iOS | `Release` |
+| `XCODE_XCCONFIG_FILE` | Settings file that Xcode itself applies to everything it compiles, also to Swift packages. Set it for [`prebuilds build`](/commands/prebuilds) and for the app's build alike: its content is part of the fingerprints | None |
 | `XCODEBUILD_FORMATTER` | Pipe formatter for `xcodebuild` output | `xcbeautify --renderer github-actions` |
 
 ### Google Play Developer API
@@ -195,8 +196,9 @@ Read only with `--send`, for the provider it names. Never passed as a flag or wr
 │   │   │       └── <Scheme>.app.dSYM.zip
 │   │   ├── derivedData/
 │   │   ├── compilationCache/    # with --compilation-cache: Xcode's compiled files (at most 5 GB), cleaned with derivedData
-│   │   └── SourcePackages/      # Swift Package Manager checkouts (-clonedSourcePackagesDirPath), cleaned only by clean --source-packages
-│   └── prebuilds/               # prebuilds build: compiled React Native libraries, shared by all projects
+│   │   ├── SourcePackages/      # Swift Package Manager checkouts (-clonedSourcePackagesDirPath), cleaned only by clean --source-packages
+│   │   └── SourcePackages-prebuilds/  # the same for builds with prebuilt Swift packages, which need only a few
+│   └── prebuilds/               # prebuilds build: compiled Swift packages and React Native libraries, shared by all projects
 ├── android/
 │   ├── <PackageName>/           # Default applicationId, shared by flavors (falls back to the app name)
 │   │   └── build/

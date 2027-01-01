@@ -120,6 +120,15 @@ package enum AppitoolPaths {
             .appendingPathComponent("SourcePackages")
     }
 
+    /// Checkouts of builds with prebuilt Swift packages, which need only a few. In the other folder, Xcode would remove
+    /// those it doesn't need and fetch them again for the next normal build:
+    /// `~/.appitool/ios/<target>/SourcePackages-prebuilds/`
+    package static func iosPrebuildsSourcePackagesDirectory(target: String) -> URL {
+        platformDirectory("ios")
+            .appendingPathComponent(sanitizeSegment(target))
+            .appendingPathComponent("SourcePackages-prebuilds")
+    }
+
     /// Resolves Xcode's compilation cache for an iOS target (`--compilation-cache`), kept outside derivedData so that
     /// a build with new derived data still finds what was compiled before:
     /// `~/.appitool/ios/<target>/compilationCache/`

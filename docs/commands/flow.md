@@ -30,7 +30,7 @@ Executes the automated release flow for iOS.
 | `-b, --bundle-id <id>` | `APPLE_BUNDLE_ID` | Target iOS bundle identifier. Auto-detected from Xcode project if omitted. |
 | `-s, --scheme <scheme>` | `XCODE_SCHEME` | Xcode scheme to build. Auto-inferred if omitted. |
 | `-c, --configuration <config>` | `XCODE_CONFIGURATION` | Build configuration (`Debug`, `Release`). |
-| `--prebuilds` | `false` | Use the React Native libraries that [`prebuilds build`](/commands/prebuilds#appitool-prebuilds-build) compiled. Missing ones come from [rnrepo's server](/commands/prebuilds#using-the-libraries) if it has them, and are compiled with the app if not. Prepare them with the same `-c`. See [Prebuilt libraries](#prebuilt-libraries-prebuilds). |
+| `--prebuilds` | `false` | Use the [Swift packages](/commands/prebuilds#swift-packages) and React Native libraries that [`prebuilds build`](/commands/prebuilds#appitool-prebuilds-build) compiled. Missing libraries come from [rnrepo's server](/commands/prebuilds#using-the-libraries) if it has them. Everything else is compiled with the app. Prepare them with the same `-c`. See [Prebuilt libraries](#prebuilt-libraries-prebuilds). |
 | `--compilation-cache` | `false` | Keep Xcode's compiled files under `~/.appitool/ios/<BundleId>/compilationCache/` and reuse them in later builds (Xcode 26 or later). See [Compilation cache](/commands/build#compilation-cache). |
 | `--firebase-app-id <id>` | `FIREBASE_IOS_APP_ID` | Firebase App ID for iOS (used for Ad-Hoc / Firebase distribution). |
 | `--app-version <version>` | project `MARKETING_VERSION` | Marketing version (`CFBundleShortVersionString`) to build, e.g. `1.2.0`: one to three period-separated integers. Passed to `xcodebuild archive` as `MARKETING_VERSION=<version>`, so `Info.plist` must use `$(MARKETING_VERSION)` (the Xcode default). The project file is not changed. |
@@ -244,7 +244,7 @@ Recorded by the stages as the flow runs; empty when the stage that sets them did
 
 ## Prebuilt libraries (`--prebuilds`)
 
-For React Native apps. The `build` stage uses the libraries that [`prebuilds build`](/commands/prebuilds) compiled. Missing ones come from rnrepo's server if it has them, and are compiled with the app if not. [Check which libraries come from there](/commands/prebuilds#using-the-libraries), and use the `denyList` for those that must not.
+For React Native apps, and for all iOS apps with [Swift packages](/commands/prebuilds#swift-packages). The `build` stage uses what [`prebuilds build`](/commands/prebuilds) compiled. Missing packages are compiled with the app. Missing React Native libraries come from rnrepo's server if it has them, and are compiled with the app if not. [Check which libraries come from there](/commands/prebuilds#using-the-libraries), and use the `denyList` for those that must not.
 
 ```bash
 appitool prebuilds build
@@ -263,7 +263,7 @@ appitool flow android --prebuilds
   | `flow android -d development` | `prebuilds build -p android -c Debug` |
 
   Without `-c` and `XCODE_CONFIGURATION`, `flow ios` takes the configuration from the Xcode project. The log names the matching `prebuilds build` command when libraries are missing.
-- **iOS:** the app is built in a [temporary clone](/commands/prebuilds#ios-app-builds), made after the flow has set signing and the build number.
+- **iOS:** a React Native app is built in a [temporary clone](/commands/prebuilds#ios-app-builds), made after the flow has set signing and the build number.
 - **Dry run:** `--dry-run` shows how many libraries would be reused.
 - **With `--attest`:** the provenance lists each prebuilt file with its SHA-256, and those from rnrepo's server also with their address.
 - **In CI:** see the [GitHub Actions example](/commands/prebuilds#github-actions).

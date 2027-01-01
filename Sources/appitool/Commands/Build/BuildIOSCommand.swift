@@ -43,7 +43,7 @@ struct BuildIOSCommand: BaseCommand {
     @Flag(name: .long, help: BuildIOSCommand.compilationCacheHelp)
     var compilationCache: Bool = false
 
-    @Flag(name: .long, help: "Use the native libraries that 'appitool prebuilds build' compiled. Missing ones come from rnrepo's server if it has them, and are compiled with the app if not. The app is built in a temporary clone of the project. React Native only.")
+    @Flag(name: .long, help: BuildIOSCommand.prebuildsHelp)
     var prebuilds: Bool = false
 
     @Flag(name: .long, help: "Skip compiling archive (only export IPA from existing archive).")
@@ -66,6 +66,8 @@ struct BuildIOSCommand: BaseCommand {
 
     @OptionGroup
     var appleCredentials: AppleCredentialsOptions
+
+    static let prebuildsHelp: ArgumentHelp = "Use the Swift packages and React Native libraries that 'appitool prebuilds build' compiled. Missing libraries come from rnrepo's server if it has them. Everything else is compiled with the app. A React Native app is built in a temporary clone of the project."
 
     static let compilationCacheHelp: ArgumentHelp = "Keep Xcode's compiled files under ~/.appitool/ios and reuse them in later builds, also after cleaning (needs Xcode 26 or later)."
 
@@ -231,30 +233,32 @@ struct BuildIOSCommand: BaseCommand {
             Log("   Cache:       ".dim + "\(resolvedCompilationCache)".dim)
         }
 
-        // The app is built in a clone, so the project keeps its own pods.
         let restorer = TemporaryFileRestorer()
         defer { restorer.restoreAll() }
         var use: IOSPrebuildsUse?
         if prebuilds, let container = resolvedWorkspace ?? resolvedProject {
             use = await IOSPrebuildsUse.prepare(
-                container: URL(fileURLWithPath: container), key: projectKey, configuration: resolvedConfiguration, restorer: restorer
+                container: URL(fileURLWithPath: container), key: projectKey, configuration: resolvedConfiguration, restorer: restorer,
+                simulator: simulator
             )
         }
         // The libraries are compiled for arm64 only, and a build for all simulators also wants x86_64.
         if use != nil, simulator { xcargs.append("ARCHS=arm64") }
+        xcargs += use?.arguments ?? []
+        let containers = use?.containers(workspace: resolvedWorkspace, project: resolvedProject) ?? (workspace: resolvedWorkspace, project: resolvedProject)
 
         // 7. Execute XcodeBuildTask
         let task = XcodeBuildTask()
         let output = try await task.run(.init(
-            workspace: use.map { $0.path(resolvedWorkspace) } ?? resolvedWorkspace,
-            project: use.map { $0.path(resolvedProject) } ?? resolvedProject,
+            workspace: containers.workspace,
+            project: containers.project,
             scheme: resolvedScheme,
             configuration: resolvedConfiguration,
             outputDirectory: resolvedOutputDir,
             outputName: resolvedOutputName,
             archivePath: resolvedArchivePath,
             derivedDataPath: resolvedDerivedData,
-            sourcePackagesPath: resolvedSourcePackages,
+            sourcePackagesPath: use?.sourcePackages(resolvedSourcePackages, key: projectKey) ?? resolvedSourcePackages,
             compilationCachePath: compilationCache ? resolvedCompilationCache : nil,
             simulator: simulator,
             simulatorSigning: resolvedSimulatorSigning,

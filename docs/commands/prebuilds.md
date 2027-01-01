@@ -1,6 +1,13 @@
 # `appitool prebuilds`
 
-Compiles the native libraries of a React Native app once and reuses them in later builds. Each library gets a fingerprint of everything it is compiled from. As long as the fingerprint stays the same, the library isn't compiled again.
+Compiles the parts of an app that rarely change once, and reuses them in later builds:
+
+| App | What is prebuilt |
+|:---|:---|
+| React Native, Android and iOS | The native libraries, see [Using the libraries](#using-the-libraries) |
+| Any iOS app, native or React Native | The Swift packages from other repositories, see [Swift packages](#swift-packages) |
+
+Each library and package gets a fingerprint of everything it is compiled from. As long as the fingerprint stays the same, it isn't compiled again. It is most useful in CI, where each build starts from nothing.
 
 ```bash
 appitool prebuilds build               # compiles what is missing
@@ -10,6 +17,8 @@ appitool flow ios --prebuilds          # also when releasing
 ```
 
 ### How much time it saves
+
+#### React Native
 
 Example: clean release builds of the sample app below. The times of your app depend on its libraries and your computer.
 
@@ -78,9 +87,23 @@ Example: clean release builds of the sample app below. The times of your app dep
 | `@zoontek/react-native-navigation-bar` | 2.0.2 | Prebuilt | Not used |
 :::
 
+#### Native iOS app
+
+Example: release builds of a native app for the simulator, starting without checkouts and derived data, as in CI.
+
+| Build | From source | With `--prebuilds` | Compiling the packages once |
+|:---|:---|:---|:---|
+| Whole build | 174–201 s (2 runs) | 48–61 s (3 runs) | 171–227 s (5 runs) |
+| Downloaded packages | 2.2 GB | 8 MB | — |
+
+- **App:** SwiftUI with a notification extension and 28 packages in `Package.resolved`, e.g. Firebase, Supabase, GRDB, RevenueCat and Google Sign-In. It uses 21 of them, and all 21 were prebuilt. The files take 33 MB for devices and simulators. With two of them missing, `prebuilds build` took 86 s, and 151 s while other programs kept the computer busy.
+- **Signed App Store release** of the same app with `flow ios`: 66 s with `--prebuilds` (109 s while other programs kept the computer busy), 162 s from source.
+- **Computer:** Mac with 10 cores and Xcode 27.2, December 2026. Swift Package Manager had the repositories in its own cache, so the times from source contain no download. In CI without that cache, they are longer.
+- **With a warm cache on your own Mac**, [`--compilation-cache`](/commands/build#compilation-cache) saves about as much time. It took 1 GB for this app, so it is less useful in CI.
+
 ## `appitool prebuilds check`
 
-Lists the native libraries by platform: reused, to compile, or compiled with the app, with a reason for the last two. It writes no files and doesn't start Gradle.
+Lists the native libraries and Swift packages by platform: reused, to compile, or compiled with the app, with a reason for the last two. It writes no files and doesn't start Gradle.
 
 ```bash
 appitool prebuilds check [options]
@@ -91,8 +114,8 @@ appitool prebuilds check [options]
 | `-p, --platform <platform>` | both | `ios` or `android`. `ios` needs macOS with Xcode; without `-p`, iOS is skipped on Linux. |
 | `-c, --configuration <name>` | `XCODE_CONFIGURATION` (iOS) and `ANDROID_CONFIGURATION` (Android), else `Release` | Build configuration of the app, e.g. `Release` or `Debug`: see [Configurations and flavors](#configurations-and-flavors). |
 | `--flavor <flavor>` | `ANDROID_FLAVOR` | Gradle product flavor of the app. Android only; with `-p ios` it is an error. |
-| `--exclude <names>` | — | Comma-separated package names to compile with the app, e.g. a library that causes trouble. An unknown name is an error. |
-| `--project-dir <path>` | Current directory | Path to the project root directory (the one with `package.json`). |
+| `--exclude <names>` | — | Comma-separated names of libraries and Swift packages to compile with the app, e.g. one that causes trouble. An unknown name is an error. |
+| `--project-dir <path>` | Current directory | Path to the project root directory (the one with `package.json`, or with the Xcode project of a native app). |
 | `--fail-on-missing` | `false` | Exit with code `1` when a library has to be compiled. Libraries compiled with the app don't count. |
 | `--json` | `false` | Print JSON: one object per platform with `platform`, `configuration`, `flavor` (when there is one) and `libraries[]` (`name`, `version`, `status`: `reused`, `missing`, or `app`, and, where they apply, `file` and `reason`). Messages go to standard error. |
 
@@ -112,10 +135,11 @@ appitool prebuilds check --exclude react-native-svg
 
 ## `appitool prebuilds build`
 
-Compiles the missing libraries and stores each one in `~/.appitool/<platform>/prebuilds/`. All projects share that folder: the same fingerprint gives the same file.
+Compiles the missing libraries and Swift packages and stores each one in `~/.appitool/<platform>/prebuilds/`. All projects share that folder: the same fingerprint gives the same file.
 
 - **Android:** Gradle compiles them in your project, as a normal build would, and writes only to its usual build folders.
 - **iOS:** Xcode compiles them for devices and simulators (arm64) in a temporary clone of the project, because they need pods installed in another way. Your project and its `Pods` stay as they are. The clone leaves out `.git` and `.env` files, and is deleted at the end, also after an error or Ctrl-C.
+- **Swift packages:** Xcode compiles them for devices and simulators (arm64) in a temporary package, without the app. The project isn't changed.
 
 ```bash
 appitool prebuilds build [options]
@@ -126,8 +150,8 @@ appitool prebuilds build [options]
 | `-p, --platform <platform>` | both | `ios` or `android`. `ios` needs macOS with Xcode; without `-p`, iOS is skipped on Linux. |
 | `-c, --configuration <name>` | `XCODE_CONFIGURATION` (iOS) and `ANDROID_CONFIGURATION` (Android), else `Release` | Build configuration of the app, e.g. `Release` or `Debug`: see [Configurations and flavors](#configurations-and-flavors). |
 | `--flavor <flavor>` | `ANDROID_FLAVOR` | Gradle product flavor of the app. Android only; with `-p ios` it is an error. |
-| `--exclude <names>` | — | Comma-separated package names to compile with the app. Libraries that need one of them get another fingerprint, so an app build with `--prebuilds` won't find those. To leave a library out for good, put it on the `denyList` of `rnrepo.config.json`: every command reads that. |
-| `--project-dir <path>` | Current directory | Path to the project root directory (the one with `package.json`). |
+| `--exclude <names>` | — | Comma-separated names of libraries and Swift packages to compile with the app. A Swift package that is stored already is still used. Libraries that need one of them get another fingerprint, so an app build with `--prebuilds` won't find those. To leave a library out for good, put it on the `denyList` of `rnrepo.config.json`: every command reads that. |
+| `--project-dir <path>` | Current directory | Path to the project root directory (the one with `package.json`, or with the Xcode project of a native app). |
 | `--max-workers <n>` | `ANDROID_MAX_WORKERS`, else Gradle's default | Maximum parallel Gradle workers (Android). |
 | `--silent` / `--no-silent` | `true` (`--silent`) | Suppress or stream the output of Gradle and Xcode. |
 | `--dry-run` | `false` | Show what would be compiled. |
@@ -154,7 +178,33 @@ The libraries must match the build of the app, so both take the same options wit
 - **`flow`** builds the same configurations, except that `flow android` always takes `Release`, or `Debug` with `-d development`: see [the table there](/commands/flow#prebuilt-libraries-prebuilds).
 - An unknown configuration or flavor stops the command before anything is compiled.
 
+## Swift packages
+
+`prebuilds build` compiles the packages in `Package.resolved` that the app uses. `build ios --prebuilds` and `flow ios --prebuilds` then take the compiled ones, and Xcode neither compiles nor downloads their source.
+
+- **No setup:** it works with every Xcode project or workspace that has Swift packages and a `Package.resolved`. `check` and app builds read that file, and download nothing to find out what is stored.
+- **Your project stays as it is:** Xcode builds a temporary workspace that holds your project and the prebuilt packages. Your project files and `Package.resolved` don't change.
+- **Same versions:** Xcode must use exactly the versions in `Package.resolved`, also for packages that aren't prebuilt. When the file doesn't fit the project, the build stops with an error. Resolve the packages in Xcode then.
+- **Same content:** the app contains the same code, resources and privacy manifests as without `--prebuilds`. Xcode also decides as usual which packages become frameworks of their own, e.g. when several frameworks of the app use them.
+- **Crash reports** show the names of functions in prebuilt packages, but no file names and line numbers.
+- **Fingerprint:** version and commit of the package and of the packages it needs, the products the app uses, the configuration, the Xcode and Swift versions, and the settings in the file that `XCODE_XCCONFIG_FILE` names, if you set it. Another package in `Package.resolved` changes nothing.
+- **Only what the app uses** is compiled. When it starts to use another product of a package, that package is compiled again.
+- **One missing package:** `prebuilds build` compiles only what is missing, and uses the stored packages for the rest. When a missing package needs a product that the file of a stored one doesn't have, that one is compiled again too.
+- **Names of missing packages:** the last part of `file` in the output of `check --json` is final only once the package is compiled. It is the same in each run without stored files, so it works as a cache key.
+- **Your own packages** in folders of the project are part of the app and compiled with it. The packages they need are prebuilt.
+
+These are compiled with the app. The output names the reason:
+
+- Packages with macros or build plugins, and what those need, e.g. `swift-syntax`.
+- Packages that are compiled already (binary targets only), and dynamic libraries.
+- Packages with Metal files, Core Data models, or linker flags of their own.
+- Packages whose files a build script or setting of the app uses, e.g. a script in `checkouts/firebase-ios-sdk`.
+
+Not supported yet, and then the app is built as without `--prebuilds`: projects that choose traits of a package, and Swift packages in a target for another platform, e.g. a watch app.
+
 ## Using the libraries
+
+This section is about the native libraries of React Native apps.
 
 `--prebuilds` of `build` and `flow` looks for each library in this order:
 
@@ -210,12 +260,12 @@ The app is built in a temporary clone of the project, with a `pod install` of it
 
 ### GitHub Actions
 
-Keep the folder in the cache of GitHub Actions. This example releases the iOS app; for Android, use `android` in all places.
+Keep the folder in the cache of GitHub Actions. This example releases the iOS app, native or React Native; for Android, use `android` in all places.
 
 ```yaml
 steps:
   - uses: actions/checkout@v7
-  # Install appitool, the packages (node_modules) and the pods here, as for a release without prebuilds.
+  # Install appitool here and, for React Native, the packages (node_modules) and the pods, as for a release without prebuilds.
 
   - name: Name the libraries this commit needs
     id: libraries
@@ -243,6 +293,8 @@ steps:
 
 ### Requirements
 
+For Swift packages: macOS with Xcode, and a `Package.resolved` in the project or workspace. For the libraries of React Native apps:
+
 - The packages must be installed (`node_modules`), with Bun, npm, Yarn (`node-modules` linker), or pnpm.
 - appitool reads the library files in `node_modules`, not the package manager's lock file (`bun.lock`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`). A lock file only says which version should be installed. The files also show patches and manual edits, so a changed library is compiled again even when its version stays the same.
 - `node` finds the libraries through React Native's own `config` command, the same way autolinking does.
@@ -251,11 +303,13 @@ steps:
 
 ## What changes a fingerprint
 
+Of a library of a React Native app (for Swift packages, see [above](#swift-packages)):
+
 | Input | Libraries with a new fingerprint |
 |:---|:---|
 | Version of a library, its files, or a patch of them | That library, and those compiled with it, also indirectly |
 | A pod from a CocoaPods server that a library needs | The libraries that need it (iOS) |
-| Xcode or its Swift compiler, `ios/Podfile`, the build settings of the configuration in the Xcode project | All (iOS) |
+| Xcode or its Swift compiler, `ios/Podfile`, the build settings of the configuration in the Xcode project, the file that `XCODE_XCCONFIG_FILE` names | All (iOS) |
 | Java, Gradle files and properties outside the app's module, React Native and `android.` settings in `~/.gradle/gradle.properties` | All (Android) |
 | The configuration (`-c`) | All: each configuration has files of its own |
 | The flavor (`--flavor`), and lines such as `missingDimensionStrategy` in the app's Gradle file | Libraries that have flavors, and those compiled with them (Android) |
@@ -265,7 +319,7 @@ These change nothing: the app's own code, its version, build number, bundle ID a
 
 ## Libraries compiled with the app
 
-Some libraries can't be prebuilt. The output names the reason:
+Some libraries of React Native apps can't be prebuilt. The output names the reason:
 
 - `@react-native-firebase/*`, `react-native-google-mobile-ads` (Android), `react-native-notify-kit` (Android), `expo` (Android), and `react-native-nitro-google-signin` (iOS).
 - Libraries whose Gradle files or podspec read the app's `app.json`: the settings of one app could end up in another.

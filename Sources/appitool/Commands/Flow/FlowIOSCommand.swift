@@ -39,7 +39,7 @@ struct FlowIOSCommand: BaseCommand {
     @OptionGroup var notificationOptions: NotificationOptions
     @OptionGroup var releaseNotesOptions: ReleaseNotesOptions
 
-    @Flag(name: .long, help: BuildAndroidCommand.prebuildsHelp)
+    @Flag(name: .long, help: BuildIOSCommand.prebuildsHelp)
     var prebuilds: Bool = false
 
     @Flag(name: .long, help: BuildIOSCommand.compilationCacheHelp)

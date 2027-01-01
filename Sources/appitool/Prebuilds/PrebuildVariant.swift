@@ -51,7 +51,8 @@ struct PrebuildVariant: Equatable, Sendable {
     }
 
     private static func xcodeConfigurations(root: URL) throws -> [String] {
-        let path = try XCodeTasks.resolveProjectPath(in: root.appendingPathComponent("ios"))
+        let ios = root.appendingPathComponent("ios")
+        let path = try XCodeTasks.resolveProjectPath(in: XCodeTasks.hasIosProject(in: ios) ? ios : root)
         let project = try XCodeTasks.loadXcodeProj(at: Path(path)).pbxproj
         return project.projects.flatMap { $0.buildConfigurationList?.buildConfigurations.map(\.name) ?? [] }
     }

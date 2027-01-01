@@ -167,8 +167,8 @@ struct CleanCommand: AsyncParsableCommand {
                 }
 
                 // Check Swift package checkouts
-                if sourcePackages {
-                    let sourcePackagesDir = projUrl.appendingPathComponent("SourcePackages")
+                for name in sourcePackages ? ["SourcePackages", "SourcePackages-prebuilds"] : [] {
+                    let sourcePackagesDir = projUrl.appendingPathComponent(name)
                     if fm.fileExists(atPath: sourcePackagesDir.path) {
                         itemsToDelete.append(CleanItem(
                             platform: "iOS",
