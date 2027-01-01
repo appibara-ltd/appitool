@@ -123,6 +123,14 @@ appitool google assets upload --sync --dry-run
 appitool google assets upload --sync
 ```
 
+Each image is logged as soon as Google Play has it. They go live together, when the edit is committed at the end:
+
+```text
+  ✅ [en-US | phone] 01-home.png: ID 1a2b3c (1/8)
+```
+
+If an image fails, the upload stops, and the error names the file and Google's reason. The edit isn't committed, so nothing changes on Google Play.
+
 #### Image sync
 
 `download`, `upload --replace` (directory trees), and `upload --sync` write a `.appitool-manifest.json` into each `<locale>/<type>/` folder. For every file it records the SHA-256 of the local file and Google Play's image `sha256`; remote images are matched by that hash.

@@ -315,6 +315,24 @@ struct GoogleAssetsCommandsCoverageTests {
         }
     }
 
+    @Test("assets upload: an image that Google refuses is named, and nothing is committed", arguments: [["--replace"], ["--sync"]])
+    func uploadRefusedImage(mode: [String]) async throws {
+        let dir = try TestFiles.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let phoneDir = try PlayStub.tree(dir, files: ["1.png": "one", "2.png": "two", "3.png": "three"])
+        let r = PlayStub.phoneImages(PlayStub.listings(PlayStub.edits()), [.ok("{}")])
+            .on("DELETE", where: { $0.path.hasSuffix("/phoneScreenshots") }, [.ok("{}")])
+            .on("POST", "/upload/androidpublisher", .ok(#"{"image":{"id":"n1","sha256":"a1"}}"#), .status(400, #"{"error":{"message":"The image is too small"}}"#))
+        let error = await #expect(throws: CommandError.self) {
+            try await CmdStub.google(r, ["google", "assets", "upload", "-f", dir.path] + mode + pkg, as: GoogleAssetsUploadCommand.self)
+        }
+        #expect(error?.message == "[en-US | phone] 2.png (image 2 of 3) couldn't be uploaded: Google Play API Error (HTTP 400): The image is too small")
+        #expect(error?.hint?.hasPrefix("Nothing was changed on Google Play") == true)
+        #expect(CmdStub.count(r, "POST", "/upload/androidpublisher") == 2)
+        #expect(!CmdStub.has(r, "POST", ":commit"))
+        #expect(!FileManager.default.fileExists(atPath: phoneDir.appendingPathComponent(ScreenshotManifest.fileName).path))
+    }
+
     @Test("assets upload --sync drives GooglePlayImageSyncTask: dry run, bootstrap, no changes, validate-only, and errors")
     func uploadSync() async throws {
         let dir = try TestFiles.makeTempDir()

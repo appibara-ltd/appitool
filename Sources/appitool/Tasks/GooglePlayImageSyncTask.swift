@@ -35,7 +35,11 @@ struct GooglePlayImageSyncTask {
         let plan: GooglePlayImageSyncPlan
         let isNewListing: Bool
 
-        var label: String { "[\(language) | \(batch.type.cliKey)]" }
+        var label: String { GooglePlayImageUpload.label(language: language, imageType: batch.type) }
+
+        var uploadCount: Int {
+            plan.items.filter { if case .keep = $0.action { return false } else { return true } }.count
+        }
     }
 
     private struct PlanResult {
@@ -80,9 +84,16 @@ struct GooglePlayImageSyncTask {
                 Log("  ✅ Created store listing '\(listing.language)'".green)
             }
             var applied: [(PlannedSlot, [String: GooglePlayImage])] = []
+            var upload = GooglePlayImageUpload(
+                service: service,
+                packageName: packageName,
+                editId: editId,
+                total: fresh.slots.reduce(0) { $0 + $1.uploadCount }
+            )
             for slot in fresh.slots {
-                applied.append((slot, try await apply(slot, editId: editId, summary: &summary)))
+                applied.append((slot, try await apply(slot, upload: &upload, summary: &summary)))
             }
+            GooglePlayImageUpload.logFinishing(validateOnly: validateOnly)
             return applied
         }
 
@@ -235,13 +246,17 @@ struct GooglePlayImageSyncTask {
     // MARK: - Applying
 
     /// Deletes the remote tail, then uploads the remaining local files in order. Returns uploaded images by file name.
-    private func apply(_ slot: PlannedSlot, editId: String, summary: inout Summary) async throws -> [String: GooglePlayImage] {
+    private func apply(
+        _ slot: PlannedSlot,
+        upload: inout GooglePlayImageUpload,
+        summary: inout Summary
+    ) async throws -> [String: GooglePlayImage] {
         guard slot.plan.hasMutations else { return [:] }
 
         for imageId in slot.plan.deleteRemoteIds {
             try await service.deleteImage(
                 packageName: packageName,
-                editId: editId,
+                editId: upload.editId,
                 language: slot.language,
                 imageType: slot.batch.type,
                 imageId: imageId
@@ -252,16 +267,9 @@ struct GooglePlayImageSyncTask {
         var uploaded: [String: GooglePlayImage] = [:]
         for (item, file) in zip(slot.plan.items, slot.batch.files) {
             if case .keep = item.action { continue }
-            let image = try await service.uploadImage(
-                packageName: packageName,
-                editId: editId,
-                language: slot.language,
-                imageType: slot.batch.type,
-                fileUrl: file
-            )
+            let image = try await upload.upload(file, language: slot.language, imageType: slot.batch.type)
             uploaded[item.file] = image
             summary.uploaded += 1
-            Log("  ✅ \(slot.label) uploaded \(item.file) [ID: \(image.id)]".green)
         }
         summary.slotsChanged += 1
         return uploaded

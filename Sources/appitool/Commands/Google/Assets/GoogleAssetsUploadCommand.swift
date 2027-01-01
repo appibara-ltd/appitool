@@ -156,6 +156,7 @@ struct GoogleAssetsUploadCommand: BaseCommand {
 
             var removed = 0
             var results: [UploadedItem] = []
+            var upload = GooglePlayImageUpload(service: service, packageName: packageName, editId: editId, total: totalFiles)
 
             for batch in batches {
                 let language = existingByLower[batch.locale.lowercased()] ?? batch.locale
@@ -167,19 +168,18 @@ struct GoogleAssetsUploadCommand: BaseCommand {
                         imageType: batch.type
                     )
                     removed += deleted.count
+                    if !deleted.isEmpty {
+                        let label = GooglePlayImageUpload.label(language: language, imageType: batch.type)
+                        Log("🚮 Removed \(deleted.count) existing image(s) in \(label)".dim)
+                    }
                 }
 
                 for file in batch.files {
-                    let img = try await service.uploadImage(
-                        packageName: packageName,
-                        editId: editId,
-                        language: language,
-                        imageType: batch.type,
-                        fileUrl: file
-                    )
+                    let img = try await upload.upload(file, language: language, imageType: batch.type)
                     results.append(UploadedItem(locale: language, imageType: batch.type, url: file, image: img))
                 }
             }
+            GooglePlayImageUpload.logFinishing(validateOnly: validateOnly)
             return (removed, results)
         }
 
@@ -219,9 +219,6 @@ struct GoogleAssetsUploadCommand: BaseCommand {
             Log("  • Replaced existing image(s): ".cyan + "\(deletedCount)")
         }
         Log("  • Uploaded:     ".cyan + "\(uploaded.count) image(s)")
-        for item in uploaded {
-            Log("  • [\(item.locale) | \(item.imageType.cliKey)] \(item.url.lastPathComponent): ".cyan + "ID \(item.image.id)".bold)
-        }
         Log("")
     }
 }
