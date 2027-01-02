@@ -60,8 +60,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/appibara-ltd/sigstore-swift.git",
       "state" : {
-        "revision" : "755a7fca5101f391fa1161b27eeaa28169e14e5d",
-        "version" : "0.5.0"
+        "revision" : "a71774575f224554125da4b50cb75f7c0f4fbd57",
+        "version" : "0.5.1"
       }
     },
     {
