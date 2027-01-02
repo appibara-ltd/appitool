@@ -442,6 +442,35 @@ struct KokonoCommandCoverageTests {
         #expect(body.suffix(2) == Data([11 << 3, 1]))
     }
 
+    @Test("--tag is sent in every format, readable also with encryption, and left out otherwise")
+    func tag() async throws {
+        let answer = try KokonoPushResponse.with { $0.success = true }.serializedData()
+        let router = StubRouter().on("POST", "json.test", .ok(#"{"success":true}"#)).on("POST", "protobuf.test", .protobuf(200, answer))
+        for encryption in [[], ["--e2e", devices().publicKeys[0]], ["--e2e", devices().publicKeys.joined(separator: ",")]] {
+            let json = ["-m", "x", "--url", "https://json.test?token=tok", "--format", "json"] + encryption
+            for none in [[], ["--tag", ""]] {
+                try await run(router, json + none)
+                #expect(try #require(router.log.requests.last).json()["tag"] == nil)
+            }
+            try await run(router, json + ["--tag", "b128"])
+            #expect(try #require(router.log.requests.last).json()["tag"] as? String == "b128")
+
+            let protobuf = ["-m", "x", "--url", "https://protobuf.test?token=tok"] + encryption
+            try await run(router, protobuf)
+            #expect(try KokonoPushRequest(serializedBytes: try #require(router.log.requests.last?.body)).tag.isEmpty)
+            try await run(router, protobuf + ["--tag", "b128"])
+            #expect(try KokonoPushRequest(serializedBytes: try #require(router.log.requests.last?.body)).tag == "b128")
+
+            try await withFile(Self.gif) { try await run(router, json + ["--tag", "b128", "--image", $0]) }
+            let field = try formParts(try #require(router.log.requests.last)).first { $0.name == "tag" }
+            #expect(field?.value == Data("b128".utf8))
+        }
+        // The server reads field 13.
+        try await run(router, ["-m", "x", "--url", "https://protobuf.test?token=tok", "--tag", "b128"])
+        let body = try #require(router.log.requests.last?.body)
+        #expect(body.suffix(6) == Data([13 << 3 | 2, 4]) + Data("b128".utf8))
+    }
+
     @Test("Reads the warning of both formats")
     func warnings() throws {
         let json = Data(#"{"success":true,"warning":"Needs Pro"}"#.utf8)

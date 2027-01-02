@@ -75,6 +75,22 @@ With `--markdown`, the KokoNo app shows the title and message formatted. Without
 - The devices need version 2.0.0 of the KokoNo app or later.
 - It works with both formats, `--e2e`, `--image`, `--critical` and `--markdown`. With E2E encryption, the link is encrypted like the message.
 
+## Updates
+
+`--tag` joins a notification with the earlier ones of the same connection and tag. Use it to report the progress of one thing, for example `b128` for build 128:
+
+```bash
+appitool kokono --title "Build 128" -m "Running" --tag b128
+appitool kokono --title "Build 128" -m "Passed" --tag b128
+```
+
+- The KokoNo app shows one row with the latest notification. Opening it shows the earlier ones as its history.
+- Give each build or order its own tag, such as `b128` and `b129`. Notifications with different tags stay separate.
+- A tag may have up to 13 characters. With a longer one, the notification is sent without it, and the command prints a warning.
+- [Variables](#templates) are not replaced in a tag.
+- The devices need version 2.1.0 of the KokoNo app or later. Older versions show each notification in its own row.
+- It works with both formats, `--e2e`, `--image`, `--critical`, `--markdown` and `--link`. The tag itself is never encrypted, so do not put anything secret in it.
+
 ## Length Limits
 
 With several E2E keys, everything goes into one request of up to 300 KB. That is enough for hundreds of devices, or for at least about 30 with the longest messages. If it is not, `appitool` sends several requests, one after the other, each with the copies for some of the devices. A device never gets the notification twice. If only some of the requests fail, the others are still sent, and the command ends with an error that says so.
@@ -132,6 +148,7 @@ appitool kokono [-m <message>] [options]
 | `--critical` | — | Critical alert: makes a sound even on a silent device, if its owner allows that. Needs KokoNo Pro. See [Critical Alerts](#critical-alerts). |
 | `--markdown` | — | The title and message are Markdown, which the app shows formatted. See [Markdown](#markdown). |
 | `--link <url>` | — | A website that opens when the notification is tapped. See [Link](#link). |
+| `--tag <tag>` | — | Joins it with the earlier notifications of the same tag. Up to 13 characters, never encrypted. See [Updates](#updates). |
 
 ## Examples
 
@@ -159,4 +176,7 @@ appitool kokono --title "**Nightly** build" -m "2 of 40 tests failed: [log](http
 
 # Open a page when the notification is tapped
 appitool kokono -m "Build failed." --status failure --link https://ci.example.com/7
+
+# Update an earlier notification
+appitool kokono -m "Build 128 passed." --tag b128
 ```

@@ -88,6 +88,8 @@ struct NotifyTask: Task {
         let kokonoMarkdown: Bool
         /// A website that opens when the notification is tapped.
         let kokonoLink: String?
+        /// Joins it with the earlier notifications of the same tag. The server checks its length and never gets it encrypted.
+        let kokonoTag: String?
         let urlSession: URLSession
 
         init(
@@ -111,6 +113,7 @@ struct NotifyTask: Task {
             kokonoCritical: Bool = false,
             kokonoMarkdown: Bool = false,
             kokonoLink: String? = nil,
+            kokonoTag: String? = nil,
             urlSession: URLSession = HTTPDefaults.urlSession
         ) {
             self.provider = provider
@@ -133,6 +136,7 @@ struct NotifyTask: Task {
             self.kokonoCritical = kokonoCritical
             self.kokonoMarkdown = kokonoMarkdown
             self.kokonoLink = kokonoLink
+            self.kokonoTag = kokonoTag?.isEmpty == true ? nil : kokonoTag
             self.urlSession = urlSession
         }
     }
@@ -673,6 +677,7 @@ struct NotifyTask: Task {
         }
         if input.kokonoCritical { payload["critical"] = 1 }
         if input.kokonoMarkdown { payload["markdown"] = 1 }
+        payload["tag"] = input.kokonoTag
         return try JSONSerialization.data(withJSONObject: payload, options: [])
     }
 
@@ -689,6 +694,7 @@ struct NotifyTask: Task {
         request.token = token
         request.critical = input.kokonoCritical
         request.markdown = input.kokonoMarkdown
+        if let tag = input.kokonoTag { request.tag = tag }
         switch content {
         case .plain(let title, let message, let link):
             request.titleString = title
@@ -726,6 +732,7 @@ struct NotifyTask: Task {
         var fields = [("token", token)]
         if input.kokonoCritical { fields.append(("critical", "1")) }
         if input.kokonoMarkdown { fields.append(("markdown", "1")) }
+        if let tag = input.kokonoTag { fields.append(("tag", tag)) }
         let file: Data?
         switch (content, photo) {
         case (.plain(let title, let message, let link), .file(let data)):

@@ -156,7 +156,7 @@ Run `appitool -h` or `appitool <command> [<subcommand> ...] -h` for the live opt
 | `clean` | — | Removes cached builds, Xcode DerivedData, downloaded store assets, and prebuilt libraries under `~/.appitool`. |
 | `notes` | — | Generates release notes from Git conventional commits. |
 | `slack` | — | Sends a Slack message through a webhook or a bot token. |
-| `kokono` | — | Sends a KokoNo push notification (optionally E2E encrypted, with a photo, a link, Markdown, or as a critical alert). |
+| `kokono` | — | Sends a KokoNo push notification (optionally E2E encrypted, with a photo, a link, Markdown, a tag for updates, or as a critical alert). |
 | `self-update` | — | Updates the appitool binary. |
 | `attestation` | `sign`, `verify`, `keys create` | Signs any file with your key, verifies attestations, and creates signing keys. |
 | `skills` | `install` | Installs the appitool agent skill. |
@@ -242,6 +242,7 @@ appitool slack -m "Build completed successfully."
 appitool kokono -m "Confidential deployment completed." --e2e "your_public_key"
 appitool kokono -m "UI test failed." --image ./screenshot.png
 appitool kokono -m "Production is down." --critical
+appitool kokono -m "Build 128 passed." --tag b128
 appitool skills install
 ```
 

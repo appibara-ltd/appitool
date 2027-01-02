@@ -18,6 +18,7 @@ struct KokonoCommand: BaseCommand {
           appitool kokono -m "Build failed" --status failure --image ./screenshot.png
           appitool kokono -m "Production is down" --status failure --critical
           appitool kokono -m "**Nightly** build: [log](https://ci.example.com/7)" --markdown
+          appitool kokono -m "Build 128 is running" --tag b128
         """
     )
 
@@ -56,6 +57,9 @@ struct KokonoCommand: BaseCommand {
     @Option(name: .long, help: "A website that opens when the notification is tapped, starting with https:// or http://. Up to 500 characters.")
     var link: String?
 
+    @Option(name: .long, help: "Joins it with the earlier notifications of the same tag, for example b128 for build 128. The KokoNo app shows the latest one, and the others as its history. Up to 13 characters, never encrypted.")
+    var tag: String?
+
     func execute() async throws {
         let connection = try KokonoConnection.resolve(url: url, token: token, publicKey: e2e, format: format)
         guard let resolvedUrl = connection.url else {
@@ -84,7 +88,8 @@ struct KokonoCommand: BaseCommand {
                 kokonoPhoto: photo,
                 kokonoCritical: critical,
                 kokonoMarkdown: markdown,
-                kokonoLink: link
+                kokonoLink: link,
+                kokonoTag: tag
             ))
             Log("🟢 KokoNo notification sent successfully.".bold)
         } catch {

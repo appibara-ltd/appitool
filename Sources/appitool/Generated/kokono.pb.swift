@@ -182,6 +182,12 @@ nonisolated struct KokonoPushRequest: @unchecked Sendable {
     set {_uniqueStorage()._copies = newValue}
   }
 
+  /// Joins it with the earlier notifications of the same tag. Never encrypted.
+  var tag: String {
+    get {_storage._tag}
+    set {_uniqueStorage()._tag = newValue}
+  }
+
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   nonisolated enum OneOf_TitlePayload: Equatable, Sendable {
@@ -324,7 +330,7 @@ nonisolated extension KokonoEncryptedCopy: SwiftProtobuf.Message, SwiftProtobuf.
 
 nonisolated extension KokonoPushRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = "PushRequest"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}token\0\u{1}encrypted\0\u{3}title_string\0\u{3}title_encrypted\0\u{3}message_string\0\u{3}message_encrypted\0\u{2}\u{2}critical\0\u{3}url_string\0\u{3}url_encrypted\0\u{1}markdown\0\u{1}copies\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}token\0\u{1}encrypted\0\u{3}title_string\0\u{3}title_encrypted\0\u{3}message_string\0\u{3}message_encrypted\0\u{2}\u{2}critical\0\u{3}url_string\0\u{3}url_encrypted\0\u{1}markdown\0\u{1}copies\0\u{1}tag\0")
 
   fileprivate class _StorageClass {
     var _token: String = String()
@@ -335,6 +341,7 @@ nonisolated extension KokonoPushRequest: SwiftProtobuf.Message, SwiftProtobuf._M
     var _urlPayload: KokonoPushRequest.OneOf_URLPayload?
     var _markdown: Bool = false
     var _copies: [KokonoEncryptedCopy] = []
+    var _tag: String = String()
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -353,6 +360,7 @@ nonisolated extension KokonoPushRequest: SwiftProtobuf.Message, SwiftProtobuf._M
       _urlPayload = source._urlPayload
       _markdown = source._markdown
       _copies = source._copies
+      _tag = source._tag
     }
   }
 
@@ -439,6 +447,7 @@ nonisolated extension KokonoPushRequest: SwiftProtobuf.Message, SwiftProtobuf._M
         }()
         case 11: try { try decoder.decodeSingularBoolField(value: &_storage._markdown) }()
         case 12: try { try decoder.decodeRepeatedMessageField(value: &_storage._copies) }()
+        case 13: try { try decoder.decodeSingularStringField(value: &_storage._tag) }()
         default: break
         }
       }
@@ -499,6 +508,9 @@ nonisolated extension KokonoPushRequest: SwiftProtobuf.Message, SwiftProtobuf._M
       if !_storage._copies.isEmpty {
         try visitor.visitRepeatedMessageField(value: _storage._copies, fieldNumber: 12)
       }
+      if !_storage._tag.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._tag, fieldNumber: 13)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -516,6 +528,7 @@ nonisolated extension KokonoPushRequest: SwiftProtobuf.Message, SwiftProtobuf._M
         if _storage._urlPayload != rhs_storage._urlPayload {return false}
         if _storage._markdown != rhs_storage._markdown {return false}
         if _storage._copies != rhs_storage._copies {return false}
+        if _storage._tag != rhs_storage._tag {return false}
         return true
       }
       if !storagesAreEqual {return false}
